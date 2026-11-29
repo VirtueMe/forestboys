@@ -15,11 +15,15 @@
           <!-- An event's date is its first column, as in EventList (#284). -->
           <span v-if="eventDates" class="event-date" :class="{ undated: !periodOf(e) }">{{ periodOf(e) || '–' }}</span>
           <span class="relation-main">
-            <RouterLink :to="strategy.targetRoute(e)" class="relation-link">{{ e.targetName }}</RouterLink>
+            <!-- A target that is not in the graph, or is of a kind without a page, has nowhere to go. -->
+            <span v-if="e.targetState || !strategy.targetRoute(e)" class="relation-link">{{ e.targetName }}</span>
+            <RouterLink v-else :to="strategy.targetRoute(e)" class="relation-link">{{ e.targetName }}</RouterLink>
             <!-- Everything after the name: a column of its own, so the chips line up (#291). -->
             <span class="relation-extras">
               <span v-if="e.pendingFromBundle" class="pending-chip pending-chip--add">Foreslått</span>
               <span v-if="e.pendingRemoval" class="pending-chip pending-chip--del">Vil fjernes</span>
+              <span v-if="e.targetState === 'new'" class="pending-chip pending-chip--add">Opprettes i forslaget</span>
+              <span v-if="e.targetState === 'missing'" class="pending-chip pending-chip--del">Finnes ikke</span>
               <span v-if="kindLabel?.(e)" class="relation-kind">{{ kindLabel(e) }}</span>
               <span v-if="showRole && e.role" class="relation-role">
                 <RoleLabel :role-key="e.role" />
@@ -216,7 +220,8 @@ function periodOf(e: RelationEntry): string {
 .passed-chip--ok { background: var(--moss); color: var(--paper); }
 .passed-chip--no { background: var(--paper-sunken); color: var(--danger); border-color: var(--rule); }
 
-/* Proposal-preview: dashed-border + desaturated chip for entries
+/* No opacity on either: it takes the chips below AA (#468).
+   Proposal-preview: dashed border on a sunken row for entries
    fabricated from an add-edge op; strikethrough + muted for entries a
    remove-edge op would drop on accept. Live consumers never see these
    modifiers (the fields default to undefined in fetchEntries output). */
@@ -225,13 +230,11 @@ function periodOf(e: RelationEntry): string {
   border-radius: var(--radius-md);
   padding: var(--space-xs) var(--space-sm);
   background: var(--paper-sunken);
-  opacity: 0.85;
 }
 .relation-row--removed .relation-link {
   text-decoration: line-through;
   color: var(--muted);
 }
-.relation-row--removed { opacity: 0.6; }
 
 .pending-chip {
   font-family: var(--font-sans);

@@ -694,6 +694,14 @@ edge.pendingFromBundle  = bundleId         // the target is being created elsewh
 edge.targetExists       = false  // ghost — render with dashed-border + desaturated chip styling
 ```
 
+### Events
+
+The event preview (`useProposalEventData`, merge in `eventPreviewLinks.ts`) is read-only and shows every link as it
+would be after an accept. It reads the previewed entry and the bundle's other pending entries, because people and a
+parent operation own their links to an event. A proposed link is marked «Foreslått», one to be removed «Vil fjernes»;
+a target the bundle creates is «Opprettes i forslaget», one found nowhere «Finnes ikke», and neither is clickable.
+Crew is shown as it is: a bundle cannot change it.
+
 ### Navigation
 
 Ghost edges render as clickable chips that route to
