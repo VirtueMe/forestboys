@@ -6,7 +6,7 @@ import { checkContentContainers } from '../../functions/_lib/description-blocks.
 import { checkHeadings } from '../../src/utils/headingOutline.ts'
 import { diffPackage, type Match } from '../../functions/_lib/snapshot-diff.ts'
 import {
-  aircraftSlug, dayBlocks, daySnapshots, matchTransports, mergeBlocks, readAircraft, readDay, sortPassengers, surname, REQUIRED,
+  aircraftSlug, dayBlocks, departureDates, legSnapshots, matchTransports, mergeBlocks, readAircraft, readDay, sortPassengers, surname, REQUIRED,
   type GraphState,
 } from './balder.ts'
 
@@ -44,7 +44,7 @@ const FLEET = [['NC-number', 'USAAF-nr', 'Type'], ['NC00001 ', ' 41-0001', 'Test
 
 const day = readDay(SHEET, LOG, DATE)
 const aircraft = [readAircraft(FLEET, 'NC00001')!]
-const empty: GraphState = { rootExists: false, legExists: false, dayExists: false, dayDescription: null, transports: new Map([['NC00001', null]]) }
+const empty: GraphState = { rootExists: false, legExists: false, days: new Map(), transports: new Map([['NC00001', null]]) }
 
 const pkgOf = (entities: EntitySnapshot[]): BundlePackage => ({ schemaVersion: 1, origin: { site: SITE, madeAt: '2026-01-01T00:00:00Z' }, entities })
 
@@ -115,7 +115,7 @@ describe('the description', () => {
 })
 
 describe('the bundle', () => {
-  const snapshots = daySnapshots(day, aircraft, empty, SITE)
+  const snapshots = legSnapshots([day], aircraft, empty, SITE)
 
   it('creates in the order to accept, links parents downwards and holds no person when none is confirmed', async () => {
     expect(snapshots.map(s => `${s.kind}:${s.key}`)).toEqual([
@@ -144,9 +144,9 @@ describe('the bundle', () => {
 
   it('is empty the second time, once the first is in the graph', async () => {
     const live = new Map<string, Match>(snapshots.map(s => [s.key, { linked: true, live: { props: s.props, descriptions: s.descriptions, edges: s.edges } }]))
-    const again = daySnapshots(day, aircraft, {
-      rootExists: true, legExists: true, dayExists: true,
-      dayDescription: snapshots[1].descriptions[0].content,
+    const again = legSnapshots([day], aircraft, {
+      rootExists: true, legExists: true,
+      days: new Map([[DATE, snapshots[1].descriptions[0].content]]),
       transports: new Map([['NC00001', 'testfly-c-1-nc00001']]),
     }, SITE)
     const diff = await diffPackage(pkgOf(again), s => live.get(s.key)!)
@@ -156,13 +156,13 @@ describe('the bundle', () => {
   it('leaves the name and type an editor has given an existing day', async () => {
     const [, made] = snapshots
     const edited: Match = { linked: true, live: { props: { ...made.props, codeName: 'Nytt navn', type: 'transport' }, descriptions: made.descriptions, edges: made.edges } }
-    const again = daySnapshots(day, aircraft, { ...empty, dayExists: true, dayDescription: made.descriptions[0].content }, SITE)
+    const again = legSnapshots([day], aircraft, { ...empty, days: new Map([[DATE, made.descriptions[0].content]]) }, SITE)
       .find(s => s.key === made.key)!
     expect((await diffPackage(pkgOf([again]), () => edited)).entities).toEqual([])
   })
 
   it('only adds the link to a root and a leg that exist', () => {
-    const [, , leg, root] = daySnapshots(day, aircraft, { ...empty, rootExists: true, legExists: true }, SITE)
+    const [, , leg, root] = legSnapshots([day], aircraft, { ...empty, rootExists: true, legExists: true }, SITE)
     for (const s of [leg, root]) {
       expect(s.props).toEqual({})
       expect(s.descriptions).toEqual([])
@@ -173,7 +173,7 @@ describe('the bundle', () => {
 
 describe('confirmed persons', () => {
   const graph: GraphState = { ...empty, persons: new Map([[2, 'proeve-proevesen'], [99, 'another-day']]) }
-  const snapshots = daySnapshots(day, aircraft, graph, SITE)
+  const snapshots = legSnapshots([day], aircraft, graph, SITE)
   const live = { props: {}, descriptions: [], edges: [] }
 
   it('links the name in the table, and only that one', () => {
@@ -192,5 +192,48 @@ describe('confirmed persons', () => {
     expect(entry.ops).toEqual([{ op: 'add-edge', type: 'PARTICIPATED_IN', from: 'Person:proeve-proevesen', to: 'Operation:boac-balder-190444' }])
     expect(entry.note).toBeUndefined()
     expect(typeof validateBundle(buildBundleBody(pkgOf(snapshots), diff, '2026-01-01T00:00:00Z')!)).not.toBe('string')
+  })
+})
+
+describe('several days', () => {
+  const NEXT = '1944-04-23'
+  const sheet = [HEAD, passenger(1, 'PROEVE, Proeve'), passenger(2, 'PROEVE, Proeva', { 'Avg Sverige': serial(NEXT) })]
+  const log = [LOG[0], [serial(DATE), '7', 'NC00001', 'UK', ''], [serial(NEXT), '8', 'NC00001', '', '']]
+  const days = departureDates(sheet).map(d => readDay(sheet, log, d))
+
+  it('finds the departure days, and uses a log row without destination when the aircraft are the sheet\'s', () => {
+    expect(days.map(d => [d.date, d.flights.map(f => f.tour)])).toEqual([[DATE, ['7']], [NEXT, ['8']]])
+    expect(days[1].problems.join('\n')).toContain('no destination for tour 8')
+    const other = readDay(sheet, [LOG[0], [serial(NEXT), '8', 'NC00009', '', '']], NEXT)
+    expect(other.flights).toEqual([])
+  })
+
+  it('makes an aircraft and the parents once, and a person once with every day', () => {
+    const graph: GraphState = { ...empty, persons: new Map([[1, 'proeve-proevesen'], [2, 'proeve-proevesen']]) }
+    const snapshots = legSnapshots(days, aircraft, graph, SITE)
+    expect(snapshots.map(s => `${s.kind}:${s.key}`)).toEqual([
+      'Transport:testfly-c-1-nc00001', 'Operation:boac-balder-190444', 'Operation:boac-balder-230444',
+      'Person:proeve-proevesen', 'Operation:balder-etappe-1', 'Operation:balder',
+    ])
+    expect(snapshots[3].edges.map(e => e.to)).toEqual(['Operation:boac-balder-190444', 'Operation:boac-balder-230444'])
+    expect(snapshots[4].edges.map(e => e.to)).toEqual(['Operation:boac-balder-190444', 'Operation:boac-balder-230444'])
+    expect(validatePackage(pkgOf(snapshots))).toEqual([])
+  })
+
+  it('keeps the hand-written text of an existing day before the table', () => {
+    const hand = { _type: 'block', _key: 'hand', style: 'normal', markDefs: [], children: [{ _type: 'span', _key: 's', marks: [], text: 'Håndskrevet' }] }
+    const [, day] = legSnapshots([days[0]], aircraft, { ...empty, days: new Map([[DATE, JSON.stringify([hand])]]) }, SITE)
+    const blocks = JSON.parse(day.descriptions[0].content) as { _key: string }[]
+    expect(blocks[0]).toEqual(hand)
+    expect(blocks.length).toBeGreaterThan(1)
+    expect(day.props).toEqual({ date: DATE })
+  })
+})
+
+describe('the report', () => {
+  it('says a name has no comma without repeating any of it', () => {
+    const { problems } = readDay([HEAD, passenger(1, 'PROEVESEN Proeve')], LOG, DATE)
+    expect(problems.join('\n')).toContain('Balder nr. 1: the name has no comma')
+    expect(problems.join('\n')).not.toMatch(/proeve/i)
   })
 })

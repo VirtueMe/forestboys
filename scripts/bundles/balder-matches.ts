@@ -10,7 +10,7 @@
  *      --write saves them in the private PROPOSALS bucket (--matches=<file>: a local file instead).
  *
  * A dry run unless --write. The graph is only read. The list holds names and birth dates: `data/` is gitignored.
- * `balder-day.ts` links the passengers who have a «ja»; a new answer takes effect when the day's bundle is made again.
+ * `balder-leg.ts` links the passengers who have a «ja»; a new answer takes effect when the bundle is made again.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
