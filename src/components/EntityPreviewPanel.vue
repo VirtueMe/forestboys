@@ -127,7 +127,8 @@ const status  = computed<EntityStatus>(() => sidecar.value?.status ?? 'pending')
 interface ProposedEdge { type: string; to: string; targetKind: string; role: string | null }
 const proposedEdges = computed<ProposedEdge[]>(() => {
   const payload = sidecar.value?.payload
-  if (!payload) return []
+  // An event's page shows its links itself, marked as proposed or to be removed (#468).
+  if (!payload || props.kind === 'Operation' || props.kind === 'Incident') return []
   const out: ProposedEdge[] = []
   const kindOf = (id: string) => id.match(/^([A-Za-z]+):/)?.[1] ?? ''
   for (const op of payload.ops) {

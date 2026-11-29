@@ -6,9 +6,16 @@
  * swaps in for the live `useEventData` the same way Person/Unit do.
  */
 import { ref, computed } from 'vue'
+import { neo4jQuery } from './useNeo4j.ts'
 import { useEventData } from './useEventData.ts'
 import { useProposalBundle, type EntityStatus, type EntityPayload } from './useProposalBundle.ts'
 import { applyModifyBlockOps, computeExpectedShas, synthesizeSectionsFromModifyOps } from './proposalMerge.ts'
+import {
+  emptyEventLinks, linkedRefs, mergeEventLinks,
+  type EventLinks, type PreviewBundleEntry,
+} from './eventPreviewLinks.ts'
+import type { RelationEntry } from '@/components/relation/RelationStrategy.ts'
+import { keyProp, parseNodeRef } from '../../functions/_lib/entity-ref.ts'
 
 interface ProposalSidecar {
   bundleId: string
@@ -26,6 +33,9 @@ export function useProposalEventData(bundleId: string, entityId: string) {
   const _proposal = ref<ProposalSidecar>({
     bundleId, entityId, status: 'pending', payload: null, loading: true, error: null,
   })
+
+  /** The links as they would be after an accept. Apart from the live relation arrays, which the editors save from. */
+  const previewLinks = ref<EventLinks>(emptyEventLinks())
 
   const idMatch = entityId.match(/^(Operation|Incident):([a-z0-9-]+)$/)
   const slug    = computed(() => idMatch?.[2] ?? null)
@@ -50,20 +60,94 @@ export function useProposalEventData(bundleId: string, entityId: string) {
         live.event.value = {
           slug:          createOp.slug,
           kind,
-          canonicalName: props.canonicalName ?? props.codeName ?? props.title ?? createOp.slug,
+          canonicalName: props.codeName ?? props.canonicalName ?? props.title ?? createOp.slug,
           date:          props.date ?? null,
         }
         live.savedSections.value = synthesizeSectionsFromModifyOps(payload)
+        await loadLinks(emptyEventLinks())
       } else {
         await live.loadEvent(slug.value)
         applyModifyBlockOps(payload, live.savedSections.value)
         applyScalarOps(payload)
+        await loadLinks(await liveLinks(slug.value))
       }
     } catch (e) {
       _proposal.value.error = (e as Error).message
     } finally {
       _proposal.value.loading = false
     }
+  }
+
+  /** The event's links in the graph: what its page loaded, and the two it does not (district, parent operation). */
+  async function liveLinks(eventSlug: string): Promise<EventLinks> {
+    const label = kind === 'operation' ? 'Operation' : 'Incident'
+    const [districts, parents] = await Promise.all([
+      neo4jQuery<{ slug: string; name: string }>(
+        `MATCH (:\`${label}\` {slug: $slug})-[:IN_DISTRICT]->(u:Unit)
+         RETURN u.slug AS slug, coalesce(u.canonicalName, u.title) AS name`,
+        { slug: eventSlug },
+      ),
+      neo4jQuery<{ slug: string; name: string }>(
+        `MATCH (p:Operation|Incident)-[:RELATED_TO {kind:'contains'}]->(:\`${label}\` {slug: $slug})
+         RETURN p.slug AS slug, coalesce(p.codeName, p.canonicalName, p.title) AS name`,
+        { slug: eventSlug },
+      ),
+    ])
+    const entry = (r: { slug: string; name: string }): RelationEntry =>
+      ({ targetSlug: r.slug, targetName: r.name, startDate: null, endDate: null, sections: [], hasDescription: false })
+    const place = (p: { slug: string; title: string } | null) => (p ? [entry({ slug: p.slug, name: p.title })] : [])
+
+    return {
+      ...emptyEventLinks(),
+      parent:       parents.map(entry),
+      district:     districts.map(entry),
+      // The page reads from/to for both kinds; the `at` slots are an incident's own.
+      fromLocation: place(live.locationFrom.value),
+      toLocation:   place(live.locationTo.value),
+      atLocation:   live.atLocationEntries.value,
+      fromStation:  place(live.stationFrom.value),
+      toStation:    place(live.stationTo.value),
+      atStation:    live.atStationEntries.value,
+      transport:    live.transportEntries.value,
+      org:          live.orgEntries.value,
+      unit:         live.unitEntries.value,
+      person:       live.personEntries.value,
+      subOperation: live.subOperationEntries.value,
+      subIncident:  kind === 'operation' ? live.opIncidentEntries.value : live.subIncidentEntries.value,
+    }
+  }
+
+  async function loadLinks(current: EventLinks): Promise<void> {
+    const entries: PreviewBundleEntry[] = bundle.payloads.value.map((p) => ({
+      payload: p, status: bundle.getEntityRef(p.entityId)?.status ?? 'pending',
+    }))
+    previewLinks.value = mergeEventLinks({
+      entityId, bundleId, live: current, entries,
+      graphNames: await namesInGraph(linkedRefs(entries, entityId)),
+    })
+  }
+
+  /**
+   * Names of the refs that are in the graph. A failed query fails the preview: leaving it out would show every
+   * target as missing.
+   */
+  async function namesInGraph(refs: string[]): Promise<Map<string, string>> {
+    const byKind = new Map<string, string[]>()
+    for (const r of refs) {
+      const node = parseNodeRef(r)
+      if (node) byKind.set(node.kind, [...(byKind.get(node.kind) ?? []), node.key])
+    }
+    const names = new Map<string, string>()
+    await Promise.all([...byKind].map(async ([k, keys]) => {
+      const key = keyProp(k)
+      const rows = await neo4jQuery<{ key: string; name: string | null }>(
+        `MATCH (n:\`${k}\`) WHERE n.${key} IN $keys
+         RETURN n.${key} AS key, coalesce(n.codeName, n.canonicalName, n.title, n.name) AS name`,
+        { keys },
+      )
+      for (const row of rows) names.set(`${k}:${row.key}`, row.name ?? row.key)
+    }))
+    return names
   }
 
   /** set-props (name, date) and set-kind on the previewed event — enough to see what changes. */
@@ -96,6 +180,7 @@ export function useProposalEventData(bundleId: string, entityId: string) {
 
   function reset() {
     live.resetEvent()
+    previewLinks.value      = emptyEventLinks()
     _proposal.value.payload = null
     _proposal.value.error   = null
     _proposal.value.status  = 'pending'
@@ -106,6 +191,7 @@ export function useProposalEventData(bundleId: string, entityId: string) {
     loadEvent:  loadPreview,
     resetEvent: reset,
     _proposal,
+    previewLinks,
     accept,
     deny,
   }

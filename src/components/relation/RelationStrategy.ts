@@ -57,6 +57,11 @@ export interface RelationEntry {
    */
   pendingFromBundle?: string | null
   pendingRemoval?:    boolean
+  /** A proposed link whose other end is not in the graph: `new` is created by the bundle, `missing` is nowhere. */
+  targetState?:       'new' | 'missing' | null
+  /** For a preview list that mixes types and kinds: the edge type, and the `Kind:key` it links to. */
+  linkType?:          string
+  targetRef?:         string
 }
 
 export interface RelationStrategy {

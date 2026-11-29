@@ -24,9 +24,9 @@
 
       <hr class="divider" />
 
-      <!-- Admin: full edit pane (scalar + description + relations) -->
+      <!-- Admin: full edit pane (scalar + description + relations). Never in a proposal preview, which is read-only. -->
       <EventEditPane
-        v-if="isAdmin && neoEvent"
+        v-if="isAdmin && neoEvent && !inPreview"
         :event="neoEvent"
         :saved-sections="savedSections"
         :data="relationsData"
@@ -54,8 +54,16 @@
           <!-- eslint-enable vue/no-v-html -->
         </section>
 
+        <!-- In a proposal preview: every link as it would be after an accept, in place of the lists below. -->
+        <EventPreviewLinks
+          v-if="previewLinks"
+          :links="previewLinks"
+          :kind="neoEvent.kind"
+          :place-route="placeRoute"
+        />
+
         <!-- Fra Sted -->
-        <section v-if="displayLocationFrom" class="section">
+        <section v-if="!inPreview && displayLocationFrom" class="section">
           <h2 class="section-heading">Fra Sted</h2>
           <RouterLink :to="placeRoute(displayLocationFrom.slug)" class="section-link">
             {{ displayLocationFrom.title }}
@@ -63,7 +71,7 @@
         </section>
 
         <!-- Til Sted -->
-        <section v-if="displayLocationTo" class="section">
+        <section v-if="!inPreview && displayLocationTo" class="section">
           <h2 class="section-heading">Til Sted</h2>
           <RouterLink :to="placeRoute(displayLocationTo.slug)" class="section-link">
             {{ displayLocationTo.title }}
@@ -71,7 +79,7 @@
         </section>
 
         <!-- Fra Base -->
-        <section v-if="displayStationFrom || displayStationTo" class="section">
+        <section v-if="!inPreview && (displayStationFrom || displayStationTo)" class="section">
           <h2 class="section-heading">Fra Base</h2>
           <RouterLink v-if="displayStationFrom" :to="`/station/${displayStationFrom.slug}`" class="section-link">
             {{ displayStationFrom.title }}
@@ -82,7 +90,7 @@
         </section>
 
         <!-- Deltakere -->
-        <section v-if="displayPeople.length" class="section">
+        <section v-if="!inPreview && displayPeople.length" class="section">
           <h2 class="section-heading">Deltakere</h2>
           <div class="people-list">
             <RouterLink
@@ -97,7 +105,7 @@
         </section>
 
         <!-- Transportmiddel -->
-        <section v-if="displayTransport.length" class="section">
+        <section v-if="!inPreview && displayTransport.length" class="section">
           <h2 class="section-heading">Transportmiddel</h2>
           <div class="transport-list">
             <div v-for="t in displayTransport" :key="t.slug">
@@ -155,7 +163,7 @@
 
         <!-- Non-admin: read-only people list (admin uses EventEditPane above) -->
         <RelationListView
-          v-if="!isAdmin"
+          v-if="!isAdmin && !inPreview"
           :entries="personEntries"
           :strategy="personStrategy"
           :label="personLabel"
@@ -169,17 +177,19 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, inject } from 'vue'
+import { ref, computed, onMounted, inject, type Ref } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
 import { useDetailSlug } from '@/composables/useDetailSlug.ts'
 import { useAuth } from '../composables/useAuth.ts'
 import { usePlaceRoute } from '../composables/usePlaceRoute.ts'
 import { useEventData } from '../composables/useEventData.ts'
-import { EventDataKey } from '../composables/proposalDataInjection.ts'
+import { EventDataKey, ProposalPreviewKey } from '../composables/proposalDataInjection.ts'
 import { blocksToHtml } from '../utils/portableText.ts'
 import RelationListView   from '../components/relation/RelationListView.vue'
 import RelationInfoPopup  from '../components/relation/RelationInfoPopup.vue'
 import EventCrewList      from '../components/event/EventCrewList.vue'
+import EventPreviewLinks  from '../components/event/EventPreviewLinks.vue'
+import type { EventLinks } from '../composables/eventPreviewLinks.ts'
 import {
   PersonInvolvementStrategy, PersonParticipationStrategy,
 } from '../components/relation/strategies.ts'
@@ -220,6 +230,11 @@ const {
   demoteBlockers,
   loadEvent,
 } = eventData
+
+const inPreview    = inject(ProposalPreviewKey, false)
+// Only the proposal-wrapped data has these.
+const proposed     = (eventData as { previewLinks?: Ref<EventLinks> }).previewLinks
+const previewLinks = computed(() => (inPreview ? proposed?.value ?? null : null))
 
 const activePerson = ref<RelationEntry | null>(null)
 
