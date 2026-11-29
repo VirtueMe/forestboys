@@ -4,11 +4,12 @@
  *
  * Pure: the sheets and what the graph holds are given. scripts/bundles/balder-day.ts reads both.
  *
- * Passengers are text in the day's description, never Person nodes. A problem is reported by Balder number,
- * so a report can be passed on without names.
+ * Passengers are text in the day's description; no Person node is ever made for one. A passenger somebody has
+ * confirmed to be a registered person (balder-match.ts) has the name linked and is added to the day's people.
+ * A problem is reported by Balder number, so a report can be passed on without names.
  */
 
-import { sourceRefText, type EdgeSnapshot, type EntitySnapshot } from '../../functions/_lib/bundle-package.ts'
+import { entityPath, sourceRefText, type EdgeSnapshot, type EntitySnapshot } from '../../functions/_lib/bundle-package.ts'
 import { excelDate } from './xlsx.ts'
 
 export const PASSENGER_SHEET = 'BALDER-NUMMER'
@@ -180,10 +181,20 @@ function text(key: string, value: string, style = 'normal', marks: string[] = []
   return { _type: 'block', _key: key, style, markDefs: [], children: [{ _type: 'span', _key: `${key}-s`, marks, text: value }] }
 }
 
-const row = (key: string, values: string[], marks: string[] = []): Block => ({
+/** `href` links the cell of that column. */
+const row = (key: string, values: string[], marks: string[] = [], link?: { column: number; href: string }): Block => ({
   _type: 'row', _key: key,
-  cells: values.map((v, i) => ({ _type: 'cell', _key: `${key}-c${i}`, content: [text(`${key}-c${i}-b`, v, 'normal', marks)] })),
+  cells: values.map((v, i) => {
+    const block = text(`${key}-c${i}-b`, v, 'normal', marks)
+    return { _type: 'cell', _key: `${key}-c${i}`, content: [i === link?.column ? linked(block, link.href) : block] }
+  }),
 })
+
+function linked(block: Block, href: string): Block {
+  const _key = `${block._key}-l`
+  const children = block.children as { marks: string[] }[]
+  return { ...block, markDefs: [{ _type: 'link', _key, href }], children: children.map(c => ({ ...c, marks: [...c.marks, _key] })) }
+}
 
 /** `1944-04-19` as `19.04.44`. */
 const shortDate = (date: string) => `${date.slice(8)}.${date.slice(5, 7)}.${date.slice(2, 4)}`
@@ -207,8 +218,11 @@ export function sortPassengers(passengers: Passenger[]): Passenger[] {
 
 const UNKNOWN = 'Ukjent destinasjon'
 
+/** Confirmed passengers: Balder number to the person's slug. */
+export type PersonLinks = ReadonlyMap<number, string>
+
 /** One heading and one table per destination, so a phone does not need a destination column. */
-export function dayBlocks(day: Day): Block[] {
+export function dayBlocks(day: Day, persons: PersonLinks = new Map()): Block[] {
   const tours = day.flights.map(f => f.tour).join(' og ')
   const count = day.passengers.length
   const blocks: Block[] = [
@@ -228,7 +242,7 @@ export function dayBlocks(day: Day): Block[] {
         row(`${key}-head`, ['Nr.', 'Navn', 'Til Sverige', 'Døgn'], ['strong']),
         ...group.map(p => row(`${BLOCK_PREFIX}nr${p.nr}`, [
           String(p.nr), p.name, p.toSweden ? shortDate(p.toSweden) : '–', p.nights === null ? '–' : String(p.nights),
-        ])),
+        ], [], persons.has(p.nr) ? { column: 1, href: `/person/${persons.get(p.nr)}` } : undefined)),
       ],
     })
   }
@@ -257,6 +271,8 @@ export interface GraphState {
   dayDescription: string | null
   /** Per aircraft registration: the slug of the transport that is it, or null when there is none. */
   transports: Map<string, string | null>
+  /** The confirmed passengers whose person is in the graph. */
+  persons?: PersonLinks
 }
 
 export const daySlug = (date: string) => `boac-balder-${date.slice(8)}${date.slice(5, 7)}${date.slice(2, 4)}`
@@ -264,10 +280,10 @@ const dayName = (date: string) => `BOAC/BALDER-${date.slice(8)}${date.slice(5, 7
 
 const contains = (slug: string): EdgeSnapshot => ({ type: 'RELATED_TO', to: `Operation:${slug}`, props: { kind: 'contains' } })
 
-function snapshot(site: string, kind: 'Operation' | 'Transport', key: string, parts: Partial<EntitySnapshot>): EntitySnapshot {
+function snapshot(site: string, kind: 'Operation' | 'Transport' | 'Person', key: string, parts: Partial<EntitySnapshot>): EntitySnapshot {
   return {
     kind, key, props: {}, descriptions: [], edges: [],
-    source: { site, path: kind === 'Operation' ? `/events/${key}` : `/transport/${key}` },
+    source: { site, path: entityPath(kind, key)! },
     ...parts,
   }
 }
@@ -277,10 +293,11 @@ export const dayRef = (site: string, date: string) => sourceRefText(snapshot(sit
 
 /**
  * The day's entities, in the order they must be accepted: an accept refuses a link to an entity that is not
- * there yet, so what is pointed at comes first (aircraft, day, leg, root).
+ * there yet, so what is pointed at comes first (aircraft, day, persons, leg, root).
  *
  * An aircraft that exists is only linked to. A root or leg that exists gets the link to what is under it and
  * nothing else: its name and text are the editors'. A day that exists keeps its name and type.
+ * A confirmed person gets the link to the day and nothing else; the link leaves the person, so it is the person's.
  */
 export function daySnapshots(day: Day, aircraft: Aircraft[], graph: GraphState, site: string): EntitySnapshot[] {
   const out: EntitySnapshot[] = []
@@ -299,7 +316,7 @@ export function daySnapshots(day: Day, aircraft: Aircraft[], graph: GraphState, 
   out.push(snapshot(site, 'Operation', daySlug(day.date), {
     // The date is the spreadsheet's; the name and type are where a new day starts, and the editors' after that.
     props: graph.dayExists ? { date: day.date } : { codeName: dayName(day.date), date: day.date, type: 'unclassified' },
-    descriptions: [{ order: 1, content: JSON.stringify(mergeBlocks(live, dayBlocks(day))) }],
+    descriptions: [{ order: 1, content: JSON.stringify(mergeBlocks(live, dayBlocks(day, graph.persons))) }],
     edges: [
       { type: 'FROM_STATION', to: FROM_STATION },
       { type: 'TO_STATION', to: TO_STATION },
@@ -308,6 +325,11 @@ export function daySnapshots(day: Day, aircraft: Aircraft[], graph: GraphState, 
       ...used.map(slug => ({ type: 'USED', to: `Transport:${slug}` })),
     ],
   }))
+
+  for (const p of sortPassengers(day.passengers)) {
+    const person = graph.persons?.get(p.nr)
+    if (person) out.push(snapshot(site, 'Person', person, { edges: [{ type: 'PARTICIPATED_IN', to: `Operation:${daySlug(day.date)}` }] }))
+  }
 
   const parent = (slug: string, exists: boolean, codeName: string, about: string, child: string) => snapshot(site, 'Operation', slug, {
     props: exists ? {} : { codeName, type: 'unclassified' },

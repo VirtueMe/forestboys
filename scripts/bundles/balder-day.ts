@@ -2,11 +2,14 @@
  * One day of the Balder air transports, leg 1 (Bromma → Leuchars), as a review bundle (#467, #469).
  *
  *   npx tsx scripts/bundles/balder-day.ts --file=<the passenger spreadsheet> --date=1944-04-19 \
- *       [--site=https://forestboys.pages.dev] [--out=data/balder/<date>] [--production] [--write]
+ *       [--site=https://forestboys.pages.dev] [--out=data/balder/<date>] [--matches=<file>] [--production] [--write]
  *
  * A dry run unless --write: it reads the spreadsheet and the graph, says what would be created, changed and
  * reused, and what failed a check, and writes nothing. --write writes the bundle to a file; `send-bundles`
  * sends it, and nothing enters the graph without an accept. The graph is only read.
+ *
+ * Passengers somebody has confirmed to be a registered person (balder-matches.ts) are linked; the answers are read
+ * from the private PROPOSALS bucket, or from --matches=<file>. No person is created.
  *
  * The spreadsheet holds personal data and is never committed, nor is a bundle made from it (`data/` is
  * gitignored). The entities in the bundle are in the order to accept them.
@@ -24,6 +27,8 @@ import {
   dayRef, daySlug, daySnapshots, longDate, matchTransports, readAircraft, readDay,
   type Aircraft, type GraphState, type KnownTransport,
 } from '../lib/balder.ts'
+import { confirmed, parseDecisions } from '../lib/balder-match.ts'
+import { matchStore } from '../lib/balder-store.ts'
 import { loadEnv, WRITE } from '../lib/env.ts'
 import { findNode, readEntity } from '../lib/package-graph.ts'
 import { neo4jDriver } from '../lib/person-sync.ts'
@@ -48,6 +53,12 @@ if (!day.passengers.length || !day.flights.length) stop('\nNothing to make a bun
 const fleet = readSheet(workbook, FLEET_SHEET)
 const aircraft: Aircraft[] = [...new Set(day.flights.map(f => f.reg))]
   .map(reg => readAircraft(fleet, reg) ?? stop(`${reg} is not in the sheet «${FLEET_SHEET}»`))
+
+const store = await matchStore(arg('matches'))
+const held = await store.read()
+// A mistyped path would read as «nobody is confirmed», and the bundle would take the links out again.
+if (arg('matches') && !held) stop(`there is no ${store.where}`)
+const yes = confirmed(parseDecisions(held?.text ?? null))
 
 const driver  = neo4jDriver()
 const session = driver.session({ defaultAccessMode: neo4j.session.READ })
@@ -96,7 +107,17 @@ try {
     if (found && found.key !== slug) stop(`Operation:${slug} has been renamed to ${found.key}: the script does not follow a rename`)
   }
 
+  const wanted = day.passengers.filter(p => yes.has(p.nr))
+  const found = await session.run('MATCH (p:Person) WHERE p.slug IN $slugs RETURN p.slug AS slug', { slugs: wanted.map(p => yes.get(p.nr)) })
+  const registered = new Set(found.records.map(r => r.get('slug') as string))
+  const persons = new Map(wanted.filter(p => registered.has(yes.get(p.nr)!)).map(p => [p.nr, yes.get(p.nr)!]))
+  const gone = wanted.filter(p => !persons.has(p.nr)).map(p => p.nr)
+  // A renamed or removed person must not be made again by the bundle, nor silently lose the link.
+  if (gone.length) stop(`confirmed, but the person is not in the graph (renamed?): Balder nr. ${gone.join(', ')}. Answer again with balder-matches.ts.`)
+  console.log(`  confirmed persons among the passengers: ${persons.size} (${store.where})`)
+
   const graph: GraphState = {
+    persons,
     rootExists: !!root,
     legExists:  !!leg,
     dayExists:  !!there,
@@ -109,7 +130,8 @@ try {
 
   for (const s of pkg.entities) {
     const found = await findNode(session, s.kind, s.key, sourceRefText(s.source))
-    matches.set(refOf(s), found ? { live: found.live, linked: found.linked } : { live: null, linked: false })
+    // A person is found by the slug somebody confirmed, so there is nothing for the admin to confirm about it.
+    matches.set(refOf(s), found ? { live: found.live, linked: s.kind === 'Person' || found.linked } : { live: null, linked: false })
   }
   diff = await diffPackage(pkg, s => matches.get(refOf(s))!)
 } finally {
