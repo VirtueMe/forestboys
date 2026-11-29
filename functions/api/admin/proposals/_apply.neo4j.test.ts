@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { stableSha } from '~/_lib/stable-sha.ts'
 import { readOutlineVersion, readProduced, outlineContentSha } from '~/_lib/outline-version.ts'
-import { applyEntityOps, archiveOutlineStatement, checkDescriptionDrift, checkEntityExists } from './_apply.ts'
+import { applyEntityOps, archiveOutlineStatement, checkDescriptionDrift, checkEntityExists, checkMissingEnds } from './_apply.ts'
 
 // The settings come from vitest.config.ts (`test.env`), which reads .env only for `npm run test:neo4j`. Read through
 // globalThis: this file is type-checked with the Cloudflare types, which have no `process`.
@@ -51,6 +51,31 @@ describe.skipIf(!ENABLED)('apply, against the local Neo4j', () => {
     await cleanup()
   })
   afterAll(cleanup)
+
+  it('names a new link with a missing end, for both ops, until the end is there (#472)', async () => {
+    const trip = `Operation:${P}trip`, plane = `Transport:${P}plane`, man = `Person:${P}man`
+    const creating = [{ op: 'create-entity', kind: 'Operation', slug: `${P}trip`, props: {}, edges: [{ type: 'USED', to: plane }, { type: 'USED', to: 'not a ref' }] }] as Ops
+    const adding = [{ op: 'add-edge', type: 'PARTICIPATED_IN', from: man, to: trip }] as Ops
+
+    // The entity being created counts as there; its targets do not.
+    expect(await checkMissingEnds(env, trip, creating)).toEqual([
+      { type: 'USED', from: trip, to: plane, missing: [plane] },
+      { type: 'USED', from: trip, to: 'not a ref', missing: ['not a ref'] },
+    ])
+    // Without a create, either end can be the missing one.
+    expect(await checkMissingEnds(env, man, adding)).toEqual([{ type: 'PARTICIPATED_IN', from: man, to: trip, missing: [man, trip] }])
+
+    // Created earlier in the same run, as accept-all does it.
+    await apply(plane, [{ op: 'create-entity', kind: 'Transport', slug: `${P}plane`, props: {} }], SYNC)
+    await apply(man, [{ op: 'create-entity', kind: 'Person', slug: `${P}man`, props: {} }], SYNC)
+    const good = [{ ...creating[0], edges: [{ type: 'USED', to: plane }] }] as Ops
+    expect(await checkMissingEnds(env, trip, good)).toEqual([])
+    await apply(trip, good, SYNC)
+    expect(await checkMissingEnds(env, man, adding)).toEqual([])
+    await apply(man, adding, SYNC)
+    expect(await edgeProps('USED', `${P}trip`, `${P}plane`)).not.toBeNull()
+    expect(await edgeProps('PARTICIPATED_IN', `${P}man`, `${P}trip`)).not.toBeNull()
+  })
 
   it('stamps a node and its edges from an outline bundle, and writes no Sanity property', async () => {
     await apply(`Unit:${P}unit`, [{ op: 'create-entity', kind: 'Unit', slug: `${P}unit`, props: { canonicalName: 'Testenhet' } }], SYNC)

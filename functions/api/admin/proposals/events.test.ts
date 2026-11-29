@@ -6,7 +6,7 @@ import { recordKey, recordOf, toMetadata } from '../../../../src/utils/entityRec
 const ROLF = { id: 'u-rolf', email: 'rolf@example.org', name: 'Rolf', role: 'admin' }
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve(ROLF)) }))
 vi.mock('~/_lib/neo4j.ts', () => ({ runCypher: vi.fn(() => Promise.resolve([])), runCypherTx: vi.fn() }))
-const guards = { exists: false }
+const guards = { exists: false, missing: [] as string[] }
 vi.mock('./_apply.ts', async (importOriginal) => ({
   ...await importOriginal<typeof import('./_apply.ts')>(),
   applyEntityOps:           vi.fn(() => Promise.resolve({ ok: true })),
@@ -14,6 +14,7 @@ vi.mock('./_apply.ts', async (importOriginal) => ({
   checkPropDrift:           vi.fn(() => Promise.resolve([])),
   checkDescriptionDrift:    vi.fn(() => Promise.resolve([])),
   checkOpLinks:             vi.fn(() => Promise.resolve([])),
+  checkMissingEnds:         vi.fn((_e: unknown, id: string) => Promise.resolve(guards.missing.includes(id) ? [{ type: 'USED', from: id, to: 'Transport:x', missing: ['Transport:x'] }] : [])),
   checkEntityExists:        vi.fn(() => Promise.resolve(guards.exists ? [{ prop: 'entity', expected: null, actual: 'exists' }] : [])),
 }))
 
@@ -39,7 +40,7 @@ function setup(ids = ['Unit:a', 'Unit:b']) {
 const post = (body: unknown = {}) => new Request('https://site.example/x', { method: 'POST', body: JSON.stringify(body) })
 const ctx = (env: unknown, entityId?: string, request = post()) => ({ request, env, waitUntil: () => {}, params: { bundleId: B, ...(entityId ? { entityId } : {}) } }) as never
 
-beforeEach(() => { guards.exists = false })
+beforeEach(() => { guards.exists = false; guards.missing = [] })
 
 describe('what an action leaves in the log (#190)', () => {
   it('accept: an event with the user, the message and the ops, and the user on the accepted record', async () => {
@@ -68,6 +69,41 @@ describe('what an action leaves in the log (#190)', () => {
     const res = await accept(ctx(env, 'Unit:a'))
     expect(res.status).toBe(409)
     expect(await listEvents(bucket as never, B)).toMatchObject([{ kind: 'refused', entityId: 'Unit:a', why: 'Finnes allerede i grafen. Satt til side.', actor: { name: 'Rolf' } }])
+  })
+
+  it('a link to nothing: accept refuses it, says which, applies nothing and leaves the entity pending (#472)', async () => {
+    guards.missing = ['Unit:a']
+    const { bucket, env } = setup()
+    const { applyEntityOps } = await import('./_apply.ts')
+    vi.mocked(applyEntityOps).mockClear()
+    const res = await accept(ctx(env, 'Unit:a'))
+    expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({ kind: 'missing-targets', links: [{ missing: ['Transport:x'] }] })
+    expect(applyEntityOps).not.toHaveBeenCalled()
+    expect(bucket.keys(key('accepted/'))).toHaveLength(0)
+    expect(bucket.json(key('manifest.json'))).toMatchObject({ entities: [{ entityId: 'Unit:a', status: 'pending' }, { status: 'pending' }] })
+    expect(await listEvents(bucket as never, B)).toMatchObject([{ kind: 'refused', entityId: 'Unit:a', why: expect.stringContaining('mangler Transport:x') }])
+  })
+
+  it('a link to nothing: accept-all reports it and accepts the rest (#472)', async () => {
+    guards.missing = ['Unit:a']
+    const { env } = setup()
+    const res = await acceptAll(ctx(env))
+    expect((await res.json<{ results: unknown[] }>()).results).toMatchObject([
+      { entityId: 'Unit:a', status: 'failed', reason: expect.stringContaining('USED Unit:a → Transport:x') },
+      { entityId: 'Unit:b', status: 'accepted' },
+    ])
+  })
+
+  it('a link from a sibling that is still to be created: accept waits for it, accept-all creates it first (#472)', async () => {
+    const { bucket, env } = setup()
+    // Unit:a comes first by name, and writes a link that starts at the Unit:b of the same bundle.
+    await bucket.put(key('entity/Unit:a.json'), JSON.stringify({ ...payload('Unit:a'), ops: [...payload('Unit:a').ops, { op: 'add-edge', type: 'PART_OF', from: 'Unit:b', to: 'Unit:a' }] }))
+    const res = await accept(ctx(env, 'Unit:a'))
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ kind: 'unmet-deps', pendingDeps: ['Unit:b'] })
+    const all = await acceptAll(ctx(env))
+    expect((await all.json<{ results: { entityId: string }[] }>()).results.map(r => r.entityId)).toEqual(['Unit:b', 'Unit:a'])
   })
 
   it('accept-all: one event for the run, with what it accepted and what it refused', async () => {
