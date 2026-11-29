@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   NO_DECISIONS, birthDate, birthDatesInText, confirmed, findCandidates, listRows, mergeDecisions, oneLetterApart,
-  parseCsv, parseDecisions, readAnswers, readSheetPassengers, toCsv, undecided, type ArchivePerson,
+  parseCsv, parseDecisions, readAnswers, readSheetPassengers, shortlist, toCsv, undecided, type ArchivePerson,
 } from './balder-match.ts'
 
 // Every passenger and person here is invented: the real ones are personal data and the repository is public.
@@ -42,9 +42,15 @@ describe('what a text says', () => {
 describe('candidates', () => {
   const found = (...persons: ArchivePerson[]) => findCandidates(passengers, persons).map(c => `${c.nr}:${c.slug}`)
 
-  it('matches surname and a given name, whatever the order and the spelling of ø', () => {
-    expect(found(person('a', 'Test Ovelse'), person('b', 'Øvelse, Prøve'), person('c', 'Annen Øvelse'), person('d', 'Test Noe')))
+  it('needs the surname and the first given name, whatever the order and the spelling of ø', () => {
+    expect(found(person('a', 'Test Ovelse'), person('b', 'Øvelse, Test'), person('c', 'Annen Øvelse'), person('d', 'Prøve Øvelse')))
       .toEqual(['1:a', '1:b'])
+  })
+
+  it('reads a name without a comma in both orders', () => {
+    const bare = readSheetPassengers([['Bnr', 'Navn', 'Født'], ['3', 'ØVELSE TEST', ''], ['4', 'Prøve Eksempel', '']])
+    expect(findCandidates(bare, [person('a', 'Test Øvelse'), person('b', 'Prøve Eksempel')]).map(c => `${c.nr}:${c.slug}`))
+      .toEqual(['3:a', '4:b'])
   })
 
   it('takes a surname one letter off only when the year agrees too', () => {
@@ -57,15 +63,49 @@ describe('candidates', () => {
     expect(found(person('a', 'Helt Annen', null, 'Balder tur 2, og Balder nr. 25.'))).toEqual([])
   })
 
+  it('knows what the birth data speaks against', () => {
+    const against = (year: number | null, text = '') => findCandidates(passengers, [person('a', 'Test Øvelse', year, text)])[0].contradicted
+    expect([against(null), against(1920), against(1921), against(1922)]).toEqual([false, false, false, true])
+    // Another full date speaks against even when the year agrees; one wrong digit does not, whatever the year says.
+    expect(against(1920, 'Født 9. mai 1920.')).toBe(true)
+    expect(against(1920, 'Født 3. mars 1920.')).toBe(false)
+    expect(against(1930, 'Født 2. mars 1930.')).toBe(false)
+    // Only the year differs, but by two digits: another person's date.
+    expect(against(null, 'Født 2. mars 1942.')).toBe(true)
+  })
+
   it('puts the strongest first and says why', () => {
     const c = findCandidates(passengers, [
-      person('a', 'Test Øvelse', 1901),
+      person('a', 'Test Øvelse', 1921),
       person('b', 'Test Øvelse', null, 'Født 2. mars 1920.'),
       person('c', 'Test Øvelse', 1920),
     ])
     expect(c.map(x => x.slug)).toEqual(['b', 'c', 'a'])
     expect(c[0].why).toContain('samme fødselsdato i teksten')
-    expect(c[2].why).toContain('ANNET fødselsår')
+    expect(c[2].why).toContain('fødselsåret skiller med ett år')
+  })
+})
+
+describe('the shortlist', () => {
+  const born = 'Født 2. mars 1920.'
+  const short = (...persons: ArchivePerson[]) => shortlist(findCandidates(passengers, persons))
+  const slugs = (list: { slug: string }[]) => list.map(c => c.slug)
+
+  it('fills in «ja» for the same name and birth date, and hides the namesakes beside it', () => {
+    const s = short(person('a', 'Test Øvelse', 1920, born), person('b', 'Test Øvelse'), person('c', 'Test Øvelse', 1900))
+    expect([slugs(s.list), slugs(s.hidden), slugs(s.contradicted), [...s.prefill]]).toEqual([['a'], ['b'], ['c'], ['1|a']])
+  })
+
+  it('fills in nothing when two persons are perfect, or on a name and year alone', () => {
+    const two = short(person('a', 'Test Øvelse', 1920, born), person('b', 'Test Øvelse', 1920, born))
+    expect([slugs(two.list), two.prefill.size]).toEqual([['a', 'b'], 0])
+    expect(short(person('a', 'Test Øvelse', 1920)).prefill.size).toBe(0)
+  })
+
+  it('brings the others back when the perfect one is answered «nei»', () => {
+    const all = findCandidates(passengers, [person('a', 'Test Øvelse', 1920, born), person('b', 'Test Øvelse')])
+    const { next } = mergeDecisions(NO_DECISIONS, [{ nr: 1, person: 'a', match: false }], NOW)
+    expect(slugs(shortlist(undecided(all, next)).list)).toEqual(['b'])
   })
 })
 

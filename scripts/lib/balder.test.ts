@@ -6,7 +6,7 @@ import { checkContentContainers } from '../../functions/_lib/description-blocks.
 import { checkHeadings } from '../../src/utils/headingOutline.ts'
 import { diffPackage, type Match } from '../../functions/_lib/snapshot-diff.ts'
 import {
-  aircraftSlug, dayBlocks, daySnapshots, matchTransports, mergeBlocks, readAircraft, readDay, sortPassengers, REQUIRED,
+  aircraftSlug, dayBlocks, daySnapshots, matchTransports, mergeBlocks, readAircraft, readDay, sortPassengers, surname, REQUIRED,
   type GraphState,
 } from './balder.ts'
 
@@ -92,6 +92,10 @@ describe('the description', () => {
     const p = (name: string, destination: string | null) => ({ nr: 1, name, destination, toSweden: null, nights: null })
     expect(sortPassengers([p('ÅS, A', 'LRC'), p('ØY, B', 'LRC'), p('ZED, C', 'LRC'), p('AA, D', null), p('BO, E', 'RNA')]).map(x => x.name))
       .toEqual(['ZED, C', 'ØY, B', 'ÅS, A', 'BO, E', 'AA, D'])
+  })
+
+  it('takes the surname first when a name without a comma starts in capitals', () => {
+    expect(['ØVELSE Test', 'Test Øvelse', 'BLIND-MANN Test', 'Å Test'].map(surname)).toEqual(['ØVELSE', 'Øvelse', 'BLIND-MANN', 'Test'])
   })
 
   it('has one heading and table per destination, with headings the page accepts', () => {

@@ -2,8 +2,9 @@
  * Which registered persons may be Balder passengers (#470): the candidates, the list a person decides on, and the
  * decisions kept between runs.
  *
- * Nothing here confirms a match. A passenger is linked only where somebody has answered «ja» for that passenger and
- * that person; a name and a birth year that agree are still only a suggestion.
+ * Nothing here confirms a match. A passenger is linked only where a kept answer says «ja» for that passenger and
+ * that person. The list fills in «ja» for the same name and full birth date, and it takes effect only when kept; a
+ * name and a birth year that agree are never filled in.
  *
  * Pure: the sheet and the persons are given. The list holds names and birth dates and is never committed.
  */
@@ -35,6 +36,10 @@ export interface Candidate {
   rank:   number
   /** Full birth dates found in the person's text, `YYYY-MM-DD`. */
   datesInText: string[]
+  /** The birth data says it is somebody else. */
+  contradicted: boolean
+  /** The same surname, first given name and full birth date. */
+  perfect: boolean
 }
 
 const clean = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
@@ -73,12 +78,21 @@ export const fold = (s: string) => s.toLowerCase()
 
 const words = (s: string) => fold(s).split(' ').filter(Boolean)
 
+interface Name { given: string[]; surname: string[] }
+
 /** «SURNAME, Given» or «Given Surname» as the words of both parts. */
-function nameParts(name: string, surnameWords = 1): { given: string[]; surname: string[] } {
+function nameParts(name: string, surnameWords = 1): Name {
   const comma = name.indexOf(',')
   if (comma >= 0) return { surname: words(name.slice(0, comma)), given: words(name.slice(comma + 1)) }
   const all = words(name)
   return { surname: all.slice(-surnameWords), given: all.slice(0, -surnameWords) }
+}
+
+/** The ways a passenger's name can be read: without a comma, the surname is written first or last. */
+function readings(name: string): Name[] {
+  if (name.includes(',')) return [nameParts(name)]
+  const all = words(name)
+  return [nameParts(name), { surname: all.slice(0, 1), given: all.slice(1) }]
 }
 
 /** True when one letter added, removed or changed makes the two equal. */
@@ -113,38 +127,61 @@ const mentionsNumber = (text: string, nr: number) =>
 
 /* ───────────────────────── candidates ───────────────────────── */
 
+/** One digit of the date differs: more likely a slip of the pen than another person. */
+const nearDate = (a: string, b: string) => a.length === b.length && [...a].filter((digit, i) => digit !== b[i]).length === 1
+
+/** How well a person's name is that of a passenger: surname and first given name, or the surname one letter off. */
+function compareNames(passenger: string, person: string) {
+  const compared = readings(passenger).map(mine => {
+    const theirs = nameParts(person, mine.surname.length)
+    const mySurname = mine.surname.join(' '), theirSurname = theirs.surname.join(' ')
+    const surname = mySurname === theirSurname
+    const firstGiven = !!mine.given[0] && mine.given[0] === theirs.given[0]
+    return {
+      surname,
+      named: surname && firstGiven,
+      near: !surname && firstGiven && mySurname.length >= 5 && oneLetterApart(mySurname.replace(/ /g, ''), theirSurname.replace(/ /g, '')),
+    }
+  })
+  return {
+    surname: compared.some(c => c.surname),
+    named: compared.some(c => c.named),
+    near: compared.some(c => c.near),
+  }
+}
+
 function candidate(p: SheetPassenger, person: ArchivePerson): Candidate | null {
-  const mine = nameParts(p.name)
-  const theirs = nameParts(person.name, mine.surname.length)
-  const surname = mine.surname.join(' ') === theirs.surname.join(' ')
-  const near = !surname && mine.surname.join('').length >= 5 && oneLetterApart(mine.surname.join(''), theirs.surname.join(''))
-  const firstGiven = !!mine.given[0] && mine.given[0] === theirs.given[0]
-  const otherGiven = !firstGiven && mine.given.some(g => g.length > 1 && theirs.given.includes(g))
+  const { surname, named, near } = compareNames(p.name, person.name)
   const numbered = mentionsNumber(person.text, p.nr)
 
   const datesInText = birthDatesInText(person.text)
-  const year = p.born ? Number(p.born.slice(0, 4)) : null
-  const sameDate = !!p.born && datesInText.includes(p.born)
-  const sameYear = year !== null && person.birthYear === year
+  const born = p.born
+  const year = born ? Number(born.slice(0, 4)) : null
+  const yearsApart = year !== null && person.birthYear !== null ? Math.abs(person.birthYear - year) : null
+  const sameDate = !!born && datesInText.includes(born)
+  const slip = !sameDate && !!born && datesInText.some(d => nearDate(born, d))
+  const sameYear = yearsApart === 0
 
-  const named = surname && (firstGiven || otherGiven)
   // A surname spelled otherwise is only worth a look when the rest agrees.
-  const nearly = near && firstGiven && (sameYear || sameDate)
+  const nearly = near && (sameYear || sameDate)
   if (!named && !nearly && !numbered) return null
+
+  // A full date says more than the year the archive holds.
+  const contradicted = !sameDate && !slip && ((!!born && datesInText.length > 0) || (yearsApart !== null && yearsApart > 1))
 
   const why: string[] = []
   if (numbered) why.push(`Balder-nummeret står i teksten${surname ? '' : ', men etternavnet er et annet'}`)
-  if (named) why.push(firstGiven ? 'samme for- og etternavn' : 'samme etternavn og et av de andre fornavnene')
+  if (named) why.push('samme for- og etternavn')
   if (nearly) why.push('etternavnet skiller på én bokstav')
   if (sameDate) why.push('samme fødselsdato i teksten')
-  else if (p.born && datesInText.length) why.push('ANNEN fødselsdato i teksten')
+  else if (slip) why.push('fødselsdatoen i teksten skiller i ett siffer')
   if (sameYear) why.push('samme fødselsår')
   else if (person.birthYear === null) why.push('arkivet har ikke fødselsår')
-  else if (year !== null) why.push(Math.abs(person.birthYear - year) === 1 ? 'fødselsåret skiller med ett år' : 'ANNET fødselsår')
+  else if (yearsApart !== null) why.push(yearsApart === 1 ? 'fødselsåret skiller med ett år' : 'ANNET fødselsår')
 
-  const born = sameDate ? 0 : p.born && datesInText.length ? 4 : sameYear ? 1 : person.birthYear === null ? 2 : Math.abs(person.birthYear - (year ?? 0)) === 1 ? 3 : 4
-  const name = surname && firstGiven ? 0 : nearly ? 1 : numbered && surname ? 0 : 2
-  return { nr: p.nr, slug: person.slug, why, rank: born * 3 + name, datesInText }
+  const birthRank = sameDate ? 0 : sameYear ? 1 : person.birthYear === null ? 2 : 3
+  const nameRank = named ? 0 : nearly ? 1 : 2
+  return { nr: p.nr, slug: person.slug, why, rank: birthRank * 3 + nameRank, datesInText, contradicted, perfect: named && sameDate }
 }
 
 /** Every suggestion for every passenger. The passengers with the strongest come first, each one's rows together. */
@@ -153,6 +190,32 @@ export function findCandidates(passengers: SheetPassenger[], persons: ArchivePer
   const best = new Map<number, number>()
   for (const c of found) best.set(c.nr, Math.min(c.rank, best.get(c.nr) ?? c.rank))
   return found.sort((a, b) => best.get(a.nr)! - best.get(b.nr)! || a.nr - b.nr || a.rank - b.rank || a.slug.localeCompare(b.slug))
+}
+
+export interface Shortlist {
+  list:         Candidate[]
+  /** Left out: the birth data says it is somebody else. */
+  contradicted: Candidate[]
+  /** Left out: the passenger has a candidate with the same name and birth date. */
+  hidden:       Candidate[]
+  /** The pairs to fill in «ja» for: perfect, and the only such one for the passenger and for the person. */
+  prefill:      Set<string>
+}
+
+/** What of the open candidates is worth a person's time. Give it the undecided ones, so a «nei» brings the others back. */
+export function shortlist(candidates: Candidate[]): Shortlist {
+  const contradicted = candidates.filter(c => c.contradicted)
+  const possible = candidates.filter(c => !c.contradicted)
+  const perfect = possible.filter(c => c.perfect)
+  const matched = new Set(perfect.map(c => c.nr))
+  const hidden = possible.filter(c => !c.perfect && matched.has(c.nr))
+  const only = (c: Candidate) => perfect.filter(o => o.nr === c.nr || o.slug === c.slug).length === 1
+  return {
+    list: possible.filter(c => c.perfect || !matched.has(c.nr)),
+    contradicted,
+    hidden,
+    prefill: new Set(perfect.filter(only).map(c => pair({ nr: c.nr, person: c.slug }))),
+  }
 }
 
 /* ───────────────────────── decisions ───────────────────────── */
