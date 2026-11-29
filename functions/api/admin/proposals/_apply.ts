@@ -14,10 +14,10 @@
  *     in pure Cypher is awkward. Single-writer admin makes the race window
  *     small, but the spec calls for per-entity atomicity — a follow-up
  *     should fold the read+update into one APOC-assisted statement.
- *   - Edge-target resolution against not-yet-applied bundle entities is
- *     not implemented: `add-edge`/`remove-edge` MATCH live nodes only and
- *     fail loudly if a target is missing. The accept order on Jan's side
- *     (parents before children) is what makes this work in practice.
+ *   - Links are written with `MATCH`, which does nothing, without failing,
+ *     when an end is missing. The accept endpoints therefore ask first
+ *     (`checkMissingEnds`) and refuse the entity; `applyEntityOps` alone
+ *     does not.
  *   - Description-node lookup keys on the section slug being equal to the
  *     `Description.slug` property (or an `id` containing it). The exact
  *     mapping needs a quick spike against live data — see TODO in
@@ -31,6 +31,7 @@ import { renameSlug } from '~/_lib/slug-rename.ts'
 import { stableSha } from '~/_lib/stable-sha.ts'
 import { originStamp, sourceIndexKey, type BundleOriginFields, type DerivedFrom } from '~/_lib/bundle-origin.ts'
 import { bundleCounts } from '../../../../src/utils/bundleStatus.ts'
+import type { MissingLink } from '../../../../src/utils/refusalText.ts'
 import { ENTITY_ID_RE, keyProp, nodePattern, parseNodeRef } from '~/_lib/entity-ref.ts'
 import { DEMOTE_TO_INCIDENT, PROMOTE_TO_OPERATION } from '~/_lib/event-kind.ts'
 import { judgeStored, storedContents, type LinkProblem } from '~/_lib/link-guard.ts'
@@ -307,6 +308,38 @@ export async function checkOpLinks(env: Neo4jEnv, entityId: string, ops: BundleO
   if (!idMatch) return []
   const previous = await storedContents(env, { labels: [idMatch[1]], key: idMatch[2] })
   return (await judgeStored(env, previous, written)).blocked
+}
+
+/**
+ * New links whose other end is not there (#472): the apply writes a link with `MATCH`, so it would write nothing and
+ * report it as written. Checked on accept, before anything is applied. The entity the payload creates counts as there.
+ * A removal is not asked about: a link to nothing is already gone.
+ */
+export async function checkMissingEnds(env: Neo4jEnv, entityId: string, ops: BundleOp[]): Promise<MissingLink[]> {
+  const links: { type: string; from: string; to: string }[] = []
+  for (const op of ops) {
+    if (op.op === 'add-edge') links.push({ type: op.type, from: op.from, to: op.to })
+    else if (op.op === 'create-entity') for (const e of op.edges ?? []) links.push({ type: e.type, from: entityId, to: e.to })
+  }
+  if (!links.length) return []
+
+  const there = new Set<string>(ops.some(o => o.op === 'create-entity') ? [entityId] : [])
+  const wanted = new Map<string, Set<string>>()  // kind → keys
+  for (const ref of links.flatMap(l => [l.from, l.to])) {
+    const node = there.has(ref) ? null : parseNodeRef(ref)
+    if (node) wanted.set(node.kind, (wanted.get(node.kind) ?? new Set()).add(node.key))
+  }
+  for (const [kind, keys] of wanted) {
+    const key = keyProp(kind)
+    const rows = await runCypher<{ key: string }>(
+      env, `MATCH (n:\`${kind}\`) WHERE n.${key} IN $keys RETURN n.${key} AS key`, { keys: [...keys] })
+    for (const row of rows) there.add(`${kind}:${row.key}`)
+  }
+
+  // A malformed ref is never found, so it is refused like any other.
+  return links
+    .map(l => ({ ...l, missing: [l.from, l.to].filter(ref => !there.has(ref)) }))
+    .filter(l => l.missing.length)
 }
 
 /**

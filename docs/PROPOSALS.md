@@ -722,9 +722,8 @@ another, never leaving proposal-preview mode until he accepts/denies.
 - **Cross-entity coherence is implicit.** If Person A has an
   `add-edge` to created-but-not-yet-accepted Person B, A's preview
   shows the edge as ghost. Click it → land in B's preview. Accept B,
-  then A's preview re-renders with the edge live (or accept A first
-  and the edge stays ghost until B is also accepted; the apply step
-  drops it if B is denied).
+  then A's preview re-renders with the edge live. A cannot be accepted
+  before B: see *Missing link ends* under *Accept*.
 
 ### Edge-crossing policy
 
@@ -977,6 +976,15 @@ with 409.
 - `412 Precondition Failed` — manifest patch raced. Surface as
   transient.
 - `401 Unauthorized`.
+
+#### Missing link ends
+
+A link is written only between two nodes that are there. Accept refuses an entity that would add a link
+(`add-edge`, or an edge of `create-entity`) with a missing end, before anything is applied: `409`
+`{kind: "missing-targets", links}`, a `refused` event, and the entity stays pending. «Godkjenn alle» reports it as
+failed and goes on. The entity the payload itself creates counts as there. If the end will never exist (denied, or
+a wrong name), the entity can only be denied and sent again corrected. For the same reason two new entities that
+each link to the other cannot be accepted.
 
 ### Deny (one entity within a bundle)
 

@@ -14,6 +14,7 @@
  */
 import { ref, computed } from 'vue'
 import { authFetch } from './useAuth.ts'
+import { missingLinksText, type MissingLink } from '../utils/refusalText.ts'
 import type { BundleStatus } from '@/utils/bundleStatus.ts'
 import type { BundleEvent } from '@/utils/bundleEvents.ts'
 import type { CommentCounts } from '@/utils/bundleComments.ts'
@@ -207,8 +208,10 @@ export function useProposalBundle(bundleId: string) {
       },
     )
     if (!res.ok) {
-      const body = await res.json().catch(() => ({})) as { kind?: string; driftedBlocks?: DriftConflict[]; driftedProps?: DriftedProp[]; setAside?: boolean }
-      const err = new Error(body.kind ?? `HTTP ${res.status}`) as Error & { driftedBlocks?: DriftConflict[]; driftedProps?: DriftedProp[] }
+      const body = await res.json().catch(() => ({})) as { kind?: string; driftedBlocks?: DriftConflict[]; driftedProps?: DriftedProp[]; setAside?: boolean; links?: MissingLink[] }
+      // A missing link end is said in words here, so every panel that shows the message shows them.
+      const said = body.kind === 'missing-targets' && body.links ? missingLinksText(body.links) : body.kind
+      const err = new Error(said ?? `HTTP ${res.status}`) as Error & { driftedBlocks?: DriftConflict[]; driftedProps?: DriftedProp[] }
       if (body.driftedBlocks) err.driftedBlocks = body.driftedBlocks
       if (body.driftedProps)  err.driftedProps  = body.driftedProps
       if (body.setAside && body.driftedProps) {

@@ -32,6 +32,7 @@ import {
   archiveOutlineStatement,
   checkDescriptionDrift,
   checkEntityExists,
+  checkMissingEnds,
   checkPropDrift,
   ENTITY_ID_RE,
   indexRemove,
@@ -46,7 +47,8 @@ import { invalidateSitemap, opsChangeUrls, type SitemapBinding } from '~/_lib/si
 import { runCypher } from '~/_lib/neo4j.ts'
 import { sourceIndexKey } from '~/_lib/bundle-origin.ts'
 import { bundleCounts } from '../../../../../../src/utils/bundleStatus.ts'
-import { refusalsText } from '../../../../../../src/utils/refusalText.ts'
+import { missingLinksText, refusalsText } from '../../../../../../src/utils/refusalText.ts'
+import { refsNeededFirst } from '../../../../../../src/utils/acceptOrder.ts'
 import { actorOf, recordEvent } from '~/_lib/bundle-events.ts'
 import { refreshRow } from '~/_lib/bundle-index.ts'
 import { setRecordStatusSafe } from '~/_lib/entity-records.ts'
@@ -117,7 +119,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
     return json({ kind: 'drift', driftedBlocks: drifted, driftedProps }, 409)
   }
 
-  // 2c. Links the proposal adds that lead nowhere.
+  // 2c. New links with an end that is not there: the entity stays pending, and can be accepted after its target.
+  const missing = await checkMissingEnds(env, entityId, payload.ops)
+  if (missing.length) {
+    await recordEvent(env.PROPOSALS, bundleId, actor, { kind: 'refused', entityId, why: missingLinksText(missing) })
+    await refreshRow(env.PROPOSALS, bundleId)
+    return json({ kind: 'missing-targets', links: missing }, 409)
+  }
+
+  // 2d. Links the proposal adds that lead nowhere.
   const badLinks = await checkOpLinks(env, entityId, payload.ops)
   if (badLinks.length) {
     await recordEvent(env.PROPOSALS, bundleId, actor, { kind: 'refused', entityId, why: `Lenker som ikke fungerer: ${badLinks.map(l => `«${l.text}» → ${l.stored || '(tom)'}`).join(', ')}.` })
@@ -221,9 +231,9 @@ function isShaMap(v: unknown): v is Record<string, string> {
 }
 
 /**
- * Walk this entity's ops and collect any edge target that's also being
+ * The refs this entity's ops need first (`refsNeededFirst`) that are being
  * created in the same bundle but hasn't been accepted yet. Apply-time
- * MATCH on those targets would fail, so refuse upfront.
+ * MATCH on it would write nothing, so refuse upfront.
  */
 function computePendingSiblingDeps(
   manifest:  BundleManifest,
@@ -236,12 +246,7 @@ function computePendingSiblingDeps(
                   && e.opSummary.some((s) => s.startsWith('create')))
       .map((e) => e.entityId),
   )
-  const targets = new Set<string>()
-  for (const op of payload.ops) {
-    if (op.op === 'add-edge' || op.op === 'remove-edge') targets.add(op.to)
-    else if (op.op === 'create-entity') for (const e of op.edges ?? []) targets.add(e.to)
-  }
-  return [...targets].filter((t) => pendingCreates.has(t))
+  return [...refsNeededFirst(payload.ops)].filter((t) => pendingCreates.has(t))
 }
 
 function json(data: unknown, status = 200): Response {

@@ -16,3 +16,12 @@ export function refusalText(r: Refusal): string {
 export function refusalsText(rs: readonly Refusal[]): string {
   return rs.map(refusalText).join(' ')
 }
+
+/** A new link with an end that is not in the graph (#472). */
+export interface MissingLink { type: string; from: string; to: string; missing: string[] }
+
+export function missingLinksText(links: readonly MissingLink[]): string {
+  const each = links.map(l => `${l.type} ${l.from} → ${l.to} (mangler ${l.missing.join(' og ')})`)
+  return `Kan ikke lage ${links.length === 1 ? 'koblingen' : 'koblingene'} ${each.join('; ')}. `
+    + 'Godkjenn det som mangler først hvis forslaget oppretter det. Ellers må dette avvises og sendes på nytt.'
+}

@@ -21,6 +21,7 @@ import {
   archiveOutlineStatement,
   checkDescriptionDrift,
   checkEntityExists,
+  checkMissingEnds,
   checkPropDrift,
   ENTITY_ID_RE,
   indexRemove,
@@ -33,7 +34,8 @@ import {
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { sourceIndexKey } from '~/_lib/bundle-origin.ts'
 import { bundleCounts } from '../../../../../src/utils/bundleStatus.ts'
-import { refusalsText } from '../../../../../src/utils/refusalText.ts'
+import { missingLinksText, refusalsText } from '../../../../../src/utils/refusalText.ts'
+import { refsNeededFirst } from '../../../../../src/utils/acceptOrder.ts'
 import { actorOf, recordEvent } from '~/_lib/bundle-events.ts'
 import { refreshRow } from '~/_lib/bundle-index.ts'
 import { setRecordStatusSafe } from '~/_lib/entity-records.ts'
@@ -97,6 +99,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
     if (driftedProps.length) {
       await setAside(env, bundleId, entityId, driftedProps)
       results.push({ entityId, status: 'failed', reason: refusalsText(driftedProps) })
+      continue
+    }
+
+    const missing = await checkMissingEnds(env, entityId, payload.ops)
+    if (missing.length) {
+      results.push({ entityId, status: 'failed', reason: missingLinksText(missing) })
       continue
     }
 
@@ -164,7 +172,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
 
 /**
  * Kahn's algorithm: edge T → E means "T must be accepted before E"
- * (because E references T as an edge target). Outline entities sort
+ * (because T is an end of a link E writes). Outline entities sort
  * to the end so the obsolete-outline op fires after every non-Outline
  * sibling is accepted.
  */
@@ -177,12 +185,7 @@ function topoSort(manifest: BundleManifest, payloads: Map<string, EntityPayload>
   for (const id of ids) {
     const payload = payloads.get(id)
     if (!payload) continue
-    const targets = new Set<string>()
-    for (const op of payload.ops) {
-      if (op.op === 'add-edge' || op.op === 'remove-edge') targets.add(op.to)
-      else if (op.op === 'create-entity') for (const e of op.edges ?? []) targets.add(e.to)
-    }
-    for (const t of targets) {
+    for (const t of refsNeededFirst(payload.ops)) {
       if (created.has(t) && t !== id) incoming.get(id)!.add(t)
     }
   }

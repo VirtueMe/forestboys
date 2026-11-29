@@ -222,6 +222,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { bundleCounts, bundleStatus, bundleStatusLabel } from '@/utils/bundleStatus.ts'
 import { refusalsText, type Refusal } from '@/utils/refusalText.ts'
+import { refsNeededFirst } from '@/utils/acceptOrder.ts'
 import { actorName, eventEntity, eventText } from '@/utils/bundleEvents.ts'
 import { DEFAULT_ENTITY_FILTER, FILTER_FROM, filterEntities, type EntityFilter, type EntityStatusFilter } from '@/utils/entityFilter.ts'
 import { PAGE_SIZES } from '@/utils/bundleIndex.ts'
@@ -333,12 +334,7 @@ function pendingDeps(entityId: string): string[] {
   if (pendingCreates.size === 0) return []
   const payload = bundle.getEntityPayload(entityId)
   if (!payload) return []
-  const targets = new Set<string>()
-  for (const op of payload.ops) {
-    if (op.op === 'add-edge' || op.op === 'remove-edge') targets.add(op.to)
-    else if (op.op === 'create-entity') for (const e of op.edges ?? []) targets.add(e.to)
-  }
-  return [...targets].filter((t) => pendingCreates.has(t))
+  return [...refsNeededFirst(payload.ops)].filter((t) => pendingCreates.has(t))
 }
 
 const acceptingAll = ref(false)
