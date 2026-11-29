@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { validatePackage, type BundlePackage, type EntitySnapshot } from '../../functions/_lib/bundle-package.ts'
 import { buildBundleBody } from '../../functions/_lib/bundle-from-package.ts'
 import { validateBundle } from '../../functions/_lib/bundle-validate.ts'
+import { checkContentContainers } from '../../functions/_lib/description-blocks.ts'
 import { checkHeadings } from '../../src/utils/headingOutline.ts'
 import { diffPackage, type Match } from '../../functions/_lib/snapshot-diff.ts'
 import {
@@ -112,7 +113,7 @@ describe('the description', () => {
 describe('the bundle', () => {
   const snapshots = daySnapshots(day, aircraft, empty, SITE)
 
-  it('creates in the order to accept, links parents downwards and holds no person', async () => {
+  it('creates in the order to accept, links parents downwards and holds no person when none is confirmed', async () => {
     expect(snapshots.map(s => `${s.kind}:${s.key}`)).toEqual([
       'Transport:testfly-c-1-nc00001', 'Operation:boac-balder-190444', 'Operation:balder-etappe-1', 'Operation:balder',
     ])
@@ -163,5 +164,29 @@ describe('the bundle', () => {
       expect(s.descriptions).toEqual([])
       expect(s.edges).toHaveLength(1)
     }
+  })
+})
+
+describe('confirmed persons', () => {
+  const graph: GraphState = { ...empty, persons: new Map([[2, 'proeve-proevesen'], [99, 'another-day']]) }
+  const snapshots = daySnapshots(day, aircraft, graph, SITE)
+  const live = { props: {}, descriptions: [], edges: [] }
+
+  it('links the name in the table, and only that one', () => {
+    const description = snapshots.find(s => s.key === 'boac-balder-190444')!.descriptions[0].content
+    expect(description.match(/"href":"[^"]*"/g)).toEqual(['"href":"/person/proeve-proevesen"'])
+    expect(checkContentContainers(description, 'description')).toBeNull()
+  })
+
+  it('adds the person to the day, after the day, and changes nothing else about them', async () => {
+    expect(snapshots.map(s => `${s.kind}:${s.key}`)).toEqual([
+      'Transport:testfly-c-1-nc00001', 'Operation:boac-balder-190444', 'Person:proeve-proevesen', 'Operation:balder-etappe-1', 'Operation:balder',
+    ])
+    expect(validatePackage(pkgOf(snapshots))).toEqual([])
+    const diff = await diffPackage(pkgOf(snapshots), s => ({ live: s.kind === 'Person' ? live : null, linked: s.kind === 'Person' }))
+    const entry = diff.entities.find(e => e.entityId === 'Person:proeve-proevesen')!
+    expect(entry.ops).toEqual([{ op: 'add-edge', type: 'PARTICIPATED_IN', from: 'Person:proeve-proevesen', to: 'Operation:boac-balder-190444' }])
+    expect(entry.note).toBeUndefined()
+    expect(typeof validateBundle(buildBundleBody(pkgOf(snapshots), diff, '2026-01-01T00:00:00Z')!)).not.toBe('string')
   })
 })
