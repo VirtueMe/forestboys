@@ -1,9 +1,10 @@
 /**
- * Which Balder passengers are registered persons (#467, #470). Nothing is confirmed by the script.
+ * Which Balder passengers are registered persons (#467, #470, #477). Nothing is confirmed until the answers are kept.
  *
  *   1. The list of candidates nobody has answered yet:
  *        npx tsx scripts/bundles/balder-matches.ts --file=<the passenger spreadsheet> [--production] [--write]
- *      --write writes data/balder/candidates.csv. Write «ja» or «nei» in its first column.
+ *      --write writes data/balder/candidates.csv. Write «ja» or «nei» in its first column. A match on name
+ *      and full birth date has «ja» filled in already: write «nei» to refuse it (an emptied cell is filled in again).
  *   2. Keep the answers:
  *        npx tsx scripts/bundles/balder-matches.ts --answers=data/balder/candidates.csv [--production] [--write]
  *      --write saves them in the private PROPOSALS bucket (--matches=<file>: a local file instead).
@@ -18,7 +19,7 @@ import neo4j from 'neo4j-driver'
 import { blocksToText } from '../../src/utils/portableText.ts'
 import { PASSENGER_SHEET } from '../lib/balder.ts'
 import {
-  confirmed, findCandidates, listRows, mergeDecisions, parseCsv, parseDecisions, readAnswers, readSheetPassengers, toCsv, undecided,
+  confirmed, findCandidates, listRows, mergeDecisions, parseCsv, parseDecisions, readAnswers, readSheetPassengers, shortlist, toCsv, undecided,
   type ArchivePerson,
 } from '../lib/balder-match.ts'
 import { matchStore } from '../lib/balder-store.ts'
@@ -61,13 +62,18 @@ try {
   if (file) {
     const passengers = readSheetPassengers(readSheet(readFileSync(resolve(file)), PASSENGER_SHEET))
     const people = await persons()
-    const open = undecided(findCandidates(passengers, people), stored)
-    console.log(`${passengers.length} passengers, ${people.length} persons: ${open.length} candidates for ${new Set(open.map(c => c.nr)).size} passengers wait for an answer`)
+    const { list: open, contradicted, hidden, prefill } = shortlist(undecided(findCandidates(passengers, people), stored))
+    const numbers = (list: { nr: number }[]) => [...new Set(list.map(c => c.nr))].sort((a, b) => a - b)
+    console.log(`${passengers.length} passengers, ${people.length} persons: ${open.length} candidates for ${numbers(open).length} passengers wait for an answer`)
+    console.log(`  ${prefill.size} have «ja» filled in (same name and birth date)`)
+    console.log(`  left out: ${contradicted.length} where the birth data says another person`)
+    if (hidden.length) console.log(`  left out: ${hidden.length} beside a match on name and birth date, for Balder nr. ${numbers(hidden).join(', ')}`)
 
     // Marks that are in the old list and not yet kept are carried over to the new one.
     const marks = existsSync(out) ? readAnswers(parseCsv(readFileSync(out, 'utf8'))).marks : new Map<string, string>()
-    const rows = listRows(open, passengers, people, site, marks)
-    const carried = rows.slice(1).filter(r => r[0]).length
+    // What somebody has written wins over what is filled in.
+    const rows = listRows(open, passengers, people, site, new Map([...[...prefill].map(k => [k, 'ja'] as const), ...marks]))
+    const carried = rows.slice(1).filter(r => marks.has(`${r[1]}|${r[4]}`)).length
     // A mark on a row that was written by hand has no place in a new list, and must not be lost with the old one.
     const listed = new Set(rows.slice(1).map(r => `${r[1]}|${r[4]}`))
     const kept = new Set(stored.decisions.map(d => `${d.nr}|${d.person}`))

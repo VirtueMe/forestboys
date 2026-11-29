@@ -93,7 +93,7 @@ export function readPassengers(rows: string[][], date: string): { passengers: Pa
     if (seen.has(nr)) problems.push(`${at}: the number is on two rows`)
     seen.add(nr)
     if (!name) problems.push(`${at}: no name`)
-    else if (!name.includes(',')) problems.push(`${at}: the name has no comma, sorted by its last word`)
+    else if (!name.includes(',')) problems.push(`${at}: the name has no comma, sorted by «${surname(name)}»`)
 
     for (const reg of clean(row[col['Fly nr']]).split(/[ ,;/&+]+/)) if (reg) aircraft.add(reg)
 
@@ -203,7 +203,12 @@ export function longDate(date: string): string {
   return new Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(date))
 }
 
-const surname = (name: string) => name.includes(',') ? name.slice(0, name.indexOf(',')) : name.slice(name.lastIndexOf(' ') + 1)
+/** Without a comma, a first word in capitals is the surname, as the sheet mostly writes it; else the last word is. */
+export function surname(name: string): string {
+  if (name.includes(',')) return name.slice(0, name.indexOf(','))
+  const words = name.split(' ')
+  return /^\p{Lu}[\p{Lu}-]+$/u.test(words[0]) ? words[0] : words[words.length - 1]
+}
 
 const collator = new Intl.Collator('nb')
 
