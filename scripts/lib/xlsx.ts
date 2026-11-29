@@ -1,6 +1,6 @@
 /**
  * Reading the cell values of an .xlsx file, without a dependency: a zip of XML files, of which only the
- * workbook, its shared strings and its sheets are needed (scripts/bundles/balder-day.ts).
+ * workbook, its shared strings and its sheets are needed (scripts/bundles/balder-leg.ts).
  *
  * Every value is the text the file stores. A date is its serial number (`excelDate`), and a formula is the
  * value it had when the file was saved.

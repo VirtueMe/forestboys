@@ -1,8 +1,8 @@
 /**
- * The Balder air transports (#467): one day's flight from Bromma to Leuchars, read from the passenger sheet
+ * The Balder air transports (#467): the days' flights from Bromma to Leuchars, read from the passenger sheet
  * and the flight log, and the entity snapshots a review bundle is made of (docs/BUNDLE-FORMAT.md).
  *
- * Pure: the sheets and what the graph holds are given. scripts/bundles/balder-day.ts reads both.
+ * Pure: the sheets and what the graph holds are given. scripts/bundles/balder-leg.ts reads both.
  *
  * Passengers are text in the day's description; no Person node is ever made for one. A passenger somebody has
  * confirmed to be a registered person (balder-match.ts) has the name linked and is added to the day's people.
@@ -28,6 +28,16 @@ export const ROOT_SLUG = 'balder'
 export const LEG_SLUG  = 'balder-etappe-1'
 /** The blocks the script writes have keys with this prefix: a re-run replaces those and nothing else. */
 export const BLOCK_PREFIX = 'balder-'
+/**
+ * The days whose event was made by hand before this import (#471): it is reused, never made. With each, the day's
+ * other events, which are left alone.
+ */
+export const HAND_MADE: ReadonlyMap<string, readonly string[]> = new Map([
+  ['1944-05-26', []],
+  ['1944-06-27', ['boac-balder-xx12']],
+  ['1944-08-10', ['balder-no-127']],
+  ['1944-08-25', []],
+])
 
 export interface Passenger {
   nr:          number
@@ -93,7 +103,7 @@ export function readPassengers(rows: string[][], date: string): { passengers: Pa
     if (seen.has(nr)) problems.push(`${at}: the number is on two rows`)
     seen.add(nr)
     if (!name) problems.push(`${at}: no name`)
-    else if (!name.includes(',')) problems.push(`${at}: the name has no comma, sorted by «${surname(name)}»`)
+    else if (!name.includes(',')) problems.push(`${at}: the name has no comma, the surname for sorting is a guess`)
 
     for (const reg of clean(row[col['Fly nr']]).split(/[ ,;/&+]+/)) if (reg) aircraft.add(reg)
 
@@ -121,21 +131,38 @@ export function readPassengers(rows: string[][], date: string): { passengers: Pa
   return { passengers, aircraft: [...aircraft].sort(), problems }
 }
 
-/** The log's departures from Bromma to the UK on a day (`P2` is where the departure goes). */
-export function readFlights(rows: string[][], date: string): Flight[] {
+/** The days anyone left Sweden, in order. */
+export function departureDates(rows: string[][]): string[] {
+  const [head, ...body] = rows
+  const col = headers(head, ['Avg Sverige'], PASSENGER_SHEET)
+  const dates = body.map(r => excelDate(r[col['Avg Sverige']] ?? '')).filter((d): d is string => !!d)
+  return [...new Set(dates)].sort()
+}
+
+/** The log's departures from Bromma on a day that go to `to` (`P2`): the UK, or '' where the log does not say. */
+export function readFlights(rows: string[][], date: string, to = 'UK'): Flight[] {
   const [head, ...body] = rows
   const col = headers(head, ['Date', 'Ser', 'Reg', 'P2', 'Nr'], LOG_SHEET)
   return body
-    .filter(r => excelDate(r[col.Date] ?? '') === date && clean(r[col.P2]) === 'UK')
+    .filter(r => excelDate(r[col.Date] ?? '') === date && clean(r[col.P2]) === to)
     .map(r => ({ tour: clean(r[col.Ser]), reg: clean(r[col.Reg]), nr: clean(r[col.Nr]) }))
 }
 
 export function readDay(passengerRows: string[][], logRows: string[][], date: string): Day {
   const { passengers, aircraft, problems } = readPassengers(passengerRows, date)
-  const flights = readFlights(logRows, date)
+  const regs = (list: Flight[]) => [...new Set(list.map(f => f.reg))].sort()
+  let flights = readFlights(logRows, date)
+  if (!flights.length) {
+    // A destination left blank: the rows are the day's flights only when the passenger sheet names the same aircraft.
+    const blank = readFlights(logRows, date, '')
+    if (blank.length && regs(blank).join() === aircraft.join()) {
+      flights = blank
+      problems.push(`the log has no destination for tour ${blank.map(f => f.tour).join(', ')}: used, as the aircraft are the passenger sheet's`)
+    }
+  }
   if (!passengers.length) problems.push(`no passengers left Sweden on ${date}`)
   if (!flights.length) problems.push(`the log has no departure to the UK on ${date}`)
-  const logged = [...new Set(flights.map(f => f.reg))].sort()
+  const logged = regs(flights)
   if (flights.length && logged.join() !== aircraft.join()) {
     problems.push(`aircraft differ: the passenger sheet has ${aircraft.join(', ') || 'none'}, the log ${logged.join(', ')} (the log is used)`)
   }
@@ -211,6 +238,7 @@ export function surname(name: string): string {
 }
 
 const collator = new Intl.Collator('nb')
+const listed = new Intl.ListFormat('nb')
 
 /** By destination, then surname, then the whole name. Passengers without a destination come last. */
 export function sortPassengers(passengers: Passenger[]): Passenger[] {
@@ -228,7 +256,7 @@ export type PersonLinks = ReadonlyMap<number, string>
 
 /** One heading and one table per destination, so a phone does not need a destination column. */
 export function dayBlocks(day: Day, persons: PersonLinks = new Map()): Block[] {
-  const tours = day.flights.map(f => f.tour).join(' og ')
+  const tours = listed.format(day.flights.map(f => f.tour))
   const count = day.passengers.length
   const blocks: Block[] = [
     text(`${BLOCK_PREFIX}intro`, `${tours ? `Balder tur ${tours}. ` : ''}Bromma → Leuchars ${longDate(day.date)}. ${count} ${count === 1 ? 'passasjer' : 'passasjerer'}, sortert etter destinasjon fra Isle of Man. «Døgn» er antall døgn på Isle of Man.`),
@@ -271,9 +299,8 @@ export interface GraphState {
   /** Which of the root and the leg exist already. */
   rootExists: boolean
   legExists:  boolean
-  dayExists: boolean
-  /** The day's description of order 1 as stored, or null. */
-  dayDescription: string | null
+  /** The days whose event exists, by date: its description of order 1 as stored, or null. */
+  days: ReadonlyMap<string, string | null>
   /** Per aircraft registration: the slug of the transport that is it, or null when there is none. */
   transports: Map<string, string | null>
   /** The confirmed passengers whose person is in the graph. */
@@ -297,53 +324,60 @@ function snapshot(site: string, kind: 'Operation' | 'Transport' | 'Person', key:
 export const dayRef = (site: string, date: string) => sourceRefText(snapshot(site, 'Operation', daySlug(date), {}).source)
 
 /**
- * The day's entities, in the order they must be accepted: an accept refuses a link to an entity that is not
- * there yet, so what is pointed at comes first (aircraft, day, persons, leg, root).
+ * The entities of the days, in the order they must be accepted: an accept refuses a link to an entity that is not
+ * there yet, so what is pointed at comes first (aircraft, days, persons, leg, root).
  *
- * An aircraft that exists is only linked to. A root or leg that exists gets the link to what is under it and
- * nothing else: its name and text are the editors'. A day that exists keeps its name and type.
- * A confirmed person gets the link to the day and nothing else; the link leaves the person, so it is the person's.
+ * An aircraft that exists is only linked to, and one that flew on several days is made once. A root or leg that
+ * exists gets the links to what is under it and nothing else: its name and text are the editors'. A day that exists
+ * keeps its name and type, and its text beside the generated blocks.
+ * A confirmed person gets the links to their days and nothing else; a link leaves the person, so it is the person's.
  */
-export function daySnapshots(day: Day, aircraft: Aircraft[], graph: GraphState, site: string): EntitySnapshot[] {
+export function legSnapshots(days: Day[], aircraft: Aircraft[], graph: GraphState, site: string): EntitySnapshot[] {
   const out: EntitySnapshot[] = []
-  const used: string[] = []
+  const slugs = new Map<string, string>()
   for (const a of aircraft) {
     const there = graph.transports.get(a.reg)
     const slug = there ?? aircraftSlug(a)
-    used.push(slug)
+    slugs.set(a.reg, slug)
     if (there) continue
     out.push(snapshot(site, 'Transport', slug, {
       props: { canonicalName: `${a.model} ${a.reg}`, type: 'Transport/Passenger', ...(a.usaaf ? { regser: a.usaaf } : {}) },
     }))
   }
 
-  const live = graph.dayDescription === null ? [] : JSON.parse(graph.dayDescription) as unknown[]
-  out.push(snapshot(site, 'Operation', daySlug(day.date), {
-    // The date is the spreadsheet's; the name and type are where a new day starts, and the editors' after that.
-    props: graph.dayExists ? { date: day.date } : { codeName: dayName(day.date), date: day.date, type: 'unclassified' },
-    descriptions: [{ order: 1, content: JSON.stringify(mergeBlocks(live, dayBlocks(day, graph.persons))) }],
-    edges: [
-      { type: 'FROM_STATION', to: FROM_STATION },
-      { type: 'TO_STATION', to: TO_STATION },
-      { type: 'ORCHESTRATED_BY', to: ORGANIZATION },
-      { type: 'IN_DISTRICT', to: DISTRICT },
-      ...used.map(slug => ({ type: 'USED', to: `Transport:${slug}` })),
-    ],
-  }))
-
-  for (const p of sortPassengers(day.passengers)) {
-    const person = graph.persons?.get(p.nr)
-    if (person) out.push(snapshot(site, 'Person', person, { edges: [{ type: 'PARTICIPATED_IN', to: `Operation:${daySlug(day.date)}` }] }))
+  const flown = new Map<string, EdgeSnapshot[]>()
+  for (const day of days) {
+    const exists = graph.days.has(day.date)
+    const description = graph.days.get(day.date) ?? null
+    const live = description === null ? [] : JSON.parse(description) as unknown[]
+    const used = [...new Set(day.flights.map(f => slugs.get(f.reg)!))]
+    out.push(snapshot(site, 'Operation', daySlug(day.date), {
+      // The date is the spreadsheet's; the name and type are where a new day starts, and the editors' after that.
+      props: exists ? { date: day.date } : { codeName: dayName(day.date), date: day.date, type: 'unclassified' },
+      descriptions: [{ order: 1, content: JSON.stringify(mergeBlocks(live, dayBlocks(day, graph.persons))) }],
+      edges: [
+        { type: 'FROM_STATION', to: FROM_STATION },
+        { type: 'TO_STATION', to: TO_STATION },
+        { type: 'ORCHESTRATED_BY', to: ORGANIZATION },
+        { type: 'IN_DISTRICT', to: DISTRICT },
+        ...used.map(slug => ({ type: 'USED', to: `Transport:${slug}` })),
+      ],
+    }))
+    for (const p of sortPassengers(day.passengers)) {
+      const person = graph.persons?.get(p.nr)
+      if (person) flown.set(person, [...(flown.get(person) ?? []), { type: 'PARTICIPATED_IN', to: `Operation:${daySlug(day.date)}` }])
+    }
   }
+  for (const [person, edges] of flown) out.push(snapshot(site, 'Person', person, { edges }))
 
-  const parent = (slug: string, exists: boolean, codeName: string, about: string, child: string) => snapshot(site, 'Operation', slug, {
+  const parent = (slug: string, exists: boolean, codeName: string, about: string, children: string[]) => snapshot(site, 'Operation', slug, {
     props: exists ? {} : { codeName, type: 'unclassified' },
     descriptions: exists ? [] : [{ order: 1, content: JSON.stringify([text(`${BLOCK_PREFIX}om`, about)]) }],
-    edges: [contains(child)],
+    edges: children.map(contains),
   })
   out.push(parent(LEG_SLUG, graph.legExists, 'Balder etappe 1: Bromma → Leuchars',
-    'Flytransportene fra Bromma til Leuchars, én operasjon per avreisedag.', daySlug(day.date)))
+    'Flytransportene fra Bromma til Leuchars, én operasjon per avreisedag.', days.map(d => daySlug(d.date))))
   out.push(parent(ROOT_SLUG, graph.rootExists, 'Balder',
-    'Flytransportene Balder, fra Sverige til Storbritannia, delt i etapper.', LEG_SLUG))
+    'Flytransportene Balder, fra Sverige til Storbritannia, delt i etapper.', [LEG_SLUG]))
   return out
 }
