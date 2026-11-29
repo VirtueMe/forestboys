@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.24.0](https://github.com/VirtueMe/forestboys/compare/v0.23.0...v0.24.0) (2026-11-29)
+
+
+### Features
+
+* **admin:** show an event's proposed links in the preview ([3e31697](https://github.com/VirtueMe/forestboys/commit/3e31697dc691893b4cba12678ff047c23dd02542))
+* **bundles:** link Balder passengers to confirmed persons ([d998515](https://github.com/VirtueMe/forestboys/commit/d998515e1cd1dcbf192cb3fc4ee298669a0b9de7)), closes [#470](https://github.com/VirtueMe/forestboys/issues/470)
+* **bundles:** make a review bundle of one Balder transport day ([d1131ad](https://github.com/VirtueMe/forestboys/commit/d1131ad085943ed53c7c7037f047ccd88cf80428))
+* **bundles:** make one bundle of all Balder leg 1 days ([02a3c41](https://github.com/VirtueMe/forestboys/commit/02a3c4130b478a64e89b03ed81d0aa9fe5717bae)), closes [#471](https://github.com/VirtueMe/forestboys/issues/471)
+* **event:** assign crew per transport, with roles ([3021acb](https://github.com/VirtueMe/forestboys/commit/3021acbee3a0eb232f6f357f15a0c13e931d39a7))
+
+
+### Bug fixes
+
+* **admin:** refuse an accept that would drop a link to nothing ([3325ab0](https://github.com/VirtueMe/forestboys/commit/3325ab0b6f1e952f3ac03efcfe419be38b246029))
+* **bundles:** suggest fewer false Balder matches ([038cfec](https://github.com/VirtueMe/forestboys/commit/038cfece240833a510df321efb4ec8933872206c)), closes [#477](https://github.com/VirtueMe/forestboys/issues/477)
+
 ## [0.23.0](https://github.com/VirtueMe/forestboys/compare/v0.22.0...v0.23.0) (2026-11-26)
 
 
