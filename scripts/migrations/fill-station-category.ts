@@ -9,7 +9,7 @@
  * Each write is guarded on the value read (`category IS NULL`, `type = <old>`), so a station edited meanwhile is skipped.
  * The type was edited in the graph, so the station sync (#297) leaves it as it is; it never touches `category`.
  *
- * Usage: npx tsx scripts/migrations/fill-station-category.ts [--production] [--write]
+ * Usage: node scripts/migrations/fill-station-category.ts [--production] [--write]
  */
 
 import { loadEnv } from '../lib/env.ts'

@@ -43,8 +43,8 @@
  * Jan merged them into, where the Sanity event shows one; the rest goes.
  * Only the people named in --accept-delete are deleted.
  *
- * Usage: npx tsx scripts/sync/sync-person.ts [--write] [--accept-review=<slug>,…] [--accept-delete=<slug>,…]
- *        npx tsx scripts/sync/sync-person.ts --stamp [--write]   stamp the baseline into the graph, nothing else (#80)
+ * Usage: node scripts/sync/sync-person.ts [--write] [--accept-review=<slug>,…] [--accept-delete=<slug>,…]
+ *        node scripts/sync/sync-person.ts --stamp [--write]   stamp the baseline into the graph, nothing else (#80)
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'

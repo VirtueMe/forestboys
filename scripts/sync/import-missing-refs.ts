@@ -15,7 +15,7 @@
  * Organizations and districts are shaped by hand in the graph — those
  * references are only listed.
  *
- * Usage: npx tsx scripts/sync/import-missing-refs.ts [--write]
+ * Usage: node scripts/sync/import-missing-refs.ts [--write]
  */
 
 import neo4j from 'neo4j-driver'

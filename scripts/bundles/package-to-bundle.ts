@@ -1,7 +1,7 @@
 /**
  * Compare a package (docs/BUNDLE-FORMAT.md, #159) with the graph and make the review bundle of what differs.
  *
- *   npx tsx scripts/bundles/package-to-bundle.ts --package=data/packages/name.json \
+ *   node scripts/bundles/package-to-bundle.ts --package=data/packages/name.json \
  *       [--authoritative-edges=MEMBER_OF,PART_OF] [--out=data/bundles/name.json] [--write]
  *
  * A dry run unless --write: it reads the package, finds each entity in the graph (the node an earlier import

@@ -18,7 +18,7 @@
  * Idempotent: the copied-list (`_meta/copied.json`) says what is in the bucket, so a second run fetches nothing.
  * Zero failures or it exits 1; a failed image keeps its Sanity address until a later run copies it.
  *
- * Usage: npx tsx scripts/sync/backfill-images.ts [--production] [--write] [--limit=N] [--ext=heif,gif] [--concurrency=N]
+ * Usage: node scripts/sync/backfill-images.ts [--production] [--write] [--limit=N] [--ext=heif,gif] [--concurrency=N]
  *   --limit=N   only the first N images that still need copying (a trial run)
  *   --ext=a,b   only these file types (heif,gif,webp,avif,jpg,png)
  */

@@ -1,7 +1,7 @@
 /**
  * Write a package (docs/BUNDLE-FORMAT.md, #159) for a list of entities in the graph.
  *
- *   npx tsx scripts/bundles/export-package.ts --site=https://archive.example \
+ *   node scripts/bundles/export-package.ts --site=https://archive.example \
  *       --refs=Transport:mtb-683,Unit:kompani-linge [--refs-file=refs.txt] [--filter="what was selected"] \
  *       [--out=data/packages/name.json] [--write]
  *

@@ -29,7 +29,7 @@
  * Local graph unless --production (scripts/lib/env.ts); production stays held
  * until the sanity-sync mapping record exists (project-sanity-sync).
  *
- * Usage: npx tsx scripts/migrations/migrate-stationed-at.ts [--write]
+ * Usage: node scripts/migrations/migrate-stationed-at.ts [--write]
  */
 
 import { readFileSync } from 'node:fs'

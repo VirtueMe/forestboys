@@ -16,7 +16,7 @@
  *
  * Before writing, the nodes it will change are saved to data/sanity-delta/transport-before-<time>.json.
  *
- * Usage: npx tsx scripts/sync/sync-transport.ts [--write] [--accept-review=<slug>,…]
+ * Usage: node scripts/sync/sync-transport.ts [--write] [--accept-review=<slug>,…]
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'

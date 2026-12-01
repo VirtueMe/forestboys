@@ -14,8 +14,8 @@
  * properties yet; that's a follow-up once the new model is in production.
  *
  * Usage:
- *   npx tsx scripts/migrations/flatten-page-cards.ts           # dry run
- *   npx tsx scripts/migrations/flatten-page-cards.ts --write   # apply
+ *   node scripts/migrations/flatten-page-cards.ts           # dry run
+ *   node scripts/migrations/flatten-page-cards.ts --write   # apply
  */
 
 import neo4j from 'neo4j-driver'

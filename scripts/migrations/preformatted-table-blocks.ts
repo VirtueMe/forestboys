@@ -14,7 +14,7 @@
  *
  * Local graph unless --production (scripts/lib/env.ts).
  *
- * Usage: npx tsx scripts/migrations/preformatted-table-blocks.ts [--write] [--production]
+ * Usage: node scripts/migrations/preformatted-table-blocks.ts [--write] [--production]
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs'

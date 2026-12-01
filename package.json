@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:worker": "node scripts/tools/dev-worker.ts",
-    "dev:bot": "tsx scripts/bot/local-runner.ts",
+    "dev:bot": "node scripts/bot/local-runner.ts",
     "dev:do": "wrangler dev --config workers/bundle-events/wrangler.toml --port 8790",
     "deploy:do": "wrangler deploy --config workers/bundle-events/wrangler.toml",
     "dev:images": "wrangler dev --config workers/image-maker/wrangler.toml --port 8791",
@@ -15,16 +15,16 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "check:design": "npx tsx scripts/design/check.ts",
+    "check:design": "node scripts/design/check.ts",
     "test": "vitest run",
     "test:neo4j": "NEO4J_TEST=1 vitest run --no-file-parallelism functions/api/admin/proposals/_apply.neo4j.test.ts scripts/lib/outline-conversion.neo4j.test.ts functions/_lib/slug-rename.neo4j.test.ts functions/_lib/crew.neo4j.test.ts functions/_lib/event-crew.neo4j.test.ts scripts/lib/place-sync.neo4j.test.ts scripts/lib/transport-sync.neo4j.test.ts scripts/lib/link-sync.neo4j.test.ts scripts/lib/org-sync.neo4j.test.ts scripts/lib/event-people-order.neo4j.test.ts scripts/lib/event-create-order.neo4j.test.ts scripts/lib/event-transport-order.neo4j.test.ts scripts/lib/member-order.neo4j.test.ts scripts/lib/event-people-list.neo4j.test.ts functions/api/admin/proposals/event-preview.neo4j.test.ts scripts/lib/outline-sync.neo4j.test.ts scripts/lib/image-backfill-graph.neo4j.test.ts scripts/lib/sanity-image.neo4j.test.ts functions/_lib/entity-images.neo4j.test.ts functions/api/admin/outline/[slug]/people.neo4j.test.ts functions/api/admin/outline/[slug]/index.neo4j.test.ts",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "e2e:record": "tsx scripts/e2e/record-fixtures.ts",
+    "e2e:record": "node scripts/e2e/record-fixtures.ts",
     "prepare": "husky",
-    "prompts:test": "tsx scripts/prompts/test.ts",
-    "pull:graph": "tsx scripts/tools/pull-production.ts",
-    "pull:bundles": "tsx scripts/tools/pull-production-r2.ts"
+    "prompts:test": "node scripts/prompts/test.ts",
+    "pull:graph": "node scripts/tools/pull-production.ts",
+    "pull:bundles": "node scripts/tools/pull-production-r2.ts"
   },
   "dependencies": {
     "@portabletext/editor": "^8.2.4",

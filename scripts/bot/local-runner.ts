@@ -22,7 +22,7 @@
  * Then point the CF dev env (`.dev.vars`) at this runner:
  *   BOT_DISPATCH_URL=http://localhost:8789/dispatch
  *
- * Run with: npx tsx scripts/bot/local-runner.ts
+ * Run with: node scripts/bot/local-runner.ts
  */
 
 import 'dotenv/config'

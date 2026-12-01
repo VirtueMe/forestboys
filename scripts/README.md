@@ -1,6 +1,6 @@
 # scripts/
 
-Run from the repository root, with `npx tsx scripts/<folder>/<name>.ts`. They read
+Run from the repository root, with `node scripts/<folder>/<name>.ts`. They read
 `data/` (local, gitignored: the Sanity exports) and `.env` relative to the working
 directory.
 

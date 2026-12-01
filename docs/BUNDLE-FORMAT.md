@@ -181,9 +181,9 @@ conversion in #158) names them.
 Both read the graph (local, or `--production`'s) and neither writes to it; each is a dry run unless `--write`.
 
 ```
-npx tsx scripts/bundles/export-package.ts --site=https://archive.example \
+node scripts/bundles/export-package.ts --site=https://archive.example \
     --refs=Transport:mtb-683,Unit:kompani-linge [--refs-file=refs.txt] [--filter="…"] [--write]
-npx tsx scripts/bundles/package-to-bundle.ts --package=data/packages/<name>.json \
+node scripts/bundles/package-to-bundle.ts --package=data/packages/<name>.json \
     [--authoritative-edges=MEMBER_OF] [--write]
 ```
 
@@ -205,9 +205,9 @@ creates carries `originOutline` and `originSha`) and removes them, so the graph 
 every reshaping is a bundle he accepts.
 
 ```
-npx tsx scripts/migrations/outlines-to-bundles.ts --site=https://archive.example [--write]   # archive + bundles, in data/outlines-conversion
-npx tsx scripts/bundles/send-bundles.ts --dir=data/outlines-conversion/bundles --url=https://<site>/api/proposals/ingest --production [--write]
-npx tsx scripts/migrations/outlines-to-bundles.ts --remove [--write]                          # the removal: the owner's, after a dump
+node scripts/migrations/outlines-to-bundles.ts --site=https://archive.example [--write]   # archive + bundles, in data/outlines-conversion
+node scripts/bundles/send-bundles.ts --dir=data/outlines-conversion/bundles --url=https://<site>/api/proposals/ingest --production [--write]
+node scripts/migrations/outlines-to-bundles.ts --remove [--write]                          # the removal: the owner's, after a dump
 ```
 
 - **The archive** (`archive.json`) is the package of the entities, the edges *into* them (which a snapshot does not

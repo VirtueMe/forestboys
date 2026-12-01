@@ -391,7 +391,7 @@ Their descriptions were never imported (#99); the pages showed none. One sync
 carries them, and keeps carrying Jan's edits, for the types listed in `KINDS`
 (`scripts/lib/description-sync.ts`): **transports**, **stations** and **locations**. Only the description: their links have a sync of their own (below).
 
-`npx tsx scripts/sync/sync-description.ts --type=transport|all [--write]` (a dry
+`node scripts/sync/sync-description.ts --type=transport|all [--write]` (a dry
 run unless `--write`; the daily job runs `--type=all`). Per node:
 
 ```
@@ -427,7 +427,7 @@ change are saved to `data/sanity-delta/description-before-<type>-<time>.json`;
 
 `name`, `type`, `unit`, `regser` and `gallery` were imported once (April, and
 `import-missing-refs.ts` for the new ones) and never again (#112). One sync
-carries them: `npx tsx scripts/sync/sync-transport.ts [--write]
+carries them: `node scripts/sync/sync-transport.ts [--write]
 [--accept-review=<slug>,…]` (a dry run unless `--write`; the daily job runs it
 before the event sync, so a new transport has its node when an event links it).
 `reserve` is not synced.
@@ -498,7 +498,7 @@ transports that go to review — the unit of the Nona Rhea
 Until #155 only their descriptions were synced: a place new in Sanity got no node,
 and one edited in Sanity kept its April values. One script per kind carries them,
 on shared rules (`scripts/lib/place-sync.ts`, the run in `place-sync-run.ts`):
-`npx tsx scripts/sync/sync-location.ts [--production] [--write]
+`node scripts/sync/sync-location.ts [--production] [--write]
 [--accept-review=<slug>,…]` (#296) and `scripts/sync/sync-station.ts` with the same
 flags (#297). A dry run unless `--write`; the daily job runs both before the event
 sync, so a new place has its node when an event links it.
@@ -560,7 +560,7 @@ renumbering (`sts-22` → `sts-22a` …): the first write takes them with
 Events and people sync their `links`; these three types only got links when an
 import created the node, so a link Jan added or fixed in Sanity later never
 arrived. One sync carries them for all three, parameterised by kind like the
-descriptions: `npx tsx scripts/sync/sync-link.ts --type=transport|location|station|all
+descriptions: `node scripts/sync/sync-link.ts --type=transport|location|station|all
 [--production] [--write] [--accept-review=<slug>,…]` (rules in
 `scripts/lib/link-sync.ts`). A dry run unless `--write`; the daily job runs it after
 the station sync, before the events, so a node a sync just made gets its links in
@@ -607,7 +607,7 @@ against what the import rule made, not a raw copy:
 | organization `color.hex` | `color` |
 | district `name` | `canonicalName` of a `Unit {type: 'district'}` |
 
-`npx tsx scripts/sync/sync-org.ts --type=organization|district|all [--production] [--write]
+`node scripts/sync/sync-org.ts --type=organization|district|all [--production] [--write]
 [--accept-review=<slug>,…]` (rules in `scripts/lib/org-sync.ts`). A dry run unless
 `--write`; the daily job runs it before the events, so an organization or district new in
 Sanity has its node when an event links it.

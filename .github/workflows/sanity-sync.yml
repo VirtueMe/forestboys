@@ -64,53 +64,53 @@ jobs:
       # (!cancelled()): the event sync does not depend on the person sync, and
       # the heartbeat must run whatever the syncs did.
       - name: Person sync
-        run: npx tsx scripts/sync/sync-person.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
+        run: node scripts/sync/sync-person.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
 
       # Before the events: a transport new in Sanity must have its node when an event links it.
       - name: Transport sync
         if: ${{ !cancelled() }}
-        run: npx tsx scripts/sync/sync-transport.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
+        run: node scripts/sync/sync-transport.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
 
       # Before the events too: a location new in Sanity must have its node when an event links it (#296).
       - name: Location sync
         if: ${{ !cancelled() }}
-        run: npx tsx scripts/sync/sync-location.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
+        run: node scripts/sync/sync-location.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
 
       # The same for stations, which events link with FROM_STATION / TO_STATION (#297).
       - name: Station sync
         if: ${{ !cancelled() }}
-        run: npx tsx scripts/sync/sync-station.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
+        run: node scripts/sync/sync-station.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
 
       # An outline's node, title, mentions and gallery (#301); before the link and description syncs, which need the node.
       # It requests no bundle: a changed outline is `stale` and the admin's «request a bundle» makes the new one.
       - name: Outline sync
         if: ${{ !cancelled() }}
-        run: npx tsx scripts/sync/sync-outline.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
+        run: node scripts/sync/sync-outline.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
 
       # Their links (#118; an outline's too, #301), after the nodes exist and before the events.
       - name: Link sync
         if: ${{ !cancelled() }}
-        run: npx tsx scripts/sync/sync-link.ts --type=all --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
+        run: node scripts/sync/sync-link.ts --type=all --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
 
       # An organization or district new in Sanity must have its node when an event links it (#300).
       - name: Organization and district sync
         if: ${{ !cancelled() }}
-        run: npx tsx scripts/sync/sync-org.ts --type=all --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
+        run: node scripts/sync/sync-org.ts --type=all --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
 
       - name: Event sync
         if: ${{ !cancelled() }}
-        run: npx tsx scripts/sync/sync-event.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
+        run: node scripts/sync/sync-event.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
 
       - name: Description sync
         if: ${{ !cancelled() }}
-        run: npx tsx scripts/sync/sync-description.ts --type=all --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
+        run: node scripts/sync/sync-description.ts --type=all --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
 
       # Photos and description links that arrived from Sanity on its CDN go to our bucket (#413, epic #405). After every
       # sync that can bring one in; reads the copied-list once and writes it once. A failed photo keeps its Sanity
       # address and is tried again tomorrow, and the step is red.
       - name: Copy new photos to our bucket
         if: ${{ !cancelled() }}
-        run: npx tsx scripts/sync/backfill-images.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
+        run: node scripts/sync/backfill-images.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
 
       # The site's list of pages (sitemap.txt, 404 check) is rebuilt on the site's own writes; these syncs write to the
       # graph directly, so ask it to rebuild once they are done (#220).
@@ -119,11 +119,11 @@ jobs:
         env:
           SITE_URL:          ${{ secrets.SITE_URL }}
           BOT_INGEST_SECRET: ${{ secrets.BOT_INGEST_SECRET }}
-        run: npx tsx scripts/sync/rebuild-sitemap.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
+        run: node scripts/sync/rebuild-sitemap.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
 
       - name: Heartbeat
         if: ${{ !cancelled() }}
-        run: npx tsx scripts/sync/heartbeat.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
+        run: node scripts/sync/heartbeat.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
 
       # The plans, and the snapshots a write takes first, so a run can be undone.
       - name: Keep the plans and the undo snapshots

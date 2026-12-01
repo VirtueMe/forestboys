@@ -1,8 +1,8 @@
 /**
  * Convert what we built from outlines (the nodes with a `sanityOutlineId`) into bundles for Jan to accept (#158).
  *
- *   npx tsx scripts/migrations/outlines-to-bundles.ts --site=https://archive.example [--out=data/outlines-conversion] [--write]
- *   npx tsx scripts/migrations/outlines-to-bundles.ts --remove [--out=data/outlines-conversion] [--write]
+ *   node scripts/migrations/outlines-to-bundles.ts --site=https://archive.example [--out=data/outlines-conversion] [--write]
+ *   node scripts/migrations/outlines-to-bundles.ts --remove [--out=data/outlines-conversion] [--write]
  *
  * 1. Without --remove: reads the nodes and what touches them, makes the archive (a package of snapshots, the edges
  *    into them, and everything it takes to put the nodes back) and one bundle per outline, and checks the bundles
