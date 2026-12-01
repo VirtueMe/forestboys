@@ -24,13 +24,15 @@
         <h2 class="section-heading">Hendelser ({{ events.length }})</h2>
       </summary>
       <div class="section-body">
-        <EventList :items="events" />
+        <EventList :items="events" :has-below="e => e.crew.length > 0">
+          <template #below="{ item }"><EventCrewList :entries="item.crew" /></template>
+        </EventList>
       </div>
     </details>
 
     <details v-if="!hideEditable && crew.length" class="section" open>
       <summary class="section-summary">
-        <h2 class="section-heading">Mannskap ({{ crew.length }})</h2>
+        <h2 class="section-heading">Fast mannskap ({{ crew.length }})</h2>
       </summary>
       <div class="section-body">
         <div class="relation-list">
@@ -98,10 +100,12 @@
  * `description` (free text), `links` (JSON string). They render as
  * dedicated "arkiv" UI until migrated to HAS_CONTENT and REFERENCED_IN.
  *
- * Crew (CREW_OF) is edited in TransportEditPane; this lists it.
+ * The regular crew (CREW_OF) is edited in TransportEditPane; this lists it. The crew of one event is listed under that
+ * event and is edited on the event's page.
  */
 import { computed } from 'vue'
 import EventList from '@/components/EventList.vue'
+import EventCrewList from '@/components/event/EventCrewList.vue'
 import { RouterLink } from 'vue-router'
 import ImageSlider, { type SlideImage } from '@/components/ImageSlider.vue'
 import DescriptionPreview from '@/components/DescriptionPreview.vue'

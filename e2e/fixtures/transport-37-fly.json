@@ -127,6 +127,13 @@
    "truncatedFrom": 4217
   },
   {
+   "query": "\n  MATCH (p:Person)-[:SERVED_AS]->(a:CrewAssignment)-[:ABOARD]->(t:Transport {slug: $slug}), (a)-[:ON_EVENT]->(e)\n  WHERE (e:Operation OR e:Incident) AND (e)-[:USED]->(t) AND (p)-[:PARTICIPATED_IN|INVOLVED_IN]->(e)\n  RETURN e.slug AS eventSlug, p.slug AS personSlug, p.canonicalName AS personName, a.role AS role\n  ORDER BY coalesce(a.order, 999), personName",
+   "params": {
+    "slug": "37-fly"
+   },
+   "rows": []
+  },
+  {
    "query": "\n      MATCH (p:Person)-[r:CREW_OF]->(:Transport {slug: $slug})\n      WHERE p.slug IS NOT NULL\n      RETURN coalesce(r.id, elementId(r)) AS edgeId, p.slug AS targetSlug, p.canonicalName AS targetName,\n             r.role AS role, r.startDate AS startDate, r.endDate AS endDate\n      ORDER BY role, startDate, targetName\n    ",
    "params": {
     "slug": "37-fly"

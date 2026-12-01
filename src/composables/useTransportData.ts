@@ -9,7 +9,7 @@
  *
  * Relations:
  *  - (:Person)-[:CREW_OF {role, startDate, endDate}]->(t)  — Mannskap, role from the `crew` roles
- *  - (e:Operation|Incident)-[:USED]->(t) — Hendelser
+ *  - (e:Operation|Incident)-[:USED]->(t) — Hendelser, each with its crew (CrewAssignment, utils/transportEventCrew.ts)
  *  - (t)-[:HAS_IMAGE]->(:Source)       — Galleri
  *  - (t)-[:REFERENCED_IN]->(:Source)   — Lenker
  */
@@ -19,6 +19,7 @@ import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import { tidyText } from '@/utils/tidyText'
 import type { EventListItem } from '@/utils/eventList.ts'
+import { TRANSPORT_EVENT_CREW, crewByEvent, type TransportEventCrewRow } from '@/utils/transportEventCrew.ts'
 import { TransportCrewStrategy } from '@/components/relation/crewStrategies.ts'
 import type { RelationEntry } from '@/components/relation/RelationStrategy.ts'
 
@@ -34,7 +35,8 @@ export interface TransportNode {
   links:       string | null
 }
 
-export type TransportEvent = EventListItem
+/** An event the transport was used in, with the crew assigned to it there. */
+export interface TransportEvent extends EventListItem { crew: RelationEntry[] }
 export interface TransportExternalRef {
   id: string; title: string | null; url: string;
   type: string; domain: string | null; nbBacked: boolean
@@ -105,7 +107,7 @@ export function useTransportData() {
       return
     }
     try {
-      const [transportRows, sectionRows, crewRows, eventRows, refRows, galleryRows] = await Promise.all([
+      const [transportRows, sectionRows, crewRows, eventRows, eventCrewRows, refRows, galleryRows] = await Promise.all([
         // canonicalName from new model; fall back to legacy `name` on
         // pre-migration nodes so the page renders something while the
         // Sanity → Neo4j slug/canonicalName backfill is still pending.
@@ -149,7 +151,7 @@ export function useTransportData() {
         ),
         // Crew — one entry per stint, shared with the editor.
         TransportCrewStrategy.fetchEntries(slug),
-        neo4jQuery<TransportEvent>(
+        neo4jQuery<EventListItem>(
           `MATCH (e:Operation|Incident)-[:USED]->(:Transport {slug: $slug})
            WHERE e.slug IS NOT NULL
            RETURN DISTINCT e.slug AS slug,
@@ -157,6 +159,7 @@ export function useTransportData() {
                   coalesce(e.date, e.startDate) AS startDate, e.endDate AS endDate`,
           { slug },
         ),
+        neo4jQuery<TransportEventCrewRow>(TRANSPORT_EVENT_CREW, { slug }),
         neo4jQuery<TransportExternalRef>(
           `MATCH (t:Transport {slug: $slug})-[:REFERENCED_IN]->(src:Source)
            RETURN src.id AS id, src.title AS title, src.url AS url,
@@ -185,7 +188,14 @@ export function useTransportData() {
             regser: tidyText(row.regser) }
         : null
       crew.value         = crewRows
-      events.value       = eventRows
+      const crews        = crewByEvent(eventCrewRows)
+      events.value       = eventRows.map(e => ({
+        ...e,
+        crew: (crews.get(e.slug) ?? []).map(r => ({
+          edgeId: null, targetSlug: r.personSlug, targetName: r.personName, role: r.role,
+          startDate: null, endDate: null, sections: [], hasDescription: false,
+        })),
+      }))
       externalRefs.value = refRows
 
       const seen = new Set<string>()

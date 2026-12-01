@@ -7,6 +7,7 @@ import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { replaceEventCrew } from './event-crew.ts'
 import { DROP_STRAY_CREW } from './event-crew-cypher.ts'
 import { saveEdgeSet } from './edge-set.ts'
+import { TRANSPORT_EVENT_CREW } from '../../src/utils/transportEventCrew.ts'
 
 const E = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
 const ENABLED = E.NEO4J_TEST === '1'
@@ -52,6 +53,16 @@ describe.skipIf(!ENABLED)('event crew, against the local Neo4j', () => {
     `, { op, boat, plane, ola, kari, role })
   })
   afterAll(cleanup)
+
+  it('lists a transport the crews of its events, also after the slug is renamed', async () => {
+    ids(await replaceEventCrew(env, op, boat, [{ personSlug: ola, role }]))
+    ids(await replaceEventCrew(env, op, plane, [{ personSlug: kari }]))
+    const of = (slug: string) => runCypher<{ eventSlug: string; personSlug: string; role: string | null }>(env, TRANSPORT_EVENT_CREW, { slug })
+    expect((await of(boat)).map(r => [r.eventSlug, r.personSlug, r.role])).toEqual([[op, ola, role]])
+
+    await runCypher(env, `MATCH (t:Transport {slug: $boat}) SET t.slug = $to`, { boat, to: `${boat}-ny` })
+    expect((await of(`${boat}-ny`)).map(r => r.personSlug)).toEqual([ola])
+  })
 
   it('assigns per transport and adds the person to the event once', async () => {
     ids(await replaceEventCrew(env, op, boat, [{ personSlug: ola, role }]))
