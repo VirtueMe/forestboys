@@ -22,6 +22,7 @@ import { dirname, join, resolve } from 'node:path'
 import type { R2Bucket } from '@cloudflare/workers-types'
 import { getPlatformProxy } from 'wrangler'
 import { WRITE, oldFlagsIn, productionBanner } from '../lib/env.ts'
+import { readObject, writeObject, type CopiedObject } from '../lib/r2-copy.ts'
 
 const BUCKET = 'milorg-proposals'
 const PREFIX = ''
@@ -79,7 +80,7 @@ console.error(`▶ LOCAL ${stateDir} ${WRITE ? '— WRITING (the local bucket is
 const api = `https://api.cloudflare.com/client/v4/accounts/${account}/r2/buckets/${BUCKET}/objects`
 const headers = { Authorization: `Bearer ${token}` }
 
-interface Remote { key: string; size: number }
+interface Remote { key: string; size: number; custom_metadata?: Record<string, string> }
 
 async function listProduction(): Promise<Remote[]> {
   const out: Remote[] = []
@@ -98,10 +99,11 @@ async function listProduction(): Promise<Remote[]> {
   }
 }
 
-async function download(key: string): Promise<{ data: ArrayBuffer; contentType: string }> {
+// The API gives an object's custom metadata in the listing; the download has only the content type.
+async function download({ key, custom_metadata }: Remote): Promise<CopiedObject> {
   const res = await fetch(`${api}/${encodeURIComponent(key)}`, { headers })
   if (!res.ok) throw new Error(`GET ${key}: ${res.status}`)
-  return { data: await res.arrayBuffer(), contentType: res.headers.get('content-type') ?? 'application/octet-stream' }
+  return { data: await res.arrayBuffer(), contentType: res.headers.get('content-type') ?? 'application/octet-stream', customMetadata: custom_metadata }
 }
 
 async function listLocal(bucket: R2Bucket): Promise<string[]> {
@@ -122,7 +124,7 @@ async function pool<T>(items: T[], fn: (item: T) => Promise<void>): Promise<void
   }))
 }
 
-interface Source { label: string; objects: Remote[]; get(key: string): Promise<{ data: ArrayBuffer; contentType: string }>; dispose(): Promise<void> }
+interface Source { label: string; objects: Remote[]; get(object: Remote): Promise<CopiedObject>; dispose(): Promise<void> }
 
 async function openSource(): Promise<Source> {
   if (!LOCAL_SOURCE) return { label: 'Production', objects: await listProduction(), get: download, dispose: async () => {} }
@@ -131,10 +133,10 @@ async function openSource(): Promise<Source> {
   return {
     label: 'Source',
     objects: keys.map(key => ({ key, size: 0 })),
-    async get(key) {
-      const obj = await proxy.env.PROPOSALS.get(key)
-      if (!obj) throw new Error(`${key} vanished from the root bucket`)
-      return { data: await obj.arrayBuffer(), contentType: obj.httpMetadata?.contentType ?? 'application/octet-stream' }
+    async get({ key }) {
+      const obj = await readObject(proxy.env.PROPOSALS, key)
+      if (!obj) throw new Error(`${key} vanished from the source bucket`)
+      return obj
     },
     dispose: () => proxy.dispose(),
   }
@@ -156,9 +158,8 @@ try {
 
   for (let i = 0; i < local.length; i += 1000) await bucket.delete(local.slice(i, i + 1000))
   let done = 0
-  await pool(source.objects, async ({ key }) => {
-    const { data, contentType } = await source.get(key)
-    await bucket.put(key, data, { httpMetadata: { contentType } })
+  await pool(source.objects, async object => {
+    await writeObject(bucket, object.key, await source.get(object))
     progress(++done, source.objects.length)
   })
   if (process.stderr.isTTY) process.stderr.write('\n')
