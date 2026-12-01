@@ -16,7 +16,7 @@
  *
  * Before writing, the nodes it will change are saved to data/sanity-delta/outline-before-<time>.json.
  *
- * Usage: npx tsx scripts/sync/sync-outline.ts [--production] [--write]
+ * Usage: node scripts/sync/sync-outline.ts [--production] [--write]
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'

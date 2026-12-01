@@ -10,7 +10,7 @@
  *    as every declared pair keeps meeting AA. There is no list of tolerated failures.
  *  - A drift check that the colours in the documents are the colours in src/assets/main.css.
  *
- * `npx tsx scripts/design/check.ts` prints the report and exits 1 on a problem. The pure functions
+ * `node scripts/design/check.ts` prints the report and exits 1 on a problem. The pure functions
  * are used by check.test.ts, so `npm test` runs the same check.
  */
 
@@ -101,7 +101,7 @@ export function checkAll(root = ROOT) {
   })
 }
 
-// `npx tsx scripts/design/check.ts`
+// `node scripts/design/check.ts`
 if (import.meta.filename === process.argv[1]) {
   let failed = 0
   for (const r of checkAll()) {

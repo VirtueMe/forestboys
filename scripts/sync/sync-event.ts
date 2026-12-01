@@ -25,8 +25,8 @@
  * affected events (node, edges, description) are saved to
  * data/sanity-delta/event-before-<time>.json.
  *
- * Usage: npx tsx scripts/sync/sync-event.ts [--write] [--accept-delete=<slug>,…] [--keep-graph-edits]
- *        npx tsx scripts/sync/sync-event.ts --stamp [--write]   stamp the baseline into the graph, nothing else (#80)
+ * Usage: node scripts/sync/sync-event.ts [--write] [--accept-delete=<slug>,…] [--keep-graph-edits]
+ *        node scripts/sync/sync-event.ts --stamp [--write]   stamp the baseline into the graph, nothing else (#80)
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'

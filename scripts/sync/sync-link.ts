@@ -14,7 +14,7 @@
  *
  * Before writing, the nodes it will change (stamp and links) are saved to data/sanity-delta/links-before-<type>-<time>.json.
  *
- * Usage: npx tsx scripts/sync/sync-link.ts --type=transport|location|station|outline|all [--production] [--write] [--accept-review=<slug>,…]
+ * Usage: node scripts/sync/sync-link.ts --type=transport|location|station|outline|all [--production] [--write] [--accept-review=<slug>,…]
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'

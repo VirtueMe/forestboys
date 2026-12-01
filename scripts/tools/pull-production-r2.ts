@@ -1,8 +1,8 @@
 /**
  * Make the local bundle store (the PROPOSALS R2 bucket) the same as production.
  *
- *   npx tsx scripts/tools/pull-production-r2.ts            counts of both, changes nothing
- *   npx tsx scripts/tools/pull-production-r2.ts --write    empties the local bucket, copies production into it
+ *   node scripts/tools/pull-production-r2.ts            counts of both, changes nothing
+ *   node scripts/tools/pull-production-r2.ts --write    empties the local bucket, copies production into it
  *   … --to <checkout>                                      fills another checkout's bucket (default: the current one)
  *   … --local [--to <checkout>]                            copies the repo root's local bucket, not production's
  *   … --from <checkout> [--to <checkout>]                  copies that checkout's local bucket, not production's

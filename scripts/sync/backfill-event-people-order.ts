@@ -4,7 +4,7 @@
  * Only edges without an `order` are set, so an order an editor saved stays and a second run
  * changes nothing. People an editor added (not in Sanity) get no order and sort last.
  *
- * Usage: npx tsx scripts/sync/backfill-event-people-order.ts [--write]
+ * Usage: node scripts/sync/backfill-event-people-order.ts [--write]
  */
 
 import neo4j from 'neo4j-driver'

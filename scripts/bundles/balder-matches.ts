@@ -2,11 +2,11 @@
  * Which Balder passengers are registered persons (#467, #470, #477). Nothing is confirmed until the answers are kept.
  *
  *   1. The list of candidates nobody has answered yet:
- *        npx tsx scripts/bundles/balder-matches.ts --file=<the passenger spreadsheet> [--production] [--write]
+ *        node scripts/bundles/balder-matches.ts --file=<the passenger spreadsheet> [--production] [--write]
  *      --write writes data/balder/candidates.csv. Write «ja» or «nei» in its first column. A match on name
  *      and full birth date has «ja» filled in already: write «nei» to refuse it (an emptied cell is filled in again).
  *   2. Keep the answers:
- *        npx tsx scripts/bundles/balder-matches.ts --answers=data/balder/candidates.csv [--production] [--write]
+ *        node scripts/bundles/balder-matches.ts --answers=data/balder/candidates.csv [--production] [--write]
  *      --write saves them in the private PROPOSALS bucket (--matches=<file>: a local file instead).
  *
  * A dry run unless --write. The graph is only read. The list holds names and birth dates: `data/` is gitignored.

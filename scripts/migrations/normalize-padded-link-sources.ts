@@ -17,7 +17,7 @@
  *
  * Local graph unless --production (scripts/lib/env.ts).
  *
- * Usage: npx tsx scripts/migrations/normalize-padded-link-sources.ts [--write]
+ * Usage: node scripts/migrations/normalize-padded-link-sources.ts [--write]
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'

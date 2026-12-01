@@ -3,7 +3,7 @@
  * site's ingest, signed as the bot signs (HMAC-SHA256 of the raw body, `X-Hub-Signature-256`), so they land in R2 and
  * Jan can review them. Ingest takes them as they are (docs/BUNDLE-FORMAT.md).
  *
- *   npx tsx scripts/bundles/send-bundles.ts --dir=data/outlines-conversion-production/bundles \
+ *   node scripts/bundles/send-bundles.ts --dir=data/outlines-conversion-production/bundles \
  *       --url=https://forestboys.pages.dev/api/proposals/ingest --production [--again] [--write]
  *
  * A dry run unless --write: it checks every file against what ingest checks and says what it would send. The secret is

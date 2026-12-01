@@ -15,7 +15,7 @@
  * Before writing, the nodes it will change (stamp and order-1 Description) are saved to
  * data/sanity-delta/description-before-<type>-<time>.json.
  *
- * Usage: npx tsx scripts/sync/sync-description.ts --type=transport|all [--write]
+ * Usage: node scripts/sync/sync-description.ts --type=transport|all [--write]
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'

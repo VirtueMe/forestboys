@@ -28,7 +28,7 @@
  *
  * EXCLUDED_EVENT_SLUGS (the WT station template) are left out.
  *
- * Usage: npx tsx scripts/sync/reimport-events.ts [--write]
+ * Usage: node scripts/sync/reimport-events.ts [--write]
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'

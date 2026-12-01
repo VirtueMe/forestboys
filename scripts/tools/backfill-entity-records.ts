@@ -2,8 +2,8 @@
  * Write the entity records (#273) of the bundles that were there before them: one `proposals/by-entity/<entityId>/<bundleId>.json`
  * per entity of every bundle, live or archived, from the manifests and payloads. docs/PROPOSALS.md, «Entity records».
  *
- *   npx tsx scripts/tools/backfill-entity-records.ts                   counts what it would write, changes nothing
- *   npx tsx scripts/tools/backfill-entity-records.ts --write           writes the records, then checks that none is left to write
+ *   node scripts/tools/backfill-entity-records.ts                   counts what it would write, changes nothing
+ *   node scripts/tools/backfill-entity-records.ts --write           writes the records, then checks that none is left to write
  *   … --drop-indexes [--write]                                         then the old shared index.json files too, only when the
  *                                                                      check found none left
  *   … --production                                                     production instead of the local bucket

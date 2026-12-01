@@ -1,7 +1,7 @@
 /**
  * Rewrite the descriptions of a package so the ANCC minutes are blocks and headings, not a few giant blocks (#259).
  *
- *   npx tsx scripts/bundles/split-minutes-package.ts --package=data/packages/ancc.json \
+ *   node scripts/bundles/split-minutes-package.ts --package=data/packages/ancc.json \
  *       [--only=ancc-04,ancc-24] [--corrections=scripts/bundles/ancc-corrections.json] [--out=data/packages/ancc-split.json] [--write]
  *
  * Reads a package `export-package` wrote and gives one back that says how the descriptions should be (docs/BUNDLE-FORMAT.md);

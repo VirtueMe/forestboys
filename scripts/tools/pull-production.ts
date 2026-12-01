@@ -1,8 +1,8 @@
 /**
  * Make the local graph the same as production.
  *
- *   npx tsx scripts/tools/pull-production.ts            counts of both, changes nothing
- *   npx tsx scripts/tools/pull-production.ts --write    empties the local graph, copies production into it
+ *   node scripts/tools/pull-production.ts            counts of both, changes nothing
+ *   node scripts/tools/pull-production.ts --write    empties the local graph, copies production into it
  *
  * Production is only ever read (.env.production, PRODUCTION_NEO4J_*); the target is
  * always the local Neo4j of .env, which loadEnv() insists is localhost. The copy

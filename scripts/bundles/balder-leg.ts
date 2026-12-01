@@ -1,7 +1,7 @@
 /**
  * The Balder air transports, leg 1 (Bromma → Leuchars), as one review bundle (#467, #469, #471).
  *
- *   npx tsx scripts/bundles/balder-leg.ts --file=<the passenger spreadsheet> [--date=1944-04-19] \
+ *   node scripts/bundles/balder-leg.ts --file=<the passenger spreadsheet> [--date=1944-04-19] \
  *       [--site=https://forestboys.pages.dev] [--out=data/balder/leg-1] [--matches=<file>] [--production] [--write]
  *
  * Every departure day of the spreadsheet, or the one of --date. One bundle, so that an aircraft and the parent

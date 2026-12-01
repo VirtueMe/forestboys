@@ -12,7 +12,7 @@
  * - Idempotent: MERGE on key; re-running only fills missing roles and
  *   adds missing scopes, never overwrites a name edited on the page.
  *
- * Usage: npx tsx scripts/seed/seed-roles.ts [--write]   (a dry run unless --write)
+ * Usage: node scripts/seed/seed-roles.ts [--write]   (a dry run unless --write)
  */
 
 import neo4j from 'neo4j-driver'

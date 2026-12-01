@@ -13,8 +13,8 @@
  * Output: data/round-outlines/outlines.cypher
  *
  * Usage:
- *   npx tsx scripts/sync/import-outlines.ts            # emit cypher only (a dry run)
- *   npx tsx scripts/sync/import-outlines.ts --write    # emit + run against Neo4j
+ *   node scripts/sync/import-outlines.ts            # emit cypher only (a dry run)
+ *   node scripts/sync/import-outlines.ts --write    # emit + run against Neo4j
  *
  * --write goes to the local Neo4j; --production to the production one (scripts/lib/env.ts).
  */

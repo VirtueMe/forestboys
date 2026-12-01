@@ -17,7 +17,7 @@
  *
  * Output: data/sanity-delta/transport-slugs.json + a summary.
  *
- * Usage: npx tsx scripts/sanity/sanity-transport-slugs.ts
+ * Usage: node scripts/sanity/sanity-transport-slugs.ts
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'

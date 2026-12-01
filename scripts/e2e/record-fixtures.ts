@@ -2,9 +2,9 @@
  * Record the pages of e2e/pages.ts from the local graph, for the browser design checks (#139):
  *
  *   npm run dev:worker                      # the local worker, which reads the local graph (.dev.vars)
- *   npx tsx scripts/e2e/record-fixtures.ts          # a dry run: what would be recorded
- *   npx tsx scripts/e2e/record-fixtures.ts --write  # writes e2e/fixtures/<kind>-<slug>.json
- *   npx tsx scripts/e2e/record-fixtures.ts --only <slug> [--write]   # one page, when the others should stay as they are
+ *   node scripts/e2e/record-fixtures.ts          # a dry run: what would be recorded
+ *   node scripts/e2e/record-fixtures.ts --write  # writes e2e/fixtures/<kind>-<slug>.json
+ *   node scripts/e2e/record-fixtures.ts --only <slug> [--write]   # one page, when the others should stay as they are
  *
  * It opens each page in a browser, as a visitor who is not logged in, and keeps every
  * `POST /api/neo4j/query` with its answer. A page that has an edit mode

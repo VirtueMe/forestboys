@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env node
 /**
  * Local test harness for prompt templates in scripts/prompts/.
  *
@@ -8,9 +8,9 @@
  * resulting JSON against the prompt's expected-shape schema.
  *
  * Usage:
- *   tsx scripts/prompts/test.ts                       # all prompts, all fixtures
- *   tsx scripts/prompts/test.ts proposal-bundle        # one prompt, all its fixtures
- *   tsx scripts/prompts/test.ts proposal-bundle linge  # match fixture by substring
+ *   node scripts/prompts/test.ts                       # all prompts, all fixtures
+ *   node scripts/prompts/test.ts proposal-bundle        # one prompt, all its fixtures
+ *   node scripts/prompts/test.ts proposal-bundle linge  # match fixture by substring
  *
  * Auth:
  *   Uses your local `claude` CLI's auth — log in once with `claude` or
