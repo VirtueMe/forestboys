@@ -146,10 +146,13 @@ describe('copyImage', () => {
   })
 })
 
-const hasJxl = (() => { try { execFileSync('cjxl', ['--version'], { stdio: 'ignore' }); execFileSync('djxl', ['--version'], { stdio: 'ignore' }); return true } catch { return false } })()
+const has = (cmd: string): boolean => { try { execFileSync(cmd, ['--version'], { stdio: 'ignore' }); return true } catch { return false } }
+const hasJxl    = has('cjxl') && has('djxl')
+// A PNG is checked pixel for pixel with ImageMagick (samePixels); a JPEG by its bytes, so it needs no magick.
+const hasMagick = has('magick')
 
 describe.skipIf(!hasJxl)('makeMaster (cjxl/djxl installed)', () => {
-  it('makes a verified lossless JPEG XL of a PNG', async () => {
+  it.skipIf(!hasMagick)('makes a verified lossless JPEG XL of a PNG (needs magick)', async () => {
     const bytes = new Uint8Array(await sharp({ create: { width: 300, height: 200, channels: 3, background: '#336699' } }).png().toBuffer())
     const r = await makeMaster(bytes, 'png')
     expect(r.how).toBe('jxl')

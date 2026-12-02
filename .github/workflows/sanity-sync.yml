@@ -56,9 +56,10 @@ jobs:
 
       - run: npm ci
 
-      # cjxl/djxl make the JPEG XL masters of the photo copy; without them a photo is kept as its original bytes.
-      - name: Install JPEG XL tools
-        run: sudo apt-get update && sudo apt-get install -y libjxl-tools
+      # cjxl/djxl make the JPEG XL masters of the photo copy, and magick checks a PNG master pixel for pixel;
+      # without them a photo is kept as its original bytes.
+      - name: Install JPEG XL tools and ImageMagick
+        run: sudo apt-get update && sudo apt-get install -y libjxl-tools imagemagick
 
       # A step that fails stays red in the run, and the later steps still run
       # (!cancelled()): the event sync does not depend on the person sync, and
