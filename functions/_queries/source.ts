@@ -1,0 +1,32 @@
+/** Source queries. A Source has no page of its own; the review preview renders it (useSourceData). */
+
+import { defineQueries, sectionsOf, visible } from './define.ts'
+
+export const sourceQueries = defineQueries('source', {
+  byId: {
+    access: 'public',
+    params: { id: 'string' },
+    cypher: `
+      MATCH (s:Source {id: $id})
+      WHERE ${visible('s')}
+      RETURN s.id AS id, s.title AS title, s.type AS type, s.url AS url,
+             s.authorFreeText AS authorFreeText, s.publishedDate AS publishedDate`,
+  },
+
+  sections: sectionsOf('Source', 'id'),
+
+  // A draft entity that cites a published Source is not named to a visitor (#372's suggestion).
+  referrers: {
+    access: 'public',
+    params: { id: 'string' },
+    cypher: `
+      MATCH (s:Source {id: $id})
+      WHERE ${visible('s')}
+      MATCH (x)-[:REFERENCED_IN]->(s)
+      WHERE ${visible('x')}
+      RETURN labels(x)[0] AS kind, coalesce(x.slug, x.id) AS key,
+             coalesce(x.canonicalName, x.title, x.codeName, x.slug) AS name
+      ORDER BY kind, name
+      LIMIT 50`,
+  },
+})

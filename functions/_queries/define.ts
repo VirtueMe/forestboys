@@ -142,3 +142,26 @@ export function validateParams(schema: ParamSchema, input: unknown): Record<stri
   }
   return out
 }
+
+const LABEL_RE = /^[A-Z][A-Za-z0-9]*$/
+const KEY_RE = /^[a-z][A-Za-z0-9]*$/
+
+/**
+ * «The sections of this <label>»: the same Cypher for every entity that has
+ * `HAS_CONTENT` descriptions. The label and the key are written in a query
+ * file, never sent by a request. The entity itself is checked with
+ * `visible()`: the sections of a draft are as hidden as the draft.
+ */
+export function sectionsOf(label: string, key: string, access: Access = 'public'): QueryDef {
+  if (!LABEL_RE.test(label)) throw new Error(`sectionsOf(): «${label}» is not a label`)
+  if (!KEY_RE.test(key)) throw new Error(`sectionsOf(): «${key}» is not a property name`)
+  return {
+    access,
+    params: { [key]: 'string' },
+    cypher: `
+      MATCH (e:${label} {${key}: $${key}})-[:HAS_CONTENT]->(d:Description)
+      WHERE ${visible('e')}
+      RETURN coalesce(d.order, 1) AS \`order\`, d.content AS content
+      ORDER BY \`order\``,
+  }
+}

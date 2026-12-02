@@ -5,9 +5,12 @@
  */
 
 import type { NamedQuery } from './define.ts'
+import { sourceQueries } from './source.ts'
+import { articleQueries } from './article.ts'
 
 const AREAS: Record<string, NamedQuery>[] = [
-  // source, article … (added with their queries)
+  sourceQueries,
+  articleQueries,
 ]
 
 function collect(areas: Record<string, NamedQuery>[]): Map<string, NamedQuery> {
