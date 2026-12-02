@@ -30,6 +30,9 @@ export interface QueryDef {
    * test accepts that instead.
    */
   draftRule?: { none: string }
+  /** Lower than the endpoint's 50 000 rows / 20 s, for a query that should never need them. */
+  maxRows?: number
+  timeoutMs?: number
 }
 
 export interface NamedQuery extends QueryDef {
