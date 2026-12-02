@@ -9,7 +9,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import neo4j from 'neo4j-driver'
 import { neo4jDriver } from './person-sync.ts'
-import { ORG_UNITS_QUERY, UNIT_ATTENDEES_QUERY, UNIT_MEMBERS_QUERY, UNIT_MEMBERS_PAGE_QUERY } from '../../src/composables/orderedMemberQueries.ts'
+import { ORG_UNITS_QUERY, UNIT_ATTENDEES_QUERY, UNIT_MEMBERS_QUERY } from '../../src/composables/orderedMemberQueries.ts'
+import { UNIT_MEMBERS_PAGE_QUERY } from '../../functions/_queries/unit.ts'
 
 const ENABLED = process.env.NEO4J_TEST === '1'
 const RUN = Math.random().toString(36).slice(2, 8)
@@ -64,7 +65,7 @@ describe.skipIf(!ENABLED)('hand-set order of units and members, against the loca
   })
 
   it('lists the unit page\'s own members first, then the sub-units\' by name', async () => {
-    const rows = await run(UNIT_MEMBERS_PAGE_QUERY, { slug: `${P}top` })
+    const rows = await run(UNIT_MEMBERS_PAGE_QUERY, { slug: `${P}top`, drafts: false })
     // e is a member of the sub-unit with order 1: that is not an order on this unit
     expect(strip(rows.map(r => r.slug))).toEqual(['b', 'a', 'c', 'd', 'e'])
   })

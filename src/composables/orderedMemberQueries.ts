@@ -113,26 +113,6 @@ export const UNIT_ATTENDEES_QUERY = `
       ORDER BY coalesce(a.order, 999), a.startDate, targetName
     `
 
-/**
- * The unit's members with those of its sub-units (#355). The unit's own members come first, in the order the
- * editor set; the rest, and any without an order, by name. A person who is on several edges takes the lowest
- * order of the edges that go straight to this unit.
- */
-export const UNIT_MEMBERS_PAGE_QUERY = `
-  MATCH (p:Person)-[m:MEMBER_OF]->(mu:Unit)-[:PART_OF*0..]->(u:Unit {slug: $slug})
-  OPTIONAL MATCH (p)-[:RANK]->(r:Rank)
-  WHERE r.canonicalName <> 'Menig'
-  WITH p, r, collect(m) AS edges,
-       collect(CASE WHEN mu = u THEN coalesce(m.order, 999) ELSE 999 END) AS orders
-  WITH p, r, orders,
-       head([e IN edges WHERE e.description IS NOT NULL] + edges) AS m
-  RETURN p.slug AS slug, p.canonicalName AS name,
-         r.abbreviation AS rank, p.status AS status,
-         m.role AS role, m.description AS description,
-         m.sourceRefs AS sourceRefs,
-         m.startDate AS startDate, m.endDate AS endDate
-  ORDER BY reduce(o = 999, x IN orders | CASE WHEN x < o THEN x ELSE o END), name`
-
 /** The transport an event used, in the order the editor set (#398); the ones without an order follow, by name. */
 export const EVENT_TRANSPORT_QUERY = `
       MATCH (e:Operation|Incident {slug: $slug})-[r:USED]->(t:Transport)

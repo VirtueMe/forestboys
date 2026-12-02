@@ -9,7 +9,7 @@
  * DetailPage callbacks.
  */
 import { ref } from 'vue'
-import { neo4jQuery } from './useNeo4j.ts'
+import { readQuery } from './useNeo4j.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
@@ -113,46 +113,9 @@ export function useOrganizationData() {
         opEntries, opTargets, incEntries, incTargets,
         peopleRows, refRows, galleryRows,
       ] = await Promise.all([
-        neo4jQuery<OrgNode>(
-          `MATCH (o:Organization {slug: $slug})
-           RETURN o.canonicalName AS name,
-                  o.formalName    AS formalName,
-                  o.abbreviation  AS abbreviation,
-                  o.sortingName   AS sortingName,
-                  o.color         AS color,
-                  o.foundedDate   AS foundedDate,
-                  o.dissolvedDate AS dissolvedDate,
-                  o.country       AS country`,
-          { slug },
-        ),
+        readQuery<OrgNode>('organization.bySlug', { slug }),
         // Descriptions — HAS_CONTENT sections, same shape as Person sections.
-        neo4jQuery<SectionRow>(
-          `MATCH (o:Organization {slug: $slug})-[:HAS_CONTENT]->(d:Description)
-           OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
-           WITH d, from
-           OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
-           WITH d, from,
-                collect(CASE WHEN src IS NULL THEN NULL ELSE {
-                  inline:       coalesce(cites.inline, false),
-                  sourceId:     src.id,
-                  sourceTitle:  src.title,
-                  sourceUrl:    src.url,
-                  sourceAuthor: src.authorFreeText
-                } END) AS rawCites
-           RETURN coalesce(d.order, 1) AS \`order\`,
-                  d.content AS content,
-                  [x IN rawCites WHERE x IS NOT NULL] AS citations,
-                  CASE WHEN from IS NULL THEN NULL ELSE {
-                    id:             from.id,
-                    title:          from.title,
-                    url:             from.url,
-                    authorFreeText: from.authorFreeText,
-                    license:        from.license,
-                    attribution:    from.attribution
-                  } END AS sourcedFrom
-           ORDER BY \`order\``,
-          { slug },
-        ),
+        readQuery<SectionRow>('organization.sections', { slug }),
         // Sub-units — PART_OF edges carry role/order, plus a
         // HAS_MEMBER_UNIT_NOTE Description (rendered via the relation popup
         // as the unit's annotation on this org's roster).
@@ -166,60 +129,13 @@ export function useOrganizationData() {
         OrgIncidentsStrategy.fetchEntries(slug),
         OrgIncidentsStrategy.fetchTargets(),
         // Participants reached via Incidents (empty until round 3).
-        neo4jQuery<DeltakerLink>(
-          `MATCH (o:Organization {slug: $slug})<-[:ORCHESTRATED_BY]-(i:Incident|Operation)<-[:INVOLVED_IN|PARTICIPATED_IN]-(p:Person)
-           RETURN DISTINCT p.slug AS slug, p.canonicalName AS name, count(i) AS eventCount
-           ORDER BY eventCount DESC`,
-          { slug },
-        ),
+        readQuery<DeltakerLink>('organization.participants', { slug }),
         // External references — Sources this Organization is REFERENCED_IN.
-        neo4jQuery<ExternalRef>(
-          `MATCH (o:Organization {slug: $slug})-[:REFERENCED_IN]->(s:Source)
-           RETURN s.id AS id, s.title AS title, s.url AS url,
-                  s.type AS type, s.domain AS domain,
-                  coalesce(s.nbBacked, false) AS nbBacked
-           ORDER BY nbBacked DESC, s.type, coalesce(s.title, s.url)`,
-          { slug },
-        ),
+        readQuery<ExternalRef>('organization.references', { slug }),
         // Gallery — buckets: 0 own, 1 operations, 2 units, 3 incidents, 4 people.
         // HAS_IMAGE.scope = 'entity' pins a Source to its attachment and is
         // filtered out of every propagating hop.
-        neo4jQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string; subjectType: string; sortKey: number }>(
-          `CALL {
-             MATCH (o:Organization {slug: $slug})-[h:HAS_IMAGE]->(s:Source)
-             RETURN s.url AS url, h.caption AS caption,
-                    o.canonicalName AS subjectName, o.slug AS subjectSlug,
-                    'organization' AS subjectType, 0 AS sortKey
-             UNION
-             MATCH (o:Organization {slug: $slug})<-[:ORCHESTRATED_BY]-(op:Operation)-[h:HAS_IMAGE]->(s:Source)
-             WHERE coalesce(h.scope, 'propagate') <> 'entity'
-             RETURN s.url AS url, h.caption AS caption,
-                    op.codeName AS subjectName, op.slug AS subjectSlug,
-                    'operation' AS subjectType, 1 AS sortKey
-             UNION
-             MATCH (o:Organization {slug: $slug})<-[:PART_OF*1..]-(u:Unit)-[h:HAS_IMAGE]->(s:Source)
-             WHERE coalesce(h.scope, 'propagate') <> 'entity'
-             RETURN s.url AS url, h.caption AS caption,
-                    u.canonicalName AS subjectName, u.slug AS subjectSlug,
-                    'unit' AS subjectType, 2 AS sortKey
-             UNION
-             MATCH (o:Organization {slug: $slug})<-[:ORCHESTRATED_BY]-(i:Incident)-[h:HAS_IMAGE]->(s:Source)
-             WHERE coalesce(h.scope, 'propagate') <> 'entity'
-             RETURN s.url AS url, h.caption AS caption,
-                    i.title AS subjectName, i.slug AS subjectSlug,
-                    'incident' AS subjectType, 3 AS sortKey
-             UNION
-             MATCH (o:Organization {slug: $slug})<-[:PART_OF*1..]-(:Unit)<-[:MEMBER_OF]-(p:Person)-[h:HAS_IMAGE]->(s:Source)
-             WHERE coalesce(h.scope, 'propagate') <> 'entity'
-             RETURN s.url AS url, h.caption AS caption,
-                    p.canonicalName AS subjectName, p.slug AS subjectSlug,
-                    'person' AS subjectType, 4 AS sortKey
-           }
-           RETURN url, caption, subjectName, subjectSlug, subjectType, sortKey
-           ORDER BY sortKey, subjectName
-           LIMIT 200`,
-          { slug },
-        ),
+        readQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string; subjectType: string; sortKey: number }>('organization.gallery', { slug }),
       ])
 
       org.value              = orgRows[0] ?? null
