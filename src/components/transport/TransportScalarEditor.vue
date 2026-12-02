@@ -38,6 +38,16 @@
       <input id="edit-transport-type" v-model="draft.type" class="edit-input" type="text" placeholder="f.eks. Bomber, MTB, fartøy" />
     </div>
     <div class="edit-row">
+      <label class="edit-label" for="edit-transport-kind">Kategori</label>
+      <div class="kind-stack">
+        <select id="edit-transport-kind" v-model="draft.kind" class="edit-input kind-select">
+          <option value="">Ikke valgt</option>
+          <option v-for="k in TRANSPORT_KINDS" :key="k" :value="k">{{ TRANSPORT_KIND_LABEL[k] }}</option>
+        </select>
+        <span class="kind-hint">Mannskapsroller sjekkes mot dette: «pilot» passer ikke på et fartøy.</span>
+      </div>
+    </div>
+    <div class="edit-row">
       <label class="edit-label" for="edit-transport-unit">Enhet</label>
       <input id="edit-transport-unit" v-model="draft.unit" class="edit-input" type="text" placeholder="f.eks. RAF 196, Shetlands-gjengen" />
     </div>
@@ -65,7 +75,7 @@
 /**
  * TransportScalarEditor — edit/create form for a Transport (vehicle/
  * aircraft) node. Mirror of StationScalarEditor with the Transport
- * field set: name, type, unit, regser (registration/serial), reserve.
+ * field set: name, type, kind (aircraft or vessel), unit, regser (registration/serial), reserve.
  */
 import { ref, computed, watch } from 'vue'
 import { authFetch } from '@/composables/useAuth.ts'
@@ -73,10 +83,13 @@ import { useSaveSection, throwingSave } from '@/composables/useSaveRegistry.ts'
 import { neo4jQuery } from '@/composables/useNeo4j.ts'
 import { slugify, SLUG_RE } from '@/utils/slug.ts'
 import type { TransportNode } from '@/composables/useTransportData.ts'
+import { TRANSPORT_KINDS, TRANSPORT_KIND_LABEL } from '@/utils/transportKind.ts'
 
 export interface TransportDraft {
   name:    string
   type:    string
+  /** '' (not set), 'aircraft' or 'vessel'. */
+  kind:    string
   unit:    string
   regser:  string
   reserve: string
@@ -96,7 +109,7 @@ const emit = defineEmits<{
 }>()
 
 const empty: TransportDraft = {
-  name: '', type: '', unit: '', regser: '', reserve: '', slug: '',
+  name: '', type: '', kind: '', unit: '', regser: '', reserve: '', slug: '',
 }
 
 const draft    = ref<TransportDraft>({ ...empty })
@@ -144,6 +157,7 @@ function snapshot() {
   const snap: TransportDraft = {
     name:    props.saved.name ?? '',
     type:    props.saved.type ?? '',
+    kind:    props.saved.kind ?? '',
     unit:    props.saved.unit ?? '',
     regser:  props.saved.regser ?? '',
     reserve: props.saved.reserve ?? '',
@@ -202,6 +216,7 @@ async function save() {
           slug:          f.slug.trim(),
           canonicalName: f.name.trim(),
           type:          f.type.trim() || null,
+          kind:          f.kind || null,
         }),
       })
       const out = await res.json().catch(() => ({})) as { slug?: string; error?: string }
@@ -218,6 +233,7 @@ async function save() {
     const f = draft.value, b = baseline.value
     if (f.name    !== b.name)    body.name    = f.name.trim()
     if (f.type    !== b.type)    body.type    = f.type.trim()    || null
+    if (f.kind    !== b.kind)    body.kind    = f.kind || null
     if (f.unit    !== b.unit)    body.unit    = f.unit.trim()    || null
     if (f.regser  !== b.regser)  body.regser  = f.regser.trim()  || null
     if (f.reserve !== b.reserve) body.reserve = f.reserve.trim() || null
@@ -301,6 +317,8 @@ defineExpose({
 .edit-input.locked { background: var(--paper-sunken); color: var(--muted); font-family: var(--font-mono); font-size: var(--size-mono); }
 .edit-input-mono { font-family: var(--font-mono); font-size: var(--size-mono); }
 
+.kind-stack { display: flex; flex-direction: column; gap: var(--space-xs); }
+.kind-hint { font-family: var(--font-sans); font-size: var(--size-label); color: var(--muted); }
 .slug-stack { display: flex; flex-direction: column; gap: var(--space-xs); }
 .slug-field { display: flex; gap: var(--space-xs); }
 .slug-hint { font-family: var(--font-sans); font-size: var(--size-label); color: var(--danger); }

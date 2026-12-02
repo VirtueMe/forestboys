@@ -398,7 +398,7 @@
    "truncatedFrom": 26
   },
   {
-   "query": "MATCH (t:Transport {slug: $slug})\n           RETURN coalesce(t.canonicalName, t.name) AS name,\n                  t.type        AS type,\n                  coalesce(t.unit, t.rawUnit) AS unit,\n                  t.regser      AS regser,\n                  t.reserve     AS reserve,\n                  t.description AS description,\n                  t.links       AS links",
+   "query": "MATCH (t:Transport {slug: $slug})\n           RETURN coalesce(t.canonicalName, t.name) AS name,\n                  t.type        AS type,\n                  t.kind        AS kind,\n                  coalesce(t.unit, t.rawUnit) AS unit,\n                  t.regser      AS regser,\n                  t.reserve     AS reserve,\n                  t.description AS description,\n                  t.links       AS links",
    "params": {
     "slug": "37-fly"
    },
@@ -406,6 +406,7 @@
     {
      "name": "37 fly fra Sqdn: 50-110-114-235-236-248-404",
      "type": null,
+     "kind": null,
      "unit": null,
      "regser": null,
      "reserve": null,

@@ -1,7 +1,7 @@
 /**
  * POST /api/admin/transport/new — create a new Transport with its
  * scalar fields in one shot. Body must include { slug, canonicalName }
- * plus optional type. Returns { ok, slug } so the client can navigate
+ * plus optional type and kind (`aircraft` | `vessel`, #458). Returns { ok, slug } so the client can navigate
  * to /transport/:slug.
  *
  * PATCH /api/admin/transport/:slug — update scalar fields on an
@@ -16,6 +16,7 @@ import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
+import { parseKind } from '../../../../../src/utils/transportKind.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding { SESSION_SECRET: string }
 
@@ -23,6 +24,7 @@ interface CreateBody {
   slug?:          string
   canonicalName?: string
   type?:          string | null
+  kind?:          string | null
 }
 
 function norm(s: unknown): string | null {
@@ -43,6 +45,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   if (slug === 'new') return json({ error: 'slug "new" er reservert' }, 400)
   if (typeof body.canonicalName !== 'string' || !body.canonicalName.trim()) return json({ error: 'canonicalName må være en tekst' }, 400)
 
+  const kind = parseKind(body.kind)
+  if ('error' in kind) return json({ error: kind.error }, 400)
+
   try {
     const [hit] = await runCypher<{ exists: boolean }>(env,
       `OPTIONAL MATCH (n:Transport {slug: $slug}) RETURN n IS NOT NULL AS exists`,
@@ -54,12 +59,14 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
       CREATE (t:Transport {
         slug:          $slug,
         canonicalName: $canonicalName,
-        type:          $type
+        type:          $type,
+        kind:          $kind
       })
     `, {
       slug,
       canonicalName: body.canonicalName.trim(),
       type:          norm(body.type),
+      kind:          kind.kind,
     })
 
     waitUntil(invalidateSitemap(env))
@@ -73,6 +80,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
 interface PatchBody {
   name?:    string
   type?:    string | null
+  /** `aircraft` | `vessel`; null clears it (#458). */
+  kind?:    string | null
   unit?:    string | null
   regser?:  string | null
   reserve?: string | null
@@ -99,6 +108,13 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     }
   }
 
+  let kind: { kind: string | null } | undefined
+  if (body.kind !== undefined) {
+    const parsed = parseKind(body.kind)
+    if ('error' in parsed) return json({ error: parsed.error }, 400)
+    kind = parsed
+  }
+
   const setClauses: string[] = []
   const params2: Record<string, unknown> = { slug }
 
@@ -109,6 +125,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
 
   if (body.name    !== undefined) { setClauses.push('t.canonicalName = $canonicalName'); params2.canonicalName = body.name.trim() }
   if (body.type    !== undefined) pushField('type',    'type',    body.type)
+  if (kind) { setClauses.push('t.kind = $kind'); params2.kind = kind.kind }
   if (body.unit    !== undefined) pushField('unit',    'unit',    body.unit)
   if (body.regser  !== undefined) pushField('regser',  'regser',  body.regser)
   if (body.reserve !== undefined) pushField('reserve', 'reserve', body.reserve)
@@ -117,13 +134,14 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
 
   try {
     const [updated] = await runCypher<{
-      name: string | null; type: string | null;
+      name: string | null; type: string | null; kind: string | null;
       unit: string | null; regser: string | null; reserve: string | null;
     }>(env, `
       MATCH (t:Transport {slug: $slug})
       SET ${setClauses.join(', ')}
       RETURN coalesce(t.canonicalName, t.name) AS name,
              t.type    AS type,
+             t.kind    AS kind,
              t.unit    AS unit,
              t.regser  AS regser,
              t.reserve AS reserve

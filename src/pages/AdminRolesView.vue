@@ -32,6 +32,7 @@
             {{ scopeLabel(s) }}<span class="row-scope-count"> · {{ usage(r, s) }}</span>
           </span>
           <span v-if="r.attended" class="row-attended" title="Vises under «Har deltatt på»">Har deltatt på</span>
+          <span v-if="r.kinds?.length" class="row-attended" title="Kan settes på disse fremkomstmidlene">{{ kindsLabel(r) }}</span>
           <span v-if="!r.hasDescription" class="row-nodesc">mangler beskrivelse</span>
         </div>
         <div class="row-actions">
@@ -71,6 +72,7 @@
 import { ref, computed } from 'vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import { scopeLabel } from '@/utils/roleScopes.ts'
+import { TRANSPORT_KIND_LABEL } from '@/utils/transportKind.ts'
 import { invalidateRoles } from '@/composables/useRoles.ts'
 import RoleEditForm, { type RoleRow } from '@/components/role/RoleEditForm.vue'
 
@@ -106,6 +108,7 @@ const visible = computed(() =>
     .sort((a, b) => a.name.localeCompare(b.name, 'nb')),
 )
 
+const kindsLabel = (r: RoleRow) => (r.kinds ?? []).map(k => TRANSPORT_KIND_LABEL[k]).join(', ')
 const usage      = (r: RoleRow, s: string) => r.usage?.[s] ?? 0
 const totalUsage = (r: RoleRow) => Object.values<number>(r.usage ?? {}).reduce((a, b) => a + b, 0)
 

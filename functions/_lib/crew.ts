@@ -10,6 +10,7 @@
 
 import { runCypher, runCypherTx, type Neo4jEnv } from './neo4j.ts'
 import { findInvalidRole } from './role-scopes.ts'
+import { findMisfitRole } from './crew-kind.ts'
 import { periodError } from './period.ts'
 
 export interface CrewInput {
@@ -46,6 +47,8 @@ export async function replaceCrew(
   const found = await runCypher<{ slug: string }>(env,
     `MATCH (t:Transport {slug: $slug}) RETURN t.slug AS slug`, { slug: transportSlug }, 'Read')
   if (!found.length) return { error: `Finnes ikke: transport:${transportSlug}`, status: 404 }
+  const misfit = await findMisfitRole(env, transportSlug, crew.map(c => c.role))
+  if (misfit) return { error: misfit, status: 400 }
   const missing = await runCypher<{ slug: string }>(env, `
     UNWIND $slugs AS slug
     OPTIONAL MATCH (p:Person {slug: slug})

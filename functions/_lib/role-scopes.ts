@@ -8,6 +8,7 @@
  */
 
 import { runCypher, type Neo4jEnv } from './neo4j.ts'
+import { parseKinds } from '../../src/utils/transportKind.ts'
 
 export const ROLE_SCOPE_EDGES: Record<string, string> = {
   'membership': 'MEMBER_OF',     // Person → Unit / Organization
@@ -46,6 +47,22 @@ export function parseAttended(v: unknown, scopes: string[]): { attended: boolean
     return { error: 'Bare roller for «Stasjonert på» kan vises under «Har deltatt på»' }
   }
   return { attended: v }
+}
+
+/** The scope whose roles can list the transport kinds they fit (#458). */
+export const CREW_SCOPE = 'crew'
+
+/**
+ * `kinds` lists the transport kinds a crew role fits; empty means any. Only
+ * for a role that applies to the crew scope.
+ */
+export function parseRoleKinds(v: unknown, scopes: string[]): { kinds: string[] } | { error: string } {
+  const parsed = parseKinds(v)
+  if ('error' in parsed) return parsed
+  if (parsed.list.length && !scopes.includes(CREW_SCOPE)) {
+    return { error: 'Bare roller for «Mannskap» kan velge fly eller fartøy' }
+  }
+  return { kinds: parsed.list }
 }
 
 /** Scopes must be a non-empty list of known scope keys, deduplicated. */

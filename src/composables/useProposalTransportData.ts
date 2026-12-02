@@ -59,6 +59,7 @@ export function useProposalTransportData(bundleId: string, entityId: string) {
         live.transport.value = {
           name:        props.canonicalName ?? createOp.slug,
           type:        props.type        ?? null,
+          kind:        null,
           unit:        props.unit        ?? null,
           regser:      props.regser      ?? null,
           reserve:     props.reserve     ?? null,

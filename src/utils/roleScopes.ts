@@ -13,4 +13,7 @@ export const ROLE_SCOPE_LABEL: Record<string, string> = {
 /** The scope whose roles can be flagged `attended` (mirrors functions/_lib/role-scopes.ts). */
 export const ATTENDED_SCOPE = 'stationed'
 
+/** The scope whose roles can list the transport kinds they fit (mirrors functions/_lib/role-scopes.ts). */
+export const CREW_SCOPE = 'crew'
+
 export const scopeLabel = (scope: string): string => ROLE_SCOPE_LABEL[scope] ?? scope

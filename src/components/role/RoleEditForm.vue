@@ -56,6 +56,17 @@
         </div>
       </div>
 
+      <div v-if="draft.scopes.includes(CREW_SCOPE)" class="form-row form-row--top">
+        <span class="form-label">Passer for</span>
+        <div class="stack">
+          <label v-for="k in TRANSPORT_KINDS" :key="k" class="scope-option">
+            <input type="checkbox" :checked="draft.kinds.includes(k)" @change="toggleKind(k)" />
+            {{ TRANSPORT_KIND_LABEL[k] }}
+          </label>
+          <span class="form-hint">Mannskapet lagres bare på fremkomstmidler av disse kategoriene. Ingen valgt: passer overalt.</span>
+        </div>
+      </div>
+
       <div v-if="error" class="form-error">{{ error }}</div>
 
       <div class="form-actions">
@@ -96,7 +107,8 @@ import { ref, computed, watch } from 'vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import { neo4jQuery } from '@/composables/useNeo4j.ts'
 import { slugify, SLUG_RE } from '@/utils/slug.ts'
-import { scopeLabel, ATTENDED_SCOPE } from '@/utils/roleScopes.ts'
+import { scopeLabel, ATTENDED_SCOPE, CREW_SCOPE } from '@/utils/roleScopes.ts'
+import { TRANSPORT_KINDS, TRANSPORT_KIND_LABEL, type TransportKind } from '@/utils/transportKind.ts'
 import DescriptionEditor from '@/components/DescriptionEditor.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 
@@ -106,6 +118,8 @@ export interface RoleRow {
   scopes:         string[]
   /** Links with this role are shown under «Har deltatt på». */
   attended:       boolean
+  /** Crew roles: the transport kinds the role fits (empty: any). */
+  kinds?:         TransportKind[]
   usage:          Record<string, number>
   hasDescription: boolean
 }
@@ -131,8 +145,9 @@ const draft = ref({
   name:   props.role?.name ?? '',
   scopes: [...(props.role?.scopes ?? [])],
   attended: props.role?.attended ?? false,
+  kinds:  [...(props.role?.kinds ?? [])] as TransportKind[],
 })
-const baseline = { name: draft.value.name, scopes: [...draft.value.scopes], attended: draft.value.attended }
+const baseline = { name: draft.value.name, scopes: [...draft.value.scopes], attended: draft.value.attended, kinds: [...draft.value.kinds] }
 const saving    = ref(false)
 const error     = ref<string | null>(null)
 const keyEdited = ref(false)
@@ -158,10 +173,19 @@ function toggleScope(s: string) {
     : props.scopes.filter(x => x === s || draft.value.scopes.includes(x))
 }
 
+function toggleKind(k: TransportKind) {
+  draft.value.kinds = draft.value.kinds.includes(k)
+    ? draft.value.kinds.filter(x => x !== k)
+    : TRANSPORT_KINDS.filter(x => x === k || draft.value.kinds.includes(x))
+}
+
+// Kinds only apply while the role is offered for «Mannskap».
+const kindsNow = computed<TransportKind[]>(() => draft.value.scopes.includes(CREW_SCOPE) ? draft.value.kinds : [])
+
 const sameScopes = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join()
 const dirty = computed(() =>
   draft.value.name !== baseline.name || !sameScopes(draft.value.scopes, baseline.scopes) ||
-  attendedNow.value !== baseline.attended,
+  attendedNow.value !== baseline.attended || !sameScopes(kindsNow.value, baseline.kinds),
 )
 
 // «Har deltatt på» only applies while the role is offered for «Stasjonert på».
@@ -184,11 +208,11 @@ async function save() {
       const res = await authFetch('/api/admin/roles', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ key, name: f.name.trim(), scopes: f.scopes, attended: attendedNow.value }),
+        body:    JSON.stringify({ key, name: f.name.trim(), scopes: f.scopes, attended: attendedNow.value, kinds: kindsNow.value }),
       })
       const out = await res.json().catch(() => ({})) as { error?: string }
       if (!res.ok) { error.value = out.error ?? `HTTP ${res.status}`; return }
-      emit('saved', { key, name: f.name.trim(), scopes: [...f.scopes], attended: attendedNow.value, usage: {}, hasDescription: false })
+      emit('saved', { key, name: f.name.trim(), scopes: [...f.scopes], attended: attendedNow.value, kinds: [...kindsNow.value], usage: {}, hasDescription: false })
       return
     }
 
@@ -196,6 +220,7 @@ async function save() {
     if (f.name !== baseline.name) body.name = f.name.trim()
     if (!sameScopes(f.scopes, baseline.scopes)) body.scopes = f.scopes
     if (attendedNow.value !== baseline.attended) body.attended = attendedNow.value
+    if (!sameScopes(kindsNow.value, baseline.kinds)) body.kinds = kindsNow.value
     const res = await authFetch(`/api/admin/roles/${encodeURIComponent(props.role!.key)}`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -211,12 +236,15 @@ async function save() {
     baseline.name   = out.name ?? f.name.trim()
     baseline.scopes = [...(out.scopes ?? f.scopes)]
     baseline.attended = out.attended ?? attendedNow.value
+    baseline.kinds    = [...(out.kinds ?? kindsNow.value)]
+    draft.value.kinds = [...baseline.kinds]
     draft.value.attended = baseline.attended
     emit('saved', {
       ...props.role!,
       name:   baseline.name,
       scopes: [...baseline.scopes],
       attended: baseline.attended,
+      kinds:  [...baseline.kinds],
       usage:  out.usage ?? props.role!.usage,
     })
   } catch (e) {

@@ -135,6 +135,13 @@ person page instead of «Stasjonert på». Set with a checkbox in the role form
 (only offered while the stationed scope is ticked); dropping the scope clears
 it. Roles stay data: nothing in the views lists role keys.
 
+**R19 — Transport kinds (#458).** A role that applies to the `crew` scope can
+list the kinds of transport it fits (`Role.kinds`: `aircraft`, `vessel`; empty or
+absent = any). Set with checkboxes in the role form (only offered while the crew
+scope is ticked); dropping the scope clears it. The crew editors refuse a role
+whose kinds do not include the transport's `kind` (`docs/SCHEMA.md`, «Crew-role
+validation»).
+
 ---
 
 ## Open questions
