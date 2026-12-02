@@ -20,7 +20,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { chromium, type Response } from '@playwright/test'
 import { fixturePath, PAGES, type PageTarget } from '../../e2e/pages.ts'
-import { capRows, requestKey, STAND_IN_ADMIN, type PageRecording, type RecordedQuery } from './replay-key.ts'
+import { capNamedRows, capRows, namedRequestKey, requestKey, STAND_IN_ADMIN, type PageRecording, type RecordedQuery } from './replay-key.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..')
 const BASE = process.env.RECORD_BASE ?? 'http://localhost:8788'
@@ -54,6 +54,13 @@ async function record(target: PageTarget, browser: Browser): Promise<PageRecordi
           const body = req.postDataJSON() as { query: string; params?: Record<string, unknown> }
           const json = (await r.json()) as { rows?: unknown[] }
           if (r.ok() && json.rows) queries.set(requestKey(body.query, body.params), capRows(body.query, body.params ?? {}, json.rows, slug))
+        })())
+      }
+      if (req.method() === 'POST' && url.pathname === '/api/neo4j/read') {
+        pending.push((async () => {
+          const body = req.postDataJSON() as { name: string; params?: Record<string, unknown> }
+          const json = (await r.json()) as { rows?: unknown[] }
+          if (r.ok() && json.rows) queries.set(namedRequestKey(body.name, body.params), capNamedRows(body.name, body.params ?? {}, json.rows, slug))
         })())
       }
     })

@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
-import { describeRequest, requestKey, STAND_IN_ADMIN, type PageRecording } from '../../scripts/e2e/replay-key.ts'
+import { describeNamed, describeRequest, recordedKey, namedRequestKey, requestKey, STAND_IN_ADMIN, type PageRecording } from '../../scripts/e2e/replay-key.ts'
 import { fixturePath, type PageTarget } from '../pages.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..')
@@ -36,7 +36,7 @@ export interface ReplayOptions {
 
 export async function replayPage(page: Page, target: PageTarget, options: ReplayOptions = {}): Promise<Replay> {
   const recording = JSON.parse(readFileSync(join(ROOT, fixturePath(target)), 'utf8')) as PageRecording
-  const queries = new Map(recording.queries.map(q => [requestKey(q.query, q.params), q]))
+  const queries = new Map(recording.queries.map(q => [recordedKey(q), q]))
   const misses: string[] = []
   const warnings: string[] = []
   page.on('console', msg => { if (msg.text().startsWith('[Vue warn]')) warnings.push(msg.text()) })
@@ -52,6 +52,12 @@ export async function replayPage(page: Page, target: PageTarget, options: Replay
     const body = route.request().postDataJSON() as { query: string; params?: Record<string, unknown> }
     const hit = queries.get(requestKey(body.query, body.params))
     if (!hit) { misses.push(`neo4j: ${describeRequest(body.query, body.params)}`); return route.fulfill({ json: { rows: [] } }) }
+    return route.fulfill({ json: { rows: hit.rows } })
+  })
+  await page.route('**/api/neo4j/read', route => {
+    const body = route.request().postDataJSON() as { name: string; params?: Record<string, unknown> }
+    const hit = queries.get(namedRequestKey(body.name, body.params))
+    if (!hit) { misses.push(`neo4j: ${describeNamed(body.name, body.params)}`); return route.fulfill({ json: { rows: [] } }) }
     return route.fulfill({ json: { rows: hit.rows } })
   })
   if (options.as === 'admin') {
