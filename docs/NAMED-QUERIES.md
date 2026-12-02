@@ -1,7 +1,8 @@
 # Named queries — the server owns the browser's reads
 
-Design for #371 (named queries) and its first step #377 (registry skeleton and one pattern view). Part of the
-draft/published epic #376. **Draft: reviewed, defaults chosen for the five open points (below); nothing is built yet.**
+Named queries (#371), built first for Source and Article in #377 (registry skeleton and one pattern view). Part of the
+draft/published epic #376. **Built for `source.*` and `article.*`; the rest of the site's reads move area by area
+(#378–#384) and the free-form endpoint goes in #382.** The last section is the how-to.
 
 ---
 
@@ -52,7 +53,8 @@ functions/_queries/            (not under api/: nothing here is a route)
 ```
 
 One module per area, named after the area of the site (the split in #371: person/unit/organization, event/transport/
-equipment, …). A query is a name and a definition:
+equipment, …). Each module's queries are listed in `AREAS` in `registry.ts`, which refuses a name defined twice. A query
+is a name and a definition:
 
 ```ts
 export const sourceQueries = defineQueries('source', {
@@ -178,9 +180,9 @@ the old endpoint; the new path gets the same case in `cacheFreshness.test.ts`.
 
 1. **Unit, no database.** Parameter validation (each type, refused extras, the reserved name); registry invariants:
    names unique and well formed, every query's declared parameters are the ones its Cypher uses (`$name`), no query
-   text contains a write clause (`CREATE`, `MERGE`, `SET`, `DELETE`, `REMOVE`, `CALL`, `LOAD`; Neo4j refuses it in a
+   text contains a write clause (`CREATE`, `MERGE`, `SET`, `DELETE`, `REMOVE`, `CALL`, `LOAD`, `FOREACH`, `DROP`; Neo4j refuses it in a
    read transaction anyway, this catches it before); **every `public` query's Cypher contains `$drafts`, or declares
-   `draftRule: 'none'` with the reason.** That last test is the one that keeps a later query from leaking.
+   `draftRule: { none: '<reason>' }`.** That last test is the one that keeps a later query from leaking.
 2. **Against the local Neo4j** (`npm run test:neo4j`, `zz-test-` nodes): a visitor and an editor ask the same name; with a
    node whose `state` is `'draft'` the visitor gets no row and the editor gets it; a node without `state` is shown to
    both; a referrer that is a draft is hidden from a visitor; a request with `drafts` in the body is refused.
@@ -189,28 +191,44 @@ the old endpoint; the new path gets the same case in `cacheFreshness.test.ts`.
 
 ---
 
-## What #377 builds, and what it leaves
+## What is built, and what is left
 
-Builds: `functions/api/neo4j/read.ts`, `functions/_queries/` with the helpers, `source.ts` and `article.ts` (5 queries),
-`readQuery`, `useSourceData` and `useArticleData` moved over, the replay and recorder change, the tests above, and this
-document turned from a design into the how-to («where a query goes, how to add one»), as the issue asks.
+Built in #377: `functions/api/neo4j/read.ts`, `functions/_queries/` (`define.ts`, `registry.ts`, `source.ts`,
+`article.ts`), `readQuery()`, `useSourceData` and `useArticleData` moved over, the replay and recorder change, and the
+tests above (`functions/_queries/*.test.ts`, `queries.neo4j.test.ts` in `npm run test:neo4j`, `read.test.ts`).
 
-Leaves: every other site (#378–#384), removing the free-form endpoint (#382), the `state` property and its backfill
+Left: every other site (#378–#384), removing the free-form endpoint (#382), the `state` property and its backfill
 (#372), the buttons (#373), the sitemap and caches (#374).
 
 ---
 
-## Open points (decided: the defaults)
+## Adding a query
 
-1. **Endpoint name** `POST /api/neo4j/read` (beside the old one, so the old one's removal is one file). Alternative:
+1. **Pick the area's file** in `functions/_queries/` (or start `<area>.ts` and add its export to `AREAS` in
+   `registry.ts`). The name is `<area>.<what>`, lower camel case after the dot.
+2. **Write the definition** with `access`, `params` (every parameter the request may send, nothing else) and the Cypher.
+   Use `$name` for values; a label, an edge name or a fragment of `WHERE` never comes from the caller. If the client used
+   to choose one, write one query per choice (a factory like `sectionsOf` keeps the text in one place).
+3. **Apply the draft rule** to every node the query returns or counts: `WHERE ${visible('x')}`. A public query that
+   returns nothing an editor could hide says so, with the reason: `draftRule: { none: 'a fixed list of districts' }`.
+4. **Use it**: `readQuery<Row>('area.what', { … })` in the composable. The Cypher leaves `src/`.
+5. **Test it**: the registry test checks the form (parameters match the text, no write clause, `$drafts` or a stated
+   reason). A query with a rule worth proving goes in `queries.neo4j.test.ts` with a `zz-test-` draft node and a
+   visitor and an editor asking.
+6. **Record the pages that use it** (`npm run e2e:record`): a named query is kept under its name and parameters.
+
+---
+
+## Decisions
+
+1. **Endpoint name:** `POST /api/neo4j/read` (beside the old one, so the old one's removal is one file). Alternative:
    `/api/q/<name>` with the name in the path, which logs and rate limits per query more easily. I prefer the first:
    one route, one place for the checks.
-2. **Hand-written schema or a library.** Hand-written, about 60 lines, nothing new to ship in the Worker. A library
+2. **Hand-written schema,** not a library: about 60 lines, nothing new to ship in the Worker. A library
    would give better messages and cost a dependency in `functions/`.
 3. **Referrers of a Source hidden when they are drafts.** The mechanism needs the rule on every returned node; whether
    a published page should name a draft entity is #372's open question. The design applies «hide» and can flip it.
-4. **`draftRule: 'none'`.** A public query that returns nothing an editor could hide (a list of the districts, say) may
+4. **`draftRule: { none: reason }`.** A public query that returns nothing an editor could hide (a list of the districts, say) may
    say so with a reason instead of carrying `visible()`. The alternative is no exemption and a `visible()` on
    everything; I would keep the exemption, since the test still forces the author to write the reason down.
-5. **No fixture changes in #377**, as above. If you want one page re-recorded as the proof of the new replay path anyway,
-   the small candidate is a page that shows an Article, but none is in `e2e/pages.ts` today.
+5. **No fixture changes in #377**, as above: no page in `e2e/pages.ts` shows a Source or an Article.

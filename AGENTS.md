@@ -51,7 +51,7 @@ Entities: people, organizations, units, locations, stations, transport, equipmen
 events (operations, incidents), outlines, sources, with descriptions as portable text
 (`HAS_CONTENT`) and source citations as `SourceRef` strings.
 
-- **Read path**: the browser calls `POST /api/neo4j/query` through `src/composables/useNeo4j.ts`. It runs in a read transaction, so Neo4j refuses any write.
+- **Read path**: the browser asks for a named query, `readQuery()` in `src/composables/useNeo4j.ts` → `POST /api/neo4j/read`; the Cypher lives in `functions/_queries/` and the server hides drafts from visitors (`docs/NAMED-QUERIES.md`). Until every site has moved (#371), the free-form `neo4jQuery()` → `POST /api/neo4j/query` still exists. Both run in a read transaction, so Neo4j refuses any write.
 - **Write path**: editors use `/api/admin/*` (one folder per entity kind), which write to the graph directly. This is the main way content changes.
 - **AI-assisted proposals**: the proposal bot (`scripts/bot/`, `scripts/prompts/`) sends bundles of entity edits through `/api/proposals/*`; an admin reviews them and the accepted ones are applied to the graph (`functions/api/admin/proposals`, `docs/PROPOSALS.md`, `docs/BUNDLE-FORMAT.md`).
 - **Sanity**: the browser makes no Sanity request at all; every photo is served from our bucket (`/images`). `scripts/sync/` copies Sanity changes into the graph (`docs/SANITY-SYNC.md`; CI runs it daily in `.github/workflows/sanity-sync.yml`). Sanity project `7r6kqtqy`, dataset `production`.
