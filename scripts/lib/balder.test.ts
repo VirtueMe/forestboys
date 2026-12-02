@@ -6,7 +6,7 @@ import { checkContentContainers } from '../../functions/_lib/description-blocks.
 import { checkHeadings } from '../../src/utils/headingOutline.ts'
 import { diffPackage, type Match } from '../../functions/_lib/snapshot-diff.ts'
 import {
-  aircraftSlug, dayBlocks, departureDates, legSnapshots, matchTransports, mergeBlocks, readAircraft, readDay, sortPassengers, surname, REQUIRED,
+  aircraftSlug, dayBlocks, departureDates, legSnapshots, matchTransports, NEW_STATIONS, stationSnapshots, mergeBlocks, readAircraft, readDay, sortPassengers, surname, REQUIRED,
   type GraphState,
 } from './balder.ts'
 
@@ -235,5 +235,33 @@ describe('the report', () => {
     const { problems } = readDay([HEAD, passenger(1, 'PROEVESEN Proeve')], LOG, DATE)
     expect(problems.join('\n')).toContain('Balder nr. 1: the name has no comma')
     expect(problems.join('\n')).not.toMatch(/proeve/i)
+  })
+})
+
+describe('stationSnapshots', () => {
+  it('makes the two stations of legs 2 and 3, as airfields with candidate coordinates', () => {
+    const made = stationSnapshots(SITE, new Set())
+    expect(made.map(s => `${s.kind}:${s.key}`)).toEqual(['Station:raf-jurby', 'Station:croydon-airport'])
+    for (const s of made) {
+      expect(s.props).toMatchObject({ type: 'Airfield', lat_state: 'candidate', lng_state: 'candidate' })
+      expect(s.source.path).toBe(`/station/${s.key}`)
+      expect(s.descriptions).toHaveLength(1)
+    }
+  })
+
+  it('leaves a station that exists alone', () => {
+    expect(stationSnapshots(SITE, new Set(['raf-jurby'])).map(s => s.key)).toEqual(['croydon-airport'])
+    expect(stationSnapshots(SITE, new Set(NEW_STATIONS.map(s => s.slug)))).toEqual([])
+  })
+
+  it('makes a package that validates, becomes a bundle and passes ingest', () => {
+    const pkg: BundlePackage = { schemaVersion: 1, origin: { site: SITE, madeAt: '2026-12-02T00:00:00Z', filter: 'test' }, entities: stationSnapshots(SITE, new Set()) }
+    expect(validatePackage(pkg)).toEqual([])
+    const diff = diffPackage(pkg, () => ({ live: null, linked: false }))
+    return diff.then(d => {
+      const body = buildBundleBody(pkg, d, '2026-12-02T00:00:00Z')
+      expect(body).not.toBeNull()
+      expect(typeof validateBundle(body!)).not.toBe('string')
+    })
   })
 })

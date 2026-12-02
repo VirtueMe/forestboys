@@ -312,7 +312,7 @@ const dayName = (date: string) => `BOAC/BALDER-${date.slice(8)}${date.slice(5, 7
 
 const contains = (slug: string): EdgeSnapshot => ({ type: 'RELATED_TO', to: `Operation:${slug}`, props: { kind: 'contains' } })
 
-function snapshot(site: string, kind: 'Operation' | 'Transport' | 'Person', key: string, parts: Partial<EntitySnapshot>): EntitySnapshot {
+function snapshot(site: string, kind: 'Operation' | 'Transport' | 'Person' | 'Station', key: string, parts: Partial<EntitySnapshot>): EntitySnapshot {
   return {
     kind, key, props: {}, descriptions: [], edges: [],
     source: { site, path: entityPath(kind, key)! },
@@ -380,4 +380,40 @@ export function legSnapshots(days: Day[], aircraft: Aircraft[], graph: GraphStat
   out.push(parent(ROOT_SLUG, graph.rootExists, 'Balder',
     'Flytransportene Balder, fra Sverige til Storbritannia, delt i etapper.', [LEG_SLUG]))
   return out
+}
+
+/* ───────────────────────── the stations of legs 2 and 3 ───────────────────────── */
+
+export interface StationSpec {
+  slug: string
+  name: string
+  lat:  number
+  lng:  number
+  about: string
+}
+
+/**
+ * The airfields of the BOAC legs (Leuchars → Jurby → Croydon) that the graph lacks. The coordinates are
+ * approximate and kept as `candidate`, as the other stations' are, until someone has checked them.
+ */
+export const NEW_STATIONS: readonly StationSpec[] = [
+  {
+    slug: 'raf-jurby', name: 'RAF Jurby', lat: 54.3475, lng: -4.5233,
+    about: 'Flyplassen på Isle of Man. Balder-passasjerene fra Leuchars landet her og ble værende 10–30 døgn før flyturen videre til Croydon.',
+  },
+  {
+    slug: 'croydon-airport', name: 'Croydon Airport', lat: 51.3606, lng: -0.1161,
+    about: 'Flyplassen sør for London. Siste etappe for Balder (BOAC): fra RAF Jurby til Croydon.',
+  },
+]
+
+/**
+ * The stations that are not in the graph yet, as snapshots. A station that exists is left alone: its name and
+ * text are the editors'. They go in a bundle of their own, accepted before the legs that link to them.
+ */
+export function stationSnapshots(site: string, existing: ReadonlySet<string>): EntitySnapshot[] {
+  return NEW_STATIONS.filter(s => !existing.has(s.slug)).map(s => snapshot(site, 'Station', s.slug, {
+    props: { canonicalName: s.name, type: 'Airfield', lat: s.lat, lng: s.lng, lat_state: 'candidate', lng_state: 'candidate' },
+    descriptions: [{ order: 1, content: JSON.stringify([text(`${BLOCK_PREFIX}om`, s.about)]) }],
+  }))
 }
