@@ -1,8 +1,8 @@
 # Named queries — the server owns the browser's reads
 
 Named queries (#371), built first for Source and Article in #377 (registry skeleton and one pattern view). Part of the
-draft/published epic #376. **Built for `source.*` and `article.*`; the rest of the site's reads move area by area
-(#378–#384) and the free-form endpoint goes in #382.** The last section is the how-to.
+draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `unit.*` and `organization.*`; the rest of the site's reads move area by area
+(#379–#384) and the free-form endpoint goes in #382.** The last section is the how-to.
 
 ---
 
@@ -180,7 +180,7 @@ the old endpoint; the new path gets the same case in `cacheFreshness.test.ts`.
 
 1. **Unit, no database.** Parameter validation (each type, refused extras, the reserved name); registry invariants:
    names unique and well formed, every query's declared parameters are the ones its Cypher uses (`$name`), no query
-   text contains a write clause (`CREATE`, `MERGE`, `SET`, `DELETE`, `REMOVE`, `CALL`, `LOAD`, `FOREACH`, `DROP`; Neo4j refuses it in a
+   text contains a write clause (`CREATE`, `MERGE`, `SET`, `DELETE`, `REMOVE`, `CALL` of a procedure (a `CALL { … }` subquery is allowed), `LOAD`, `FOREACH`, `DROP`; Neo4j refuses it in a
    read transaction anyway, this catches it before); **every `public` query's Cypher contains `$drafts`, or declares
    `draftRule: { none: '<reason>' }`.** That last test is the one that keeps a later query from leaking.
 2. **Against the local Neo4j** (`npm run test:neo4j`, `zz-test-` nodes): a visitor and an editor ask the same name; with a
@@ -197,7 +197,13 @@ Built in #377: `functions/api/neo4j/read.ts`, `functions/_queries/` (`define.ts`
 `article.ts`), `readQuery()`, `useSourceData` and `useArticleData` moved over, the replay and recorder change, and the
 tests above (`functions/_queries/*.test.ts`, `queries.neo4j.test.ts` in `npm run test:neo4j`, `read.test.ts`).
 
-Left: every other site (#378–#384), removing the free-form endpoint (#382), the `state` property and its backfill
+Built in #378: `person.ts`, `unit.ts`, `organization.ts` (the 22 public page reads of `usePersonData`, `useUnitData`,
+`useOrganizationData`), the fixtures of the person, unit and organization pages re-recorded by name (the same row
+counts as before), and `entity-pages.neo4j.test.ts`. The relation lists on those pages (`fetchEntries` /
+`fetchTargets` of the strategies) are still free-form until #383. A gallery or list hides a draft node on any hop
+(the page's entity, the related entity and the Source), and `CALL { … }` subqueries are allowed in a query.
+
+Left: every other site (#379–#384), removing the free-form endpoint (#382), the `state` property and its backfill
 (#372), the buttons (#373), the sitemap and caches (#374).
 
 ---

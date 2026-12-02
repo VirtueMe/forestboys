@@ -16,11 +16,10 @@
  *    until a future migration converts them to HAS_CONTENT.
  */
 import { ref } from 'vue'
-import { neo4jQuery } from './useNeo4j.ts'
+import { readQuery } from './useNeo4j.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { EventListItem } from '@/utils/eventList.ts'
-import { UNIT_MEMBERS_PAGE_QUERY } from './orderedMemberQueries.ts'
 
 export interface UnitNode {
   name:          string
@@ -157,169 +156,27 @@ export function useUnitData() {
         parentRows, subUnitRows, memberRows,
         eventRows, courseRows, refRows, galleryRows,
       ] = await Promise.all([
-        neo4jQuery<UnitNode>(
-          `MATCH (u:Unit {slug: $slug})
-           RETURN u.canonicalName AS name,
-                  u.formalName    AS formalName,
-                  u.type          AS type,
-                  u.color         AS color,
-                  u.foundedDate   AS foundedDate,
-                  u.dissolvedDate AS dissolvedDate,
-                  u.country       AS country`,
-          { slug },
-        ),
+        readQuery<UnitNode>('unit.bySlug', { slug }),
         // HAS_CONTENT sections — editor model, mirror of Org/Person.
-        neo4jQuery<SectionRow>(
-          `MATCH (u:Unit {slug: $slug})-[:HAS_CONTENT]->(d:Description)
-           OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
-           WITH d, from
-           OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
-           WITH d, from,
-                collect(CASE WHEN src IS NULL THEN NULL ELSE {
-                  inline:       coalesce(cites.inline, false),
-                  sourceId:     src.id,
-                  sourceTitle:  src.title,
-                  sourceUrl:    src.url,
-                  sourceAuthor: src.authorFreeText
-                } END) AS rawCites
-           RETURN coalesce(d.order, 1) AS \`order\`,
-                  d.content AS content,
-                  [x IN rawCites WHERE x IS NOT NULL] AS citations,
-                  CASE WHEN from IS NULL THEN NULL ELSE {
-                    id:             from.id,
-                    title:          from.title,
-                    url:             from.url,
-                    authorFreeText: from.authorFreeText,
-                    license:        from.license,
-                    attribution:    from.attribution
-                  } END AS sourcedFrom
-           ORDER BY \`order\``,
-          { slug },
-        ),
+        readQuery<SectionRow>('unit.sections', { slug }),
         // Legacy ABOUT descriptions — read-only stack from
         // sanity-outline-migration. Future task: migrate to HAS_CONTENT.
-        neo4jQuery<{ content: string | null; recordedDate: string | null; author: string | null; sourceRefs: string[] }>(
-          `MATCH (d:Description)-[:ABOUT]->(u:Unit {slug: $slug})
-           OPTIONAL MATCH (d)-[:FROM]->(s:Source)
-           WITH d, collect(s.id) AS sourceRefs
-           RETURN d.content AS content,
-                  d.recordedDate AS recordedDate,
-                  d.author AS author,
-                  [x IN sourceRefs WHERE x IS NOT NULL] AS sourceRefs
-           ORDER BY d.recordedDate DESC, d.id`,
-          { slug },
-        ),
+        readQuery<{ content: string | null; recordedDate: string | null; author: string | null; sourceRefs: string[] }>('unit.legacyDescriptions', { slug }),
         // Parents — PART_OF edges with role/description/order.
-        neo4jQuery<UnitParent>(
-          `MATCH (u:Unit {slug: $slug})-[r:PART_OF]->(parent)
-           WHERE parent:Organization OR parent:Unit
-           RETURN parent.canonicalName AS name,
-                  parent.slug          AS slug,
-                  labels(parent)[0]    AS label,
-                  parent.color         AS color,
-                  r.role               AS role,
-                  r.description        AS description,
-                  r.sourceRefs         AS sourceRefs,
-                  coalesce(r.order, 999) AS \`order\`
-           ORDER BY CASE WHEN r.description IS NOT NULL THEN 1 ELSE 0 END,
-                    \`order\`, name`,
-          { slug },
-        ),
+        readQuery<UnitParent>('unit.parents', { slug }),
         // Sub-units — exclude training courses (own table below).
-        neo4jQuery<UnitSubUnit>(
-          `MATCH (child:Unit)-[:PART_OF]->(u:Unit {slug: $slug})
-           WHERE child.type IS NULL OR child.type <> 'course'
-           RETURN child.canonicalName AS name, child.slug AS slug
-           ORDER BY name`,
-          { slug },
-        ),
+        readQuery<UnitSubUnit>('unit.subUnits', { slug }),
         // Members — with rank (skip Menig baseline) + status + edge meta.
-        neo4jQuery<UnitMember>(
-          UNIT_MEMBERS_PAGE_QUERY,
-          { slug },
-        ),
+        readQuery<UnitMember>('unit.members', { slug }),
         // The members' incidents and operations within the unit's lifetime: an operation counts when its period
         // overlaps it. An incident has a date, an operation startDate / endDate (#284).
-        neo4jQuery<UnitEvent>(
-          `MATCH (u:Unit {slug: $slug})<-[:MEMBER_OF]-(p:Person)-[:INVOLVED_IN|PARTICIPATED_IN]->(i:Incident|Operation)
-           WITH DISTINCT u, i, coalesce(i.date, i.startDate) AS startDate, i.endDate AS endDate
-           WHERE startDate IS NULL
-              OR (
-                (u.foundedDate   IS NULL OR coalesce(endDate, startDate) >= u.foundedDate) AND
-                (u.dissolvedDate IS NULL OR startDate <= u.dissolvedDate)
-              )
-           RETURN i.slug AS slug, coalesce(i.title, i.codeName) AS title, startDate, endDate`,
-          { slug },
-        ),
+        readQuery<UnitEvent>('unit.events', { slug }),
         // Training courses — Unit{type:"course"} children.
-        neo4jQuery<UnitCourse>(
-          `MATCH (c:Unit {type: 'course'})-[:PART_OF]->(u:Unit {slug: $slug})
-           RETURN c.slug AS slug, c.courseLetter AS letter,
-                  c.startDate AS startDate, c.studentCount AS studentCount,
-                  c.missingCount AS missingCount, c.targetGroup AS targetGroup
-           ORDER BY c.order`,
-          { slug },
-        ),
+        readQuery<UnitCourse>('unit.courses', { slug }),
         // External refs — Sources REFERENCED_IN.
-        neo4jQuery<UnitExternalRef>(
-          `MATCH (u:Unit {slug: $slug})-[:REFERENCED_IN]->(s:Source)
-           RETURN s.id AS id, s.title AS title, s.url AS url,
-                  s.type AS type, s.domain AS domain,
-                  coalesce(s.nbBacked, false) AS nbBacked
-           ORDER BY nbBacked DESC, s.type, coalesce(s.title, s.url)`,
-          { slug },
-        ),
+        readQuery<UnitExternalRef>('unit.references', { slug }),
         // Gallery — buckets: 0 own, 1 operations, 2 parent org, 3 incidents, 4 people.
-        neo4jQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string; subjectType: string; sortKey: number }>(
-          `MATCH (unit:Unit {slug: $slug})
-           CALL {
-             WITH unit
-             MATCH (unit)-[h:HAS_IMAGE]->(s:Source)
-             RETURN s.url AS url, h.caption AS caption,
-                    unit.canonicalName AS subjectName, unit.slug AS subjectSlug,
-                    'unit' AS subjectType, 0 AS sortKey
-             UNION
-             WITH unit
-             MATCH (unit)<-[:MEMBER_OF]-(:Person)-[:INVOLVED_IN|PARTICIPATED_IN]->(i:Incident|Operation)<-[:RELATED_TO {kind:'contains'}]-(op:Operation)-[h:HAS_IMAGE]->(s:Source)
-             WHERE coalesce(h.scope, 'propagate') <> 'entity'
-               AND (i.date IS NULL OR (
-                 (unit.foundedDate   IS NULL OR i.date >= unit.foundedDate) AND
-                 (unit.dissolvedDate IS NULL OR i.date <= unit.dissolvedDate)
-               ))
-             RETURN s.url AS url, h.caption AS caption,
-                    op.codeName AS subjectName, op.slug AS subjectSlug,
-                    'operation' AS subjectType, 1 AS sortKey
-             UNION
-             WITH unit
-             MATCH (unit)-[:PART_OF*1..]->(o:Organization)-[h:HAS_IMAGE]->(s:Source)
-             WHERE coalesce(h.scope, 'propagate') <> 'entity'
-             RETURN s.url AS url, h.caption AS caption,
-                    o.canonicalName AS subjectName, o.slug AS subjectSlug,
-                    'organization' AS subjectType, 2 AS sortKey
-             UNION
-             WITH unit
-             MATCH (unit)<-[:MEMBER_OF]-(:Person)-[:INVOLVED_IN|PARTICIPATED_IN]->(i:Incident|Operation)-[h:HAS_IMAGE]->(s:Source)
-             WHERE coalesce(h.scope, 'propagate') <> 'entity'
-               AND (i.date IS NULL OR (
-                 (unit.foundedDate   IS NULL OR i.date >= unit.foundedDate) AND
-                 (unit.dissolvedDate IS NULL OR i.date <= unit.dissolvedDate)
-               ))
-             RETURN s.url AS url, h.caption AS caption,
-                    coalesce(i.title, i.codeName) AS subjectName, i.slug AS subjectSlug,
-                    CASE WHEN i:Operation THEN 'operation' ELSE 'incident' END AS subjectType, 3 AS sortKey
-             UNION
-             WITH unit
-             MATCH (unit)<-[:MEMBER_OF]-(p:Person)-[h:HAS_IMAGE]->(s:Source)
-             WHERE coalesce(h.scope, 'propagate') <> 'entity'
-             RETURN s.url AS url, h.caption AS caption,
-                    p.canonicalName AS subjectName, p.slug AS subjectSlug,
-                    'person' AS subjectType, 4 AS sortKey
-           }
-           RETURN url, caption, subjectName, subjectSlug, subjectType, sortKey
-           ORDER BY sortKey, subjectName
-           LIMIT 200`,
-          { slug },
-        ),
+        readQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string; subjectType: string; sortKey: number }>('unit.gallery', { slug }),
       ])
 
       unit.value         = unitRows[0] ?? null

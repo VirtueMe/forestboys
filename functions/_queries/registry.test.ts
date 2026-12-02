@@ -3,7 +3,8 @@ import { QUERIES } from './registry.ts'
 import { sectionsOf, usedParams, validateParams } from './define.ts'
 
 const all = [...QUERIES.values()]
-const WRITE = /\b(CREATE|MERGE|SET|DELETE|REMOVE|CALL|LOAD|FOREACH|DROP)\b/i
+// `CALL {` is a read-only subquery (the galleries use it); `CALL name(` runs a procedure, which is refused.
+const WRITE = /\b(CREATE|MERGE|SET|DELETE|REMOVE|CALL(?!\s*\{)|LOAD|FOREACH|DROP)\b/i
 
 describe('the registry', () => {
   it('has queries, with names of the form area.what', () => {
