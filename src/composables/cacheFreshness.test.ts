@@ -47,6 +47,7 @@ describe('isAdminWrite', () => {
     expect(isAdminWrite('/api/admin/person/x', undefined)).toBe(false)
     expect(isAdminWrite('/api/admin/person/x', 'GET')).toBe(false)
     expect(isAdminWrite('/api/neo4j/query', 'POST')).toBe(false)
+    expect(isAdminWrite('/api/neo4j/read', 'POST')).toBe(false)
     expect(isAdminWrite('/auth/logout', 'POST')).toBe(false)
   })
 })

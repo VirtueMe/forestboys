@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { CAP_ROWS, capRows, describeRequest, normalizeQuery, requestKey, stableStringify } from './replay-key.ts'
+import {
+  CAP_ROWS, capNamedRows, capRows, describeNamed, describeRequest, namedRequestKey, normalizeQuery, recordedKey, requestKey, stableStringify,
+} from './replay-key.ts'
 
 describe('normalizeQuery', () => {
   it('collapses whitespace and trims, so formatting does not change the key', () => {
@@ -73,5 +75,37 @@ describe('capRows', () => {
     const r = capRows('q', {}, rows(300), 'row-0250')
     expect(r.rows).toHaveLength(CAP_ROWS + 1)
     expect(r.rows).toContainEqual({ slug: 'row-0250' })
+  })
+})
+
+describe('named queries (#377)', () => {
+  it('are found by name and parameters, whatever the order of the keys', () => {
+    expect(namedRequestKey('source.byId', { id: 'a', n: 1 })).toBe(namedRequestKey('source.byId', { n: 1, id: 'a' }))
+    expect(namedRequestKey('source.byId', { id: 'a' })).not.toBe(namedRequestKey('source.byId', { id: 'b' }))
+    expect(namedRequestKey('source.byId', { id: 'a' })).not.toBe(namedRequestKey('article.bySlug', { id: 'a' }))
+    expect(namedRequestKey('source.byId')).toBe(namedRequestKey('source.byId', {}))
+  })
+
+  it('never share a key with a Cypher query, so one list can hold both', () => {
+    expect(namedRequestKey('x.y', { a: 1 })).not.toBe(requestKey('x.y', { a: 1 }))
+    expect(namedRequestKey('x.y')).not.toBe(requestKey('read:x.y'))
+  })
+
+  it('recordedKey picks the key by what was recorded', () => {
+    expect(recordedKey({ query: 'MATCH (n) RETURN n', params: { a: 1 }, rows: [] })).toBe(requestKey('MATCH (n) RETURN n', { a: 1 }))
+    expect(recordedKey({ name: 'source.byId', params: { id: 'a' }, rows: [] })).toBe(namedRequestKey('source.byId', { id: 'a' }))
+  })
+
+  it('a registry-wide named query is cut like a Cypher one, a query with parameters is not', () => {
+    const rows = Array.from({ length: 4000 }, (_, i) => ({ slug: `row-${String(i).padStart(4, '0')}` }))
+    const cut = capNamedRows('person.all', {}, rows)
+    expect(cut.name).toBe('person.all')
+    expect(cut.rows).toHaveLength(CAP_ROWS)
+    expect(cut.truncatedFrom).toBe(4000)
+    expect(capNamedRows('person.byId', { id: 'a' }, rows).rows).toHaveLength(4000)
+  })
+
+  it('describeNamed shows the name and the parameters', () => {
+    expect(describeNamed('source.byId', { id: 'a' })).toBe('source.byId  {"id":"a"}')
   })
 })
