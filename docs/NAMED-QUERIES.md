@@ -1,0 +1,216 @@
+# Named queries — the server owns the browser's reads
+
+Design for #371 (named queries) and its first step #377 (registry skeleton and one pattern view). Part of the
+draft/published epic #376. **Draft: reviewed, defaults chosen for the five open points (below); nothing is built yet.**
+
+---
+
+## Why
+
+`POST /api/neo4j/query` is public and runs whatever Cypher the browser sends. A read transaction stops writes, but
+it hides nothing: anyone can post their own query, so no filter in the app can keep a draft (#372) away from a
+visitor. The server has to own the Cypher and decide from the session what a request may see.
+
+The browser's Cypher today: 40 files, about 154 call sites, all through `neo4jQuery()` in
+`src/composables/useNeo4j.ts` (inventory in the comment on #371). None of it writes.
+
+---
+
+## The pieces
+
+```
+browser                          Pages Function                         Neo4j
+readQuery('source.byId',   →   POST /api/neo4j/read                 →  Query API, Read
+           { id })               { name, params }
+                                 1 look the name up in the registry
+                                 2 resolve the user (cookie → D1 role)
+                                 3 access: 'editor' needs admin/editor
+                                 4 validate params against the schema
+                                 5 add $drafts (true for editors only)
+                                 6 run the registry's Cypher
+                        ←        { rows }
+```
+
+The old endpoint stays until every site has moved (#382), so the migration can go one area at a time.
+
+### The endpoint
+
+`POST /api/neo4j/read`, body `{ name: string, params?: object }`, answer `{ rows }`, the same shape as today. Errors:
+unknown name 404, access 401/403, bad parameter 400 naming the parameter, too many rows 413, timeout 504.
+Per-request limits stay as now (20 s, 50 000 rows); a query may lower them.
+
+The old `{ query }` body is **not** accepted here, so the new endpoint can never become a second free-form one.
+
+### The registry
+
+```
+functions/_queries/            (not under api/: nothing here is a route)
+  registry.ts                  collects the areas, checks names are unique
+  define.ts                    defineQueries(), the schema types, the helpers below
+  source.ts                    source.byId, source.sections, source.referrers
+  article.ts                   article.bySlug, article.sections
+```
+
+One module per area, named after the area of the site (the split in #371: person/unit/organization, event/transport/
+equipment, …). A query is a name and a definition:
+
+```ts
+export const sourceQueries = defineQueries('source', {
+  byId: {
+    access: 'public',                       // or 'editor'
+    params: { id: 'string' },               // the schema, see below
+    cypher: `
+      MATCH (s:Source {id: $id}) WHERE ${visible('s')}
+      RETURN s.id AS id, s.title AS title, …`,
+  },
+})
+```
+
+Names are `<area>.<what>`, lower camel case after the dot: `source.byId`, `article.sections`.
+
+**Parameter schema.** A small hand-written schema, no new dependency (the repository has no validation library, and the
+shapes needed are few):
+
+| Type | Meaning |
+|---|---|
+| `'string'` | non-empty, at most 500 characters |
+| `'string?'` | optional, or `null` |
+| `'int'` / `'int?'` | integer, within ±2^31 |
+| `'bool'` / `'bool?'` | boolean |
+| `{ list: 'string', max: 200 }` | list of that type, at most `max` items |
+| `{ enum: ['a', 'b'] }` | one of these |
+
+Anything not in the schema is **refused**, not ignored, and so is a name the server reserves (`drafts`). The
+validated object is what reaches Neo4j. A query that needs an edge name, a label or a `WHERE` fragment from the
+caller does not exist: where the client used to choose one (the relation strategies, #383), the registry holds one
+fixed query per choice, built by a server-side factory from a whitelist (below).
+
+**Factories.** Several queries differ only in a label or an edge: «the sections of this Source», «of this Article»,
+«of this Person». A factory in `define.ts` builds each as its own named query from a whitelisted label and key, so the
+text is written once and the label never comes from the client:
+
+```ts
+sections: sectionsOf('Source', 'id'),     // → MATCH (:Source {id: $id})-[:HAS_CONTENT]->(d:Description) …
+```
+
+### Access
+
+`access: 'public'` runs for everyone. `access: 'editor'` requires a signed-in user with role `admin` or `editor`
+(the same rule as `requireEditor`) and answers 401 or 403 otherwise. A third of today's sites are editor-only (slug
+checks, relation pickers, relation loads), so they never become part of the public surface.
+
+### The draft rule
+
+For **every** request the server works out one boolean from the session, `drafts`: true for `admin` and `editor`,
+false for visitors, and false for `pending` and `denied`. It is added to the parameters by the server; the schema
+cannot declare it and a request that sends one is refused, so nothing the browser sends can switch it on.
+
+A query uses it through one helper, so the rule is written once:
+
+```ts
+visible('s')   // →  ($drafts OR coalesce(s.state, 'published') = 'published')
+```
+
+`coalesce` is deliberate: until #372 puts `state` on every entity, a missing `state` means published, so the rule can
+land first and change nothing for anyone. When #372 has backfilled, the fallback stays as the safe default.
+
+The rule is applied to **every node a public query returns or counts**, not only the one the page is about. A page
+about a published Source lists the entities that cite it (`source.referrers`): a draft among them must not show to a
+visitor, so that query filters the referrer too. What a published page shows for a relation to a draft entity is an
+open decision in #372 (suggestion there: not shown to visitors); this design builds the mechanism and applies the
+suggestion, so it is a one-line change per query if the decision is the other way.
+
+A test keeps the rule from being forgotten (below).
+
+### Users and cost
+
+The user is resolved with `resolveUser` (cookie or bearer, role read from D1). A visitor has no cookie, so there is no D1
+read for them. A signed-in editor costs one D1 read per query, about ten for a page. That is acceptable; if it ever
+shows, the role can be cached in the isolate for a few seconds, which is a change inside the endpoint only.
+
+The endpoint answers `Cache-Control: private, no-store`: the same name and parameters give different rows to an
+editor and a visitor, and a POST is not cached in any case, so this documents the intent and guards a later change.
+
+### The client
+
+`src/composables/useNeo4j.ts` gets one more function next to `neo4jQuery`:
+
+```ts
+export async function readQuery<T = Record<string, unknown>>(name: string, params: Record<string, unknown> = {}): Promise<T[]>
+```
+
+Same `{ rows }` back, same error handling, so a composable changes one call and keeps its row types:
+
+```ts
+// before
+neo4jQuery<SourceNode>(`MATCH (s:Source {id: $id}) RETURN …`, { id })
+// after
+readQuery<SourceNode>('source.byId', { id })
+```
+
+The Cypher moves out of `src/` into `functions/_queries/`. `neo4jQuery` stays, marked as the old way, until #382
+removes it.
+
+---
+
+## The e2e record and replay
+
+Recorded pages are found again by the query and its parameters (`scripts/e2e/replay-key.ts`). For the new endpoint the
+key is the **name** and the parameters:
+
+- `requestKey(name, params)` for a named query is `read:<name>\0<stable params>`; the key of a Cypher query stays as
+  it is, so a fixture that has not moved keeps working.
+- A recording holds `{ name, params, rows }` for a named query and `{ query, params, rows }` for an old one, in the
+  same list. `record-fixtures.ts` listens for both endpoints; `e2e/helpers/replay.ts` answers both.
+- Registry-wide queries without parameters are cut to the first rows as before (`capRows`), under either key.
+
+**No recorded page uses Source or Article** (nine fixtures: equipment, event, events list, location, organization,
+person, station, transport, unit). So #377 re-records no fixture, and the new replay path is covered by a unit test of
+the key and the recorder, not by a real page. The first fixtures to move are in #378 and #379, which is where the
+re-record the issue asks for lands. I would rather say that than re-record pages that did not change.
+
+`src/composables/cacheFreshness.ts`: an admin write invalidates the cache, a read does not. `isAdminWrite` is false for
+the old endpoint; the new path gets the same case in `cacheFreshness.test.ts`.
+
+---
+
+## Tests
+
+1. **Unit, no database.** Parameter validation (each type, refused extras, the reserved name); registry invariants:
+   names unique and well formed, every query's declared parameters are the ones its Cypher uses (`$name`), no query
+   text contains a write clause (`CREATE`, `MERGE`, `SET`, `DELETE`, `REMOVE`, `CALL`, `LOAD`; Neo4j refuses it in a
+   read transaction anyway, this catches it before); **every `public` query's Cypher contains `$drafts`, or declares
+   `draftRule: 'none'` with the reason.** That last test is the one that keeps a later query from leaking.
+2. **Against the local Neo4j** (`npm run test:neo4j`, `zz-test-` nodes): a visitor and an editor ask the same name; with a
+   node whose `state` is `'draft'` the visitor gets no row and the editor gets it; a node without `state` is shown to
+   both; a referrer that is a draft is hidden from a visitor; a request with `drafts` in the body is refused.
+3. **The endpoint, with a fake environment:** unknown name, 401 and 403 for an editor query, 400 for a bad parameter.
+4. **Replay key and recorder** as above.
+
+---
+
+## What #377 builds, and what it leaves
+
+Builds: `functions/api/neo4j/read.ts`, `functions/_queries/` with the helpers, `source.ts` and `article.ts` (5 queries),
+`readQuery`, `useSourceData` and `useArticleData` moved over, the replay and recorder change, the tests above, and this
+document turned from a design into the how-to («where a query goes, how to add one»), as the issue asks.
+
+Leaves: every other site (#378–#384), removing the free-form endpoint (#382), the `state` property and its backfill
+(#372), the buttons (#373), the sitemap and caches (#374).
+
+---
+
+## Open points (decided: the defaults)
+
+1. **Endpoint name** `POST /api/neo4j/read` (beside the old one, so the old one's removal is one file). Alternative:
+   `/api/q/<name>` with the name in the path, which logs and rate limits per query more easily. I prefer the first:
+   one route, one place for the checks.
+2. **Hand-written schema or a library.** Hand-written, about 60 lines, nothing new to ship in the Worker. A library
+   would give better messages and cost a dependency in `functions/`.
+3. **Referrers of a Source hidden when they are drafts.** The mechanism needs the rule on every returned node; whether
+   a published page should name a draft entity is #372's open question. The design applies «hide» and can flip it.
+4. **`draftRule: 'none'`.** A public query that returns nothing an editor could hide (a list of the districts, say) may
+   say so with a reason instead of carrying `visible()`. The alternative is no exemption and a `visible()` on
+   everything; I would keep the exemption, since the test still forces the author to write the reason down.
+5. **No fixture changes in #377**, as above. If you want one page re-recorded as the proof of the new replay path anyway,
+   the small candidate is a page that shows an Article, but none is in `e2e/pages.ts` today.
