@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.25.0](https://github.com/VirtueMe/forestboys/compare/v0.24.0...v0.25.0) (2026-12-02)
+
+
+### Features
+
+* **crew:** check a crew role against the transport's kind ([bbc0c26](https://github.com/VirtueMe/forestboys/commit/bbc0c26c1d4cfe6cebe38523d846e72a6951fa15)), closes [#458](https://github.com/VirtueMe/forestboys/issues/458)
+* **queries:** POST /api/neo4j/read runs a named query ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([acb6f09](https://github.com/VirtueMe/forestboys/commit/acb6f09549ec3c68c7ed16ba65b667480d24fe64))
+* **queries:** registry helpers for named queries ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([ec62259](https://github.com/VirtueMe/forestboys/commit/ec6225904d686e6c7e05d0d173fa043616f4e336))
+* **queries:** source and article queries, readQuery, composables moved ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([eb18806](https://github.com/VirtueMe/forestboys/commit/eb188067b33344773e8ea50e4a04daae3041de53))
+* **transport:** list the crew of the events a vessel was used in ([7fce970](https://github.com/VirtueMe/forestboys/commit/7fce9702c3a6a27eed3fcc206aa5003fa4a648d2)), closes [#463](https://github.com/VirtueMe/forestboys/issues/463)
+
+
+### Bug fixes
+
+* **bundles:** keep custom metadata when pulling bundles ([5835d82](https://github.com/VirtueMe/forestboys/commit/5835d82c89f41fc0f78776686e958f35670b1b7d)), closes [#453](https://github.com/VirtueMe/forestboys/issues/453)
+
+
+### Refactoring
+
+* **queries:** person, unit and organization pages read by name ([c4e5676](https://github.com/VirtueMe/forestboys/commit/c4e5676c2ca65c9ea85d4fb860643334dcc4d46c)), closes [#378](https://github.com/VirtueMe/forestboys/issues/378)
+
+
+### Documentation
+
+* **queries:** design named queries, the server owns the browser's reads ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([79743db](https://github.com/VirtueMe/forestboys/commit/79743db33379b0bcd23b17de175befa8edc90b98))
+* **queries:** how to add a named query, read path in AGENTS.md ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([58194a3](https://github.com/VirtueMe/forestboys/commit/58194a36fbea9b1b3cd939263ea27f85f93fdff2))
+
 ## [0.24.0](https://github.com/VirtueMe/forestboys/compare/v0.23.0...v0.24.0) (2026-11-29)
 
 
