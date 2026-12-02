@@ -1,0 +1,28 @@
+/**
+ * The registry: every named query the server will run, by name. One module per
+ * area of the site (`source.ts`, `article.ts`, …); add the module's queries
+ * to `AREAS`. Names must be unique across areas.
+ */
+
+import type { NamedQuery } from './define.ts'
+
+const AREAS: Record<string, NamedQuery>[] = [
+  // source, article … (added with their queries)
+]
+
+function collect(areas: Record<string, NamedQuery>[]): Map<string, NamedQuery> {
+  const all = new Map<string, NamedQuery>()
+  for (const area of areas) {
+    for (const [name, q] of Object.entries(area)) {
+      if (all.has(name)) throw new Error(`Query name «${name}» is defined twice`)
+      all.set(name, q)
+    }
+  }
+  return all
+}
+
+export const QUERIES: ReadonlyMap<string, NamedQuery> = collect(AREAS)
+
+export function getQuery(name: string): NamedQuery | undefined {
+  return QUERIES.get(name)
+}
