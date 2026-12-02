@@ -6,7 +6,7 @@
  * Properties: slug, title, author, topic. Description: sections via HAS_CONTENT.
  */
 import { ref } from 'vue'
-import { neo4jQuery } from './useNeo4j.ts'
+import { readQuery } from './useNeo4j.ts'
 import type { Section } from '@/components/SectionsEditor.vue'
 
 export interface ArticleNode {
@@ -28,17 +28,8 @@ export function useArticleData() {
   async function loadArticle(slug: string): Promise<void> {
     try {
       const [rows, sectionRows] = await Promise.all([
-        neo4jQuery<ArticleNode>(
-          `MATCH (a:Article {slug: $slug})
-           RETURN a.slug AS slug, a.title AS title, a.author AS author, a.topic AS topic`,
-          { slug },
-        ),
-        neo4jQuery<{ order: number | null; content: string | null }>(
-          `MATCH (:Article {slug: $slug})-[:HAS_CONTENT]->(d:Description)
-           RETURN coalesce(d.order, 1) AS \`order\`, d.content AS content
-           ORDER BY \`order\``,
-          { slug },
-        ),
+        readQuery<ArticleNode>('article.bySlug', { slug }),
+        readQuery<{ order: number | null; content: string | null }>('article.sections', { slug }),
       ])
       article.value       = rows[0] ?? null
       savedSections.value = sectionRows.map(r => ({

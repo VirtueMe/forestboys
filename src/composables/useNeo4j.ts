@@ -10,7 +10,25 @@
  * Pages Functions.
  */
 
-/** T describes the rows the query returns — as the driver's generic did, it is not checked. */
+/**
+ * A named query (functions/_queries/): the server owns the Cypher and decides from the
+ * session what the request may see, drafts included. Docs: docs/NAMED-QUERIES.md.
+ */
+export async function readQuery<T = Record<string, unknown>>(
+  name: string,
+  params: Record<string, unknown> = {},
+): Promise<T[]> {
+  const res = await fetch('/api/neo4j/read', {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body:    JSON.stringify({ name, params }),
+  })
+  const body = await res.json().catch(() => ({})) as { rows?: T[]; error?: string }
+  if (!res.ok || !body.rows) throw new Error(body.error ?? `Query «${name}» failed (HTTP ${res.status})`)
+  return body.rows
+}
+
+/** The old way, a free-form query; replaced by readQuery area by area (#371), removed in #382. T describes the rows the query returns — as the driver's generic did, it is not checked. */
 export async function neo4jQuery<T = Record<string, unknown>>(
   cypher: string,
   params: Record<string, unknown> = {},
