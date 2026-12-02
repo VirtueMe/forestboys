@@ -1,7 +1,8 @@
 /**
  * /api/admin/roles/:key
  *
- *   PATCH  — update name, scopes and/or `attended` (shown under «Har deltatt på»).
+ *   PATCH  — update name, scopes, `attended` (shown under «Har deltatt på») and/or
+ *            `kinds` (crew roles: the transport kinds the role fits, #458).
  *            Removing a scope that edges still
  *            use is refused (409) with the count, so no edge ends up
  *            carrying a role its relation no longer offers.
@@ -13,17 +14,17 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
-import { ATTENDED_SCOPE, usageCypher, parseScopes, parseAttended } from '~/_lib/role-scopes.ts'
+import { ATTENDED_SCOPE, CREW_SCOPE, usageCypher, parseScopes, parseAttended, parseRoleKinds } from '~/_lib/role-scopes.ts'
 
 interface Env extends Neo4jEnv { SESSION_SECRET: string }
 
-interface RoleState { usage: Record<string, number>; scopes: string[]; attended: boolean }
+interface RoleState { usage: Record<string, number>; scopes: string[]; attended: boolean; kinds: string[] }
 
 async function loadRole(env: Env, key: string): Promise<RoleState | null> {
   const [row] = await runCypher<RoleState>(env, `
     MATCH (r:Role {key: $key})
     RETURN ${usageCypher('r.key')} AS usage, coalesce(r.scopes, []) AS scopes,
-           coalesce(r.attended, false) AS attended
+           coalesce(r.attended, false) AS attended, coalesce(r.kinds, []) AS kinds
   `, { key })
   return row ?? null
 }
@@ -37,7 +38,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   if (guard instanceof Response) return guard
 
   const key  = String(params.key)
-  const body = await request.json<{ name?: unknown; scopes?: unknown; attended?: unknown }>().catch(() => null)
+  const body = await request.json<{ name?: unknown; scopes?: unknown; attended?: unknown; kinds?: unknown }>().catch(() => null)
   if (!body) return json({ error: 'Invalid JSON' }, 400)
 
   const props: Record<string, unknown> = {}
@@ -52,7 +53,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     props.scopes = scopes.list
   }
   if ('attended' in body && typeof body.attended !== 'boolean') return json({ error: 'attended må være sann eller usann' }, 400)
-  if (!Object.keys(props).length && !('attended' in body)) return json({ ok: true, unchanged: true })
+  if (!Object.keys(props).length && !('attended' in body) && !('kinds' in body)) return json({ ok: true, unchanged: true })
 
   try {
     const current = await loadRole(env, key)
@@ -70,6 +71,15 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
       props.attended = false
     }
 
+    // `kinds` only makes sense while the role applies to the crew scope, like `attended` above.
+    if ('kinds' in body) {
+      const kinds = parseRoleKinds(body.kinds, finalScopes)
+      if ('error' in kinds) return json({ error: kinds.error }, 400)
+      props.kinds = kinds.kinds
+    } else if (current.kinds.length && !finalScopes.includes(CREW_SCOPE)) {
+      props.kinds = []
+    }
+
     if (props.scopes) {
       const kept = props.scopes as string[]
       const blocked = Object.entries(usage).filter(([scope, n]) => n > 0 && !kept.includes(scope))
@@ -78,10 +88,11 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
       }
     }
 
-    const [row] = await runCypher<{ key: string; name: string; scopes: string[]; attended: boolean }>(env, `
+    const [row] = await runCypher<{ key: string; name: string; scopes: string[]; attended: boolean; kinds: string[] }>(env, `
       MATCH (r:Role {key: $key})
       SET r += $props
-      RETURN r.key AS key, r.name AS name, r.scopes AS scopes, coalesce(r.attended, false) AS attended
+      RETURN r.key AS key, r.name AS name, r.scopes AS scopes, coalesce(r.attended, false) AS attended,
+             coalesce(r.kinds, []) AS kinds
     `, { key, props })
     return json({ ok: true, ...row, usage })
   } catch (e) {

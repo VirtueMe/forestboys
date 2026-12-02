@@ -143,20 +143,15 @@ The lists an editor orders by hand are the exception: the **people of an event**
 
 ### Crew-role validation
 
-**Not built yet.** Today the editor checks only that `CREW_OF.role` is a `Role` of the `crew` scope (`functions/_lib/crew.ts`); there is no `CrewRole` or `VesselClass` node, and `Transport.type` is free text. The rest of this section is the planned rule.
+A crew role is checked against the kind of the transport (#458). Two kinds are enough to stop «skipper on an aircraft»: `aircraft` and `vessel`.
 
-Whether a `CREW_OF.role` is legal on a given Transport is a single hierarchical traversal — same shape as the Unit hierarchical filter rule:
+- `Transport.kind` is `'aircraft'`, `'vessel'` or absent. Editors set it on the transport («Kategori»); `scripts/migrations/infer-transport-kind.ts` guessed it once from the free-text `Transport.type`, which stays as it is. The Sanity sync does not write `kind`.
+- `Role.kinds` is a list of those kinds on a role of the `crew` scope: the kinds it fits. Empty or absent means any. Editors set it on the role («Passer for», `/admin/roles`).
+- A role fits when the transport has no `kind`, the role has no `kinds`, or `kinds` contains the transport's `kind`. Nothing is blocked while kinds are missing, so unclassified data keeps working.
+- The check runs when crew is saved, regular (`CREW_OF`, `functions/_lib/crew.ts`) and on an event (`CrewAssignment`, `functions/_lib/event-crew.ts`), in `findMisfitRole` (`functions/_lib/crew-kind.ts`). A role that does not fit fails the whole save with a message naming the role and the kind. It is rejected, not stored and flagged.
+- Crew already stored is not checked again: a kind set later does not change old edges, and a save of that transport's crew does check every row it sends.
 
-```cypher
-MATCH (t:Transport {slug: $tSlug})-[:OF_CLASS]->(tc:VesselClass)
-MATCH (r:CrewRole {slug: $rSlug})-[:APPLIES_TO_CLASS]->(rc:VesselClass)
-MATCH (tc)-[:PART_OF*0..]->(rc)
-RETURN count(*) > 0 AS legal
-```
-
-Inheritance is automatic: `pilot APPLIES_TO_CLASS aircraft` covers every aircraft subclass without enumerating; `flight-engineer APPLIES_TO_CLASS heavy-bomber` stays narrow; `skipper APPLIES_TO_CLASS vessel` covers all watercraft.
-
-The admin editor MUST run this check before writing a `CREW_OF` edge — invalid combinations are rejected, not stored and flagged.
+Not built, and not needed until a rule asks for it: a hierarchy of vessel classes (a role narrower than a kind, such as `flight-engineer` only on heavy bombers). A kind can be added to the list in `src/utils/transportKind.ts` when a real transport needs one (a vehicle, a train).
 
 ### Provenance + revert stamps (Sanity-sourced data)
 
@@ -569,7 +564,7 @@ Who served on a transport during one Operation or Incident (#462). A node, becau
 ### Transport
 
 **Identity**: `slug` · **Display**: `canonicalName` (legacy `name` on un-migrated nodes)
-**Properties**: `unit`, `regser`, `reserve`
+**Properties**: `unit`, `regser`, `reserve`, `kind` (`aircraft` | `vessel`, #458)
 
 Aircraft, fishing boats, MTBs, support craft.
 
@@ -577,14 +572,13 @@ Aircraft, fishing boats, MTBs, support craft.
 
 | Edge            | To             | Properties          |
 |-----------------|----------------|---------------------|
-| `OF_CLASS`      | `VesselClass`  | classifies the vessel into the hierarchical taxonomy; drives crew-role validation |
 | `HAS_CONTENT`   | `Description`  | sections            |
 | `HAS_IMAGE`     | `Source`       | gallery             |
 | `REFERENCED_IN` | `Source`       | external links      |
 | `EXTRACTED_FROM`| `Source`       | provenance (legacy) |
 
 **Inbound:**
-- `(:Person)-[:CREW_OF {role, startDate, endDate}]->(t)` — one edge per stint; `role` is a `Role` key of the `crew` scope. The check against the vessel class is not built yet, see **Crew-role validation** under cross-cutting conventions.
+- `(:Person)-[:CREW_OF {role, startDate, endDate}]->(t)` — one edge per stint; `role` is a `Role` key of the `crew` scope. The role is checked against the transport's `kind`, see **Crew-role validation** under cross-cutting conventions.
 - `(:Event)-[:USED {order}]->(t)` — `order` is the position in the event's list of transport
 - `(:CrewAssignment)-[:ABOARD]->(t)` — crew on one event, see **CrewAssignment**. `CREW_OF` is the regular crew only.
 
@@ -592,7 +586,7 @@ Aircraft, fishing boats, MTBs, support craft.
 
 | Property                                | Migration target                                                                       |
 |-----------------------------------------|----------------------------------------------------------------------------------------|
-| `type` (free text — `Bomber`, `MTB`, …) | → `(:Transport)-[:OF_CLASS]->(:VesselClass)`. Map observed strings via a one-shot table to canonical class slugs, then drop the property. |
+| `type` (free text — `Bomber`, `MTB`, …) | stays free text; `kind` (aircraft or vessel) is guessed from it, see **Crew-role validation**. A `VesselClass` mapping is not built. |
 | `description` (free text string)        | → `(t)-[:HAS_CONTENT]->(:Description)`                                                 |
 | `links` (JSON `[{title, link}]`)        | → `(t)-[:REFERENCED_IN]->(:Source)` per link                                           |
 | `name` (display)                        | → `canonicalName`                                                                      |
@@ -600,6 +594,8 @@ Aircraft, fishing boats, MTBs, support craft.
 ---
 
 ### VesselClass
+
+**Not built.** #458 chose `Transport.kind` and `Role.kinds` instead (see **Crew-role validation**); this is the design to come back to if a role needs a rule narrower than aircraft or vessel.
 
 The hierarchical taxonomy of vessel kinds. `Transport` instances classify into a class via `OF_CLASS`; `CrewRole` declares which classes it's legal on via `APPLIES_TO_CLASS`. Two parallel roots — no global "vehicle" parent.
 
@@ -766,6 +762,8 @@ MATCH (d:Description) WHERE NOT (d)--() RETURN d.id, d.content
 
 ### CrewRole
 
+**Not built.** Crew roles are `Role` nodes of the `crew` scope (`docs/ROLES.md`), with `kinds` for the transport kinds they fit; this is the fuller design.
+
 The controlled vocabulary of vessel crew positions. Promoted from a string-on-edge to a node so role definitions can be cited, can carry language variants, and can declare which vessel classes they're legal on.
 
 **Identity**: `slug` · **Display**: `canonicalName`, `abbreviation`
@@ -903,4 +901,4 @@ These edges accept any first-citizen target — readers MUST verify the label in
 5. **Migrate Station / Transport `description` (free text) + `links` (JSON) to `HAS_CONTENT` + `REFERENCED_IN`.**
 6. **`Event` → `Incident` consolidation.** Both labels coexist; the legacy `Event` import is read-only.
 7. **Outline ingestion for documentary outlines.** Lift `description` to `HAS_CONTENT`, `gallery` to `HAS_IMAGE`, `links` to `REFERENCED_IN`, `people` to `MENTIONS`. The `Outline` node currently carries the legacy properties verbatim.
-8. **`Transport.type` (free text) → `OF_CLASS` (`VesselClass` node).** Build the one-shot mapping table from observed `type` strings (`Bomber`, `MTB`, `Fishing boat`, …) to canonical class slugs from the seed taxonomy, run it once, then drop the property. Editor must reject unmapped vessel classes — Jan adds new ones via admin instead of free-texting.
+8. **`Transport.type` (free text) → `OF_CLASS` (`VesselClass` node).** *Not planned any more: #458 added `Transport.kind` (aircraft or vessel), guessed once from `type`, and left `type` as it is.* Build the one-shot mapping table from observed `type` strings (`Bomber`, `MTB`, `Fishing boat`, …) to canonical class slugs from the seed taxonomy, run it once, then drop the property. Editor must reject unmapped vessel classes — Jan adds new ones via admin instead of free-texting.

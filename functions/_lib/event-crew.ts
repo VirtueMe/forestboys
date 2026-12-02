@@ -13,6 +13,7 @@
 
 import { runCypher, runCypherTx, type Neo4jEnv } from './neo4j.ts'
 import { findInvalidRole } from './role-scopes.ts'
+import { findMisfitRole } from './crew-kind.ts'
 import { ADMIN_EDGE } from './edge-set.ts'
 
 export interface EventCrewInput {
@@ -52,6 +53,8 @@ export async function replaceEventCrew(
     RETURN CASE WHEN e:Operation THEN 'Operation' ELSE 'Incident' END AS label
   `, params, 'Read')
   if (!found.length) return { error: `Transportmiddelet ${transportSlug} er ikke knyttet til ${eventSlug}`, status: 404 }
+  const misfit = await findMisfitRole(env, transportSlug, crew.map(c => c.role))
+  if (misfit) return { error: misfit, status: 400 }
   const personEdge = found[0].label === 'Operation' ? 'PARTICIPATED_IN' : 'INVOLVED_IN'
 
   const missing = await runCypher<{ slug: string }>(env, `

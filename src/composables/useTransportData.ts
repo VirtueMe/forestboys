@@ -19,6 +19,7 @@ import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import { tidyText } from '@/utils/tidyText'
 import type { EventListItem } from '@/utils/eventList.ts'
+import { isTransportKind, type TransportKind } from '@/utils/transportKind.ts'
 import { TRANSPORT_EVENT_CREW, crewByEvent, type TransportEventCrewRow } from '@/utils/transportEventCrew.ts'
 import { TransportCrewStrategy } from '@/components/relation/crewStrategies.ts'
 import type { RelationEntry } from '@/components/relation/RelationStrategy.ts'
@@ -26,6 +27,8 @@ import type { RelationEntry } from '@/components/relation/RelationStrategy.ts'
 export interface TransportNode {
   name:        string
   type:        string | null
+  /** Aircraft or vessel (#458); null until an editor sets it. Crew roles are checked against it. */
+  kind:        TransportKind | null
   unit:        string | null
   regser:      string | null
   reserve:     string | null
@@ -101,7 +104,7 @@ export function useTransportData() {
   async function loadTransport(slug: string) {
     if (slug === 'new') {
       transport.value = {
-        name: '', type: null, unit: null, regser: null, reserve: null,
+        name: '', type: null, kind: null, unit: null, regser: null, reserve: null,
         description: null, links: null,
       }
       return
@@ -115,6 +118,7 @@ export function useTransportData() {
           `MATCH (t:Transport {slug: $slug})
            RETURN coalesce(t.canonicalName, t.name) AS name,
                   t.type        AS type,
+                  t.kind        AS kind,
                   coalesce(t.unit, t.rawUnit) AS unit,
                   t.regser      AS regser,
                   t.reserve     AS reserve,
@@ -184,6 +188,7 @@ export function useTransportData() {
         ? { ...row,
             name:   tidyText(row.name) ?? '',
             type:   tidyText(row.type),
+            kind:   isTransportKind(row.kind) ? row.kind : null,
             unit:   tidyText(row.unit),
             regser: tidyText(row.regser) }
         : null

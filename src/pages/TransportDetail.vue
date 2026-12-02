@@ -75,6 +75,7 @@ import TransportViewPane from '../components/transport/TransportViewPane.vue'
 import type { TransportDraft } from '../components/transport/TransportScalarEditor.vue'
 import { TransportCrewStrategy } from '../components/relation/crewStrategies.ts'
 import type { RelationTarget } from '../components/relation/RelationStrategy.ts'
+import { isTransportKind } from '../utils/transportKind.ts'
 
 const { user } = useAuth()
 const isAdminTransport = computed(() => user.value?.role === 'admin')
@@ -118,6 +119,7 @@ function onScalarSaved(out: Partial<TransportNode>) {
   if (!transport.value) return
   if (out.name    !== undefined) transport.value.name    = out.name ?? ''
   if (out.type    !== undefined) transport.value.type    = out.type    ?? null
+  if (out.kind    !== undefined) transport.value.kind    = isTransportKind(out.kind) ? out.kind : null
   if (out.unit    !== undefined) transport.value.unit    = out.unit    ?? null
   if (out.regser  !== undefined) transport.value.regser  = out.regser  ?? null
   if (out.reserve !== undefined) transport.value.reserve = out.reserve ?? null
