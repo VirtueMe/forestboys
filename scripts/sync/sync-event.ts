@@ -119,7 +119,7 @@ function applyField(field: string, g: GraphEvent, d: Doc, l: Lookups): Stmt[] {
                DELETE r
                WITH DISTINCT e
                UNWIND $images AS img
-               MERGE (s:Source {id: img.id}) ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef
+               MERGE (s:Source {id: img.id}) ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef, s.state = 'published'
                MERGE (e)-[h:HAS_IMAGE]->(s) SET h.order = img.order, h.caption = img.caption`,
         params: { id, ids: images.map(i => i.id), images },
       }]
@@ -133,7 +133,7 @@ function applyField(field: string, g: GraphEvent, d: Doc, l: Lookups): Stmt[] {
                DELETE r
                WITH DISTINCT e
                UNWIND $links AS src
-               MERGE (s:Source {id: src.id}) ON CREATE SET s += src
+               MERGE (s:Source {id: src.id}) ON CREATE SET s += src, s.state = 'published'
                MERGE (e)-[:REFERENCED_IN]->(s)`,
         params: { id, ids: links.map(s => s.id), links },
       }]

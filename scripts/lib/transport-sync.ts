@@ -203,7 +203,7 @@ export const GALLERY_QUERY = `
   CALL (n, row) {
     UNWIND row.images AS img
     MERGE (s:Source {id: img.id})
-      ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef
+      ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef, s.state = 'published'
     MERGE (n)-[h:HAS_IMAGE]->(s)
     SET h.order = img.order
   }
@@ -211,5 +211,5 @@ export const GALLERY_QUERY = `
 
 export const CREATE_QUERY = `
   UNWIND $rows AS row
-  CREATE (n:Transport) SET n = row.props
+  CREATE (n:Transport) SET n = row.props, n.state = 'published'
   RETURN count(n) AS n`

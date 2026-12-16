@@ -43,6 +43,11 @@ re-import would undo that; not syncing leaves the graph behind.
   looked at when it touches something the graph took from Sanity.
 - **Graph edits are never silently overwritten.** A field changed on both
   sides goes to review.
+- **The sync creates what it makes as `published` and never touches `state`
+  on what exists** (#372, `SCHEMA.md` «Publication state»). A Sanity document is
+  published by definition; an entity unpublished in the graph stays a draft
+  through every run. The same goes for the Sanity photos and links it adds as
+  Sources.
 
 Content created in the graph with no Sanity source (Roles, stays entered
 by Jan, entities from the create flow) is graph-authoritative and

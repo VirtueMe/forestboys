@@ -124,7 +124,7 @@ export const applyQuery = (kind: LinkKind) => `
   }
   CALL (n, row) {
     UNWIND row.links AS src
-    MERGE (s:Source {id: src.id}) ON CREATE SET s += src
+    MERGE (s:Source {id: src.id}) ON CREATE SET s += src, s.state = 'published'
     MERGE (n)-[:REFERENCED_IN]->(s)
   }
   SET n += row.stamps

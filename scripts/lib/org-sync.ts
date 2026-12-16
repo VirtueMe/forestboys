@@ -200,7 +200,7 @@ export const applyQuery = (kind: OrgKind) => `
 
 export const createQuery = (kind: OrgKind) => `
   UNWIND $rows AS row
-  CREATE (n:\`${kind.label}\`) SET n = row.props
+  CREATE (n:\`${kind.label}\`) SET n = row.props, n.state = 'published'
   RETURN count(n) AS n`
 
 /** What a node holds before a write, for the backup. */

@@ -256,7 +256,7 @@ export const applyQuery = (kind: PlaceKind) => `
 
 export const createQuery = (kind: PlaceKind) => `
   UNWIND $rows AS row
-  CREATE (n:\`${kind.label}\`) SET n = row.props
+  CREATE (n:\`${kind.label}\`) SET n = row.props, n.state = 'published'
   RETURN count(n) AS n`
 
 /**
@@ -275,7 +275,7 @@ export const galleryQuery = (kind: PlaceKind) => `
   CALL (n, row) {
     UNWIND row.images AS img
     MERGE (s:Source {id: img.id})
-      ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef
+      ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef, s.state = 'published'
     MERGE (n)-[h:HAS_IMAGE]->(s)
     SET h.order = img.order
   }

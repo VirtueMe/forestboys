@@ -174,7 +174,7 @@ export const APPLY_QUERY = `
 /** The node and its single Description (`desc:Outline:<slug>:1`, the text as the import wrote it). */
 export const CREATE_QUERY = `
   UNWIND $rows AS row
-  CREATE (o:Outline) SET o = row.props
+  CREATE (o:Outline) SET o = row.props, o.state = 'published'
   CREATE (o)-[:HAS_CONTENT]->(:Description {id: row.descId, order: 1, content: row.content})
   RETURN count(o) AS n`
 
@@ -205,7 +205,7 @@ export const GALLERY_QUERY = `
   CALL (o, row) {
     UNWIND row.images AS img
     MERGE (s:Source {id: img.id})
-      ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef
+      ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef, s.state = 'published'
     MERGE (o)-[h:HAS_IMAGE]->(s)
     SET h.order = img.order, h.caption = coalesce(h.caption, img.caption)
   }
