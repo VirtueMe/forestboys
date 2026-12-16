@@ -22,7 +22,7 @@ short map; the docs hold the detail.
 - **D1** `milorg_users`: users, roles, site settings (`migrations/`).
 - **R2**: `IMAGES` (photos), `PROPOSALS` (review bundles).
 - **Durable Object** `BundleEventsDO`: live updates when a bundle arrives. It lives in its own worker, `workers/bundle-events`, deployed with `npm run deploy:do`.
-- **Auth**: GitHub and Google OAuth, session cookie (`functions/auth/`); roles in `docs/ROLES.md`.
+- **Auth**: GitHub and Google OAuth, session cookie (`functions/auth/`); user roles in `docs/PROJECT.md`, relation roles in `docs/ROLES.md`.
 
 `wrangler.toml` is the source of truth for Pages bindings and plain variables; secrets
 live in the Cloudflare dashboard only. The rules that have cost time are in
