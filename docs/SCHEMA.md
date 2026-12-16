@@ -17,6 +17,7 @@ This document defines the graph. It deliberately says nothing about how it's que
 | `slug`          | URL-safe identifier. Unique within a label. The MATCH key for all reads.                 |
 | `canonicalName` | Display name. Required on every first-citizen node.                                      |
 | `sanityId`      | Original Sanity document `_id`. Kept for traceability + as MERGE target during migrations.|
+| `state`         | `draft` or `published`: whether visitors see the entity (see **Publication state**). Entity nodes only. |
 | `name` / `title` | **Legacy** display fields from the Sanity import. Until the slug+canonicalName backfill completes, MATCH on `coalesce(canonicalName, title|name)`. |
 
 **Rules:**
@@ -199,6 +200,32 @@ They name no Sanity id and no Sanity `_rev`: the Sanity sync's bundles stamp not
 «Everything outline O produced» is `MATCH (n) WHERE n.originOutline = $slug` (and the same on edges); what was made
 from an older version of the text is `n.originSha <> <the hash of the text now>`. These stamps describe this
 archive's own history, so a package never carries them (`isBridgeProp`, `BUNDLE-FORMAT.md`).
+
+### Publication state — `state` (#372)
+
+Every entity that has a page of its own carries `state`: `'published'` (visitors see it) or `'draft'` (only editors and
+admins do). The kinds: `Person`, `Organization`, `Unit`, `Operation`, `Incident`, `Location`, `Station`, `Transport`,
+`EquipmentType`, `Source`, `Outline` and `Article`. The parts of an entity have no state of their own and are as hidden
+as their owner: `Description`, the sections and cards under it, `Name`, `SlugAlias`, `CrewAssignment`, `Rank`, and every edge.
+
+| Value       | Who sees it                      | How an entity gets it |
+|-------------|----------------------------------|-----------------------|
+| `published` | everyone                         | the migration for what exists; the Sanity sync for what it creates; an editor or admin publishing it |
+| `draft`     | editors and admins, not visitors | an accepted proposal bundle for what it creates; an editor or admin unpublishing it (the entity leaves the public view, its edits stay as they are, with no separate copy); a duplicate (#375) |
+
+- **A node without `state` counts as `published`.** The server reads `coalesce(n.state, 'published')`, so the rule is safe
+  before the migration has run and for a kind the migration missed.
+- **Enforced on the server, not in the browser.** A named query (`docs/NAMED-QUERIES.md`) reads `visible('n')`, which
+  is `($drafts OR coalesce(n.state, 'published') = 'published')`. The server sets `$drafts` to true for an editor or admin
+  and nothing in a request can change it. The free-form `/api/neo4j/query` enforces nothing, which is why #371 comes first.
+- **Who may publish and unpublish:** editors and admins (`docs/PROJECT.md`, *User roles*). A visitor never writes.
+- **The sync never overwrites it.** `scripts/sync/` writes `published` on a node it creates and leaves `state` alone on one
+  that exists, so a draft made in the graph stays a draft through the nightly run.
+- **Not the verification state.** `state` is also a property of edges (`RANK`, `HELD_RANK`, `STATIONED_AT`, `CREW_OF`,
+  `PARTICIPATED_IN`, `MEMBER_OF`, …) and of `CrewAssignment`, where it says how sure the archive is (`candidate`, `verified`,
+  `imported`), and `<field>_state` does the same for one property. That is a different thing: it never hides anything. The
+  draft rule belongs on **entity nodes only**; `visible()` on an edge or on a `CrewAssignment` would hide every `verified` row
+  from visitors.
 
 ### Attribute vs node rule
 
@@ -902,3 +929,5 @@ These edges accept any first-citizen target — readers MUST verify the label in
 6. **`Event` → `Incident` consolidation.** Both labels coexist; the legacy `Event` import is read-only.
 7. **Outline ingestion for documentary outlines.** Lift `description` to `HAS_CONTENT`, `gallery` to `HAS_IMAGE`, `links` to `REFERENCED_IN`, `people` to `MENTIONS`. The `Outline` node currently carries the legacy properties verbatim.
 8. **`Transport.type` (free text) → `OF_CLASS` (`VesselClass` node).** *Not planned any more: #458 added `Transport.kind` (aircraft or vessel), guessed once from `type`, and left `type` as it is.* Build the one-shot mapping table from observed `type` strings (`Bomber`, `MTB`, `Fishing boat`, …) to canonical class slugs from the seed taxonomy, run it once, then drop the property. Editor must reject unmapped vessel classes — Jan adds new ones via admin instead of free-texting.
+9. **A published page with a relation to a draft entity (#372).** Proposal: a visitor does not see the relation (the edge is read through `visible()` on both ends), so a draft leaves no trace on a published page; an editor sees it, marked as a draft. Not built until the named queries cover the page.
+10. **The state of an entity made in the editor (`/<kind>/new`).** The epic names only bundles and duplicates as drafts. Until it is decided, an entity made there is `published`, as today.

@@ -243,7 +243,7 @@ DELETE /api/sections/:id       → remove Section node
 | Role | Can do |
 |------|--------|
 | `pending` | Has requested access; awaiting approval |
-| `editor` | Can add, edit, reorder content blocks on any event |
+| `editor` | Can add, edit, reorder content blocks on any event; sees drafts; publishes and unpublishes entities (`SCHEMA.md`, *Publication state*) |
 | `admin` | All of the above + approve / deny / revoke access |
 | `denied` | Request denied; shown a message |
 
