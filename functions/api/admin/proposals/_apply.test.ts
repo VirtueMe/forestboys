@@ -116,14 +116,14 @@ describe('the kinds keyed by id (a Source) and by slug (the rest)', () => {
     await applyEntityOps(env, 'Article:code-names', payload('Article:code-names', [{ op: 'create-entity', kind: 'Article', slug: 'code-names', props: { title: 'Code names' } }]), 'b', AT)
     const [create] = created(tx.mock.calls)
     expect(create.statement).toBe('CREATE (n:`Article`) SET n = $props, n.slug = $slug')
-    expect(create.parameters).toEqual({ props: { title: 'Code names', slug: 'code-names' }, slug: 'code-names' })
+    expect(create.parameters).toEqual({ props: { title: 'Code names', state: 'published', slug: 'code-names' }, slug: 'code-names' })
   })
 
   it('creates a Source by id, with no slug', async () => {
     await applyEntityOps(env, 'Source:granlund-rapport-1942', payload('Source:granlund-rapport-1942', [{ op: 'create-entity', kind: 'Source', slug: 'granlund-rapport-1942', props: { title: 'Granlund' }, edges: [{ type: 'REFERENCED_IN', to: 'Person:erik' }] }]), 'b', AT)
     const [create, edge] = created(tx.mock.calls)
     expect(create.statement).toBe('CREATE (n:`Source`) SET n = $props, n.id = $slug')
-    expect(create.parameters).toEqual({ props: { title: 'Granlund', id: 'granlund-rapport-1942' }, slug: 'granlund-rapport-1942' })
+    expect(create.parameters).toEqual({ props: { title: 'Granlund', state: 'published', id: 'granlund-rapport-1942' }, slug: 'granlund-rapport-1942' })
     expect(edge.statement).toContain('(a:`Source` {id: $fromSlug})')
   })
 
@@ -156,19 +156,27 @@ describe('what an accepted bundle writes on what it creates (#157)', () => {
   it('stamps the node and its edges from an outline bundle: the outline, the hash, the bundle, the section', async () => {
     await applyEntityOps(env, 'Operation:linge-pulje-4', withOrigin('Operation:linge-pulje-4', OUTLINE, [create]), BUNDLE, AT)
     const stamp = { originOutline: 'linge-pulje-4', originSha: 'abc123', originBundle: BUNDLE, originSection: 'overview' }
-    expect(stmts()[0].parameters!.props).toEqual({ canonicalName: 'Linge Pulje 4', ...stamp, slug: 'linge-pulje-4' })
+    expect(stmts()[0].parameters!.props).toEqual({ canonicalName: 'Linge Pulje 4', ...stamp, state: 'draft', slug: 'linge-pulje-4' })
     expect(stmts()[1].parameters!.props).toEqual({ role: 'x', ...stamp })   // the edge keeps its own properties and gets the stamp
   })
 
   it('stamps importedFrom on what a package bundle creates, so a second import finds it', async () => {
     await applyEntityOps(env, 'Transport:mtb-683', withOrigin('Transport:mtb-683', PACKAGE, [{ op: 'create-entity', kind: 'Transport', slug: 'mtb-683', props: { regser: '683' } }]), 'bundle:package-a-example:t', AT)
-    expect(stmts()[0].parameters!.props).toEqual({ regser: '683', importedFrom: 'https://a.example/transport/mtb-683', originBundle: 'bundle:package-a-example:t', slug: 'mtb-683' })
+    expect(stmts()[0].parameters!.props).toEqual({ regser: '683', importedFrom: 'https://a.example/transport/mtb-683', originBundle: 'bundle:package-a-example:t', state: 'draft', slug: 'mtb-683' })
   })
 
-  it('stamps nothing from a sync bundle: it belongs to the bridge', async () => {
+  it('stamps nothing from a sync bundle, which belongs to the bridge, and creates it published like the sync', async () => {
     await applyEntityOps(env, 'Operation:linge-pulje-4', withOrigin('Operation:linge-pulje-4', SYNC, [create]), 'bundle:sanity-event:t', AT)
-    expect(stmts()[0].parameters!.props).toEqual({ canonicalName: 'Linge Pulje 4', slug: 'linge-pulje-4' })
+    expect(stmts()[0].parameters!.props).toEqual({ canonicalName: 'Linge Pulje 4', state: 'published', slug: 'linge-pulje-4' })
     expect(stmts()[1].parameters!.props).toEqual({ role: 'x' })
+  })
+
+  it('writes the state last, so a props map cannot choose it, and gives a kind that has none no state (#372)', async () => {
+    await applyEntityOps(env, 'Operation:linge-pulje-4', withOrigin('Operation:linge-pulje-4', OUTLINE, [{ ...create, props: { canonicalName: 'x', state: 'published' } }]), BUNDLE, AT)
+    expect((stmts()[0].parameters!.props as Record<string, unknown>).state).toBe('draft')
+    tx.mockClear()
+    await applyEntityOps(env, 'Role:kurer', withOrigin('Role:kurer', OUTLINE, [{ op: 'create-entity', kind: 'Role', slug: 'kurer', props: { name: 'kurér' } }]), BUNDLE, AT)
+    expect(stmts()[0].parameters!.props).not.toHaveProperty('state')
   })
 
   it('stamps an added edge only when this op creates it, not one that was there', async () => {

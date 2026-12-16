@@ -52,6 +52,24 @@ describe.skipIf(!ENABLED)('apply, against the local Neo4j', () => {
   })
   afterAll(cleanup)
 
+  it('creates what a bundle makes as a draft, even if its props say otherwise, and leaves a part without a state (#372)', async () => {
+    const unit = `Unit:${P}drafty`, org = `Organization:${P}orgy`
+    await apply(unit, [{ op: 'create-entity', kind: 'Unit', slug: `${P}drafty`, props: { canonicalName: 'Utkast', state: 'published' },
+      descriptions: [{ order: 1, content: '[]' }] }], outline('r1', `${P}outline-draft`))
+    await apply(org, [{ op: 'create-entity', kind: 'Organization', slug: `${P}orgy`, props: { canonicalName: 'Org' },
+      edges: [{ type: 'PART_OF', to: unit, props: { state: 'candidate' } }] }], { source: { site: 'https://example.org', path: '/x' } })
+    const states = await runCypher<{ k: string; s: string | null }>(env, `
+      MATCH (n) WHERE n.slug IN [$u, $o] OR n.id STARTS WITH 'desc:Unit:' + $u
+      RETURN labels(n)[0] AS k, n.state AS s ORDER BY k`, { u: `${P}drafty`, o: `${P}orgy` })
+    expect(states).toEqual([{ k: 'Description', s: null }, { k: 'Organization', s: 'draft' }, { k: 'Unit', s: 'draft' }])
+    // An edge the bundle makes keeps its own state: how sure the archive is, not whether it shows.
+    expect((await edgeProps('PART_OF', `${P}orgy`, `${P}drafty`))?.state).toBe('candidate')
+
+    // A bundle derived from a Sanity document is the sync's own: what it creates is published.
+    await apply(`Unit:${P}fromsanity`, [{ op: 'create-entity', kind: 'Unit', slug: `${P}fromsanity`, props: { canonicalName: 'Fra Sanity' } }], SYNC)
+    expect((await props('Unit', 'slug', `${P}fromsanity`))?.state).toBe('published')
+  })
+
   it('names a new link with a missing end, for both ops, until the end is there (#472)', async () => {
     const trip = `Operation:${P}trip`, plane = `Transport:${P}plane`, man = `Person:${P}man`
     const creating = [{ op: 'create-entity', kind: 'Operation', slug: `${P}trip`, props: {}, edges: [{ type: 'USED', to: plane }, { type: 'USED', to: 'not a ref' }] }] as Ops

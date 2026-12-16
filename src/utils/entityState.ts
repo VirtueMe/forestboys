@@ -16,6 +16,10 @@ export const ENTITY_STATE_KINDS = [
 ] as const
 export type EntityStateKind = (typeof ENTITY_STATE_KINDS)[number]
 
+export function isEntityStateKind(kind: unknown): kind is EntityStateKind {
+  return (ENTITY_STATE_KINDS as readonly unknown[]).includes(kind)
+}
+
 export function isEntityState(v: unknown): v is EntityState {
   return v === 'draft' || v === 'published'
 }

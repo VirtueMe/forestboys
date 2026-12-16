@@ -85,6 +85,19 @@ describe('validateBundle: what ingest accepts today', () => {
     expect(reason(entity(e => { (e.ops as Record<string, unknown>[])[0].slug = 'other' }))).toContain("must match the entity's entityId")
   })
 
+  it('refuses a publication state set by a bundle, in a new entity or in set-props, and lets an edge keep its own state (#372)', () => {
+    const create = outlineBundle()
+    ;((create.entities as Record<string, unknown>[])[0].ops as Record<string, unknown>[])[0].props = { canonicalName: 'x', state: 'published' }
+    expect(reason(create)).toContain('«state» is written by the accept')
+
+    const set = syncBundle(); ;((set.entities as Record<string, unknown>[])[0].ops as unknown[]) = [{ op: 'set-props', props: { state: { from: 'draft', to: 'published' } } }]
+    expect(reason(set)).toContain('property "state" not allowed')
+
+    const edge = outlineBundle()
+    ;(((edge.entities as Record<string, unknown>[])[0].ops as Record<string, unknown>[])[0].edges as Record<string, unknown>[])[0].props = { state: 'candidate' }
+    expect(reason(edge)).toBeNull()
+  })
+
   it('refuses set-props on an identity property, and a modify-block with a malformed path', () => {
     const b = syncBundle(); ;((b.entities as Record<string, unknown>[])[0].ops as unknown[]) = [{ op: 'set-props', props: { sanityId: { from: 'a', to: 'b' } } }]
     expect(reason(b)).toContain('property "sanityId" not allowed')

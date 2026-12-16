@@ -94,6 +94,12 @@ outline bundle `originOutline`, `originSha`, `originBundle` and `originSection`;
 and `originBundle`; a sync bundle stamps nothing (`SCHEMA.md`, *Origin stamps*). Written in the same transaction as
 the entity; a bundle may not set them. None of them is a Sanity id or revision.
 
+The **state** of what it creates is written the same way (#372, `SCHEMA.md`, *Publication state*): an outline or a package
+bundle creates a `draft`, which only editors and admins see until one of them publishes it; a bundle derived from a Sanity
+document creates `published`, like the sync. A bundle may not set `state` itself, neither in a new entity's props nor in
+`set-props`: the validator refuses it at ingest, and the apply step writes the state last, so a props map cannot win. An
+edge's `state` (`candidate`) is a different thing and is set by the bundle as before.
+
 The **version of an outline** is a hash of its text (`outlineContentSha`, `functions/_lib/outline-version.ts`): the
 blocks of its descriptions as a value, in `order`. It is the `outlineRev` of a bundle made from it, and it is the same
 before and after the day Jan stops editing in Sanity, which Sanity's `_rev` is not. When a bundle made from an

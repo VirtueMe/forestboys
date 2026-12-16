@@ -138,6 +138,7 @@ const IDENTITY_PROPS = new Set(['slug', 'id'])
 export function makeEntitySnapshot(input: EntityInput): EntitySnapshot {
   const { kept } = stripBridgeProps(input.props)
   for (const name of IDENTITY_PROPS) delete kept[name]
+  delete kept.state   // the archive's publication state does not travel: an import creates drafts (an edge's `state` stays)
   return {
     kind:         input.kind,
     key:          input.key,
@@ -194,6 +195,7 @@ export function validatePackage(value: unknown): string[] {
       for (const name of Object.keys(e.props)) {
         if (isBridgeProp(name)) problems.push(`${at}: prop «${name}» is the sync bridge's bookkeeping and does not belong in a package`)
         if (IDENTITY_PROPS.has(name)) problems.push(`${at}: prop «${name}» is the key and does not travel as a property`)
+        if (name === 'state') problems.push(`${at}: prop «state» is the publication state and does not travel: an import creates drafts`)
       }
     }
 

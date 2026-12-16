@@ -58,6 +58,13 @@ describe('makeEntitySnapshot', () => {
     expect(refOf(snapshot)).toBe('Transport:mtb-683')
   })
 
+  it('leaves the publication state out of the properties, and keeps an edge\'s own state (#372)', () => {
+    const s = makeEntitySnapshot({ ...graphTransport, props: { ...graphTransport.props, state: 'published' },
+      edges: [{ type: 'CREW_OF', to: 'Person:anderssen-erik', props: { state: 'verified' } }] })
+    expect(s.props).not.toHaveProperty('state')
+    expect(s.edges).toEqual([{ type: 'CREW_OF', to: 'Person:anderssen-erik', props: { state: 'verified' } }])
+  })
+
   it('puts descriptions and edges in a fixed order and strips bookkeeping from edge props too', () => {
     expect(snapshot.descriptions.map(d => d.order)).toEqual([1, 2])
     expect(snapshot.edges).toEqual([
@@ -111,6 +118,15 @@ describe('validatePackage', () => {
     expect(problems.filter(x => x.includes('bookkeeping'))).toHaveLength(3)
     expect(problems.join('\n')).toContain('«sanityId»')
     expect(problems.join('\n')).toContain('edge prop «sanityRev»')
+  })
+
+  it('refuses a publication state in a prop: an import creates drafts, and an edge\'s state is fine (#372)', () => {
+    const p = good()
+    p.entities[0].props.state = 'published'
+    p.entities[0].edges[0].props = { state: 'verified' }
+    const problems = validatePackage(p)
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain('«state» is the publication state')
   })
 
   it('refuses a missing schema version, site, source ref or path', () => {
