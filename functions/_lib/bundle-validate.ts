@@ -26,8 +26,8 @@ export const OP_TYPES = new Set([
 ])
 const SLUG_RE        = /^[a-z0-9-]+$/
 const PROP_NAME_RE   = /^[A-Za-z][A-Za-z0-9_]*$/
-/** Never set through set-props: identity and provenance the sync owns. */
-const PROTECTED_PROPS = new Set(['slug', 'sanityId', 'id'])
+/** Never set through set-props: identity and provenance the sync owns, and the publication state (#372): publish and unpublish own it. */
+const PROTECTED_PROPS = new Set(['slug', 'sanityId', 'id', 'state'])
 const BLOCK_PATH_RE  = /^section\.[a-z0-9-]+\.block\.[A-Za-z0-9_-]+$/
 const BUNDLE_ID_RE   = /^bundle:[a-z0-9-]+:[0-9TZ:.-]+$/
 
@@ -197,6 +197,7 @@ function validateOp(eid: string, op: Record<string, unknown>, origin: BundleOrig
       if (typeof op.slug !== 'string' || !SLUG_RE.test(op.slug))        return `${eid} create-entity: slug must match /^[a-z0-9-]+$/`
       if (`${op.kind}:${op.slug}` !== eid)                              return `${eid} create-entity: kind:slug must match the entity's entityId`
       if (!op.props || typeof op.props !== 'object')                    return `${eid} create-entity: props required`
+      if ('state' in (op.props as Record<string, unknown>))              return `${eid} create-entity: «state» is written by the accept (a draft), not set by a bundle`
       if (op.edges !== undefined) {
         if (!Array.isArray(op.edges)) return `${eid} create-entity: edges must be an array`
         for (const edge of op.edges) {

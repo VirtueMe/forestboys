@@ -90,7 +90,9 @@ or a Sanity `_rev`.
 | a `<field>_sourceRef` | `lat_sourceRef`: its value is `sanity-migration:<type>:<Sanity document id>:<field>` |
 | where the node itself came from | `importedFrom` (set by an import), and the `origin*` stamps of a bundle's products (#157): this archive's history, not the entity's |
 
-`<field>_state` (`candidate`) stays: it says how sure a value is. Outside the
+The publication state (`state` on the node, #372) does not travel either: a package neither carries it nor is
+accepted with it, and what an import creates is a draft (`SCHEMA.md`, *Publication state*). `state` on an edge and
+`<field>_state` (`candidate`) stay: they say how sure a value is. Outside the
 properties, the bridge's nodes (`SyncState`, `Heartbeat`) are not entities and
 are not exported. Also never: admin notes (stay and rank notes), users and
 sessions, and what an exporter marks restricted (#160).

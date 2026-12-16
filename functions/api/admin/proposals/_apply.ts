@@ -29,6 +29,7 @@ import { DROP_STRAY_CREW } from '~/_lib/event-crew-cypher.ts'
 import { aliasTaken, aliasTakenMessage, routeOf } from '~/_lib/slug-alias.ts'
 import { renameSlug } from '~/_lib/slug-rename.ts'
 import { stableSha } from '~/_lib/stable-sha.ts'
+import { isEntityStateKind } from '../../../../src/utils/entityState.ts'
 import { originStamp, sourceIndexKey, type BundleOriginFields, type DerivedFrom } from '~/_lib/bundle-origin.ts'
 import { bundleCounts } from '../../../../src/utils/bundleStatus.ts'
 import type { MissingLink } from '../../../../src/utils/refusalText.ts'
@@ -369,6 +370,9 @@ export async function applyEntityOps(
   const summary: ApplySummary = { appliedOps: [], droppedEdges: [] }
   // Written on what this bundle creates, in the same transaction (docs/BUNDLE-FORMAT.md, #157).
   const stamp = originStamp(payload.derivedFrom, bundleId)
+  // What an outline or a package bundle creates is a draft until an admin publishes it (#372). A bundle derived from a
+  // Sanity document is the sync's own, and the sync creates what Sanity has as published.
+  const createdState = 'sanityId' in payload.derivedFrom ? 'published' : 'draft'
   const txStatements: { statement: string; parameters?: Record<string, unknown> }[] = []
   let rename: string | null = null
 
@@ -385,7 +389,8 @@ export async function applyEntityOps(
         const key = keyProp(op.kind)
         txStatements.push({
           statement: `CREATE (n:\`${op.kind}\`) SET n = $props, n.${key} = $slug`,
-          parameters: { props: { ...sanitizedProps, ...stamp, [key]: op.slug }, slug: op.slug },
+          // Whatever the props say: a bundle cannot choose its entity's state (docs/SCHEMA.md, *Publication state*).
+          parameters: { props: { ...sanitizedProps, ...stamp, ...(isEntityStateKind(op.kind) ? { state: createdState } : {}), [key]: op.slug }, slug: op.slug },
         })
         if (op.descriptions?.length) {
           for (const d of op.descriptions) {
