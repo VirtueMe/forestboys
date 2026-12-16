@@ -139,17 +139,17 @@ async function main() {
           const images = imageSources(d.gallery).map(i => ({ ...i, caption: i.caption ?? null }))
           const links = importableLinks(d.links).map(l => linkSource(l.url, l.title))
           await ws.executeWrite(async tx => {
-            await tx.run(`CREATE (n:\`${p.label}\`) SET n = $props`, { props })
+            await tx.run(`CREATE (n:\`${p.label}\`) SET n = $props, n.state = 'published'`, { props })
             await tx.run(`
               MATCH (n:\`${p.label}\` {sanityId: $id})
               UNWIND $images AS img
               MERGE (s:Source {id: img.id})
-                ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef
+                ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef, s.state = 'published'
               MERGE (n)-[h:HAS_IMAGE]->(s) SET h.order = img.order, h.caption = img.caption`, { id: d._id, images })
             await tx.run(`
               MATCH (n:\`${p.label}\` {sanityId: $id})
               UNWIND $links AS src
-              MERGE (s:Source {id: src.id}) ON CREATE SET s += src
+              MERGE (s:Source {id: src.id}) ON CREATE SET s += src, s.state = 'published'
               MERGE (n)-[:REFERENCED_IN]->(s)`, { id: d._id, links })
           })
         }

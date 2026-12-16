@@ -123,7 +123,7 @@ export function planEvent(d: Doc, lookups: Lookups): EventPlan {
 /** Create one event from its plan (the sync's new events; the re-import batches the same writes). */
 export async function writeEvent(tx: ManagedTransaction, p: EventPlan, stamps: Record<string, string>): Promise<void> {
   const id = p.sanityId
-  await tx.run(`CREATE (e:Operation) SET e = $node, e += $stamps`, { node: p.node, stamps })
+  await tx.run(`CREATE (e:Operation) SET e = $node, e += $stamps, e.state = 'published'`, { node: p.node, stamps })
   for (const s of p.single) {
     await tx.run(`MATCH (e:Operation {sanityId: $id}), (t:\`${s.label}\` {slug: $target}) MERGE (e)-[:\`${s.type}\`]->(t)`, { id, target: s.target })
   }
@@ -135,11 +135,11 @@ export async function writeEvent(tx: ManagedTransaction, p: EventPlan, stamps: R
     MERGE (e)-[r:USED]->(t) SET r.order = i + 1`, { id, transport: p.transport })
   await tx.run(`
     MATCH (e:Operation {sanityId: $id}) UNWIND $images AS img
-    MERGE (s:Source {id: img.id}) ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef
+    MERGE (s:Source {id: img.id}) ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef, s.state = 'published'
     MERGE (e)-[h:HAS_IMAGE]->(s) SET h.order = img.order, h.caption = img.caption`, { id, images: p.images })
   await tx.run(`
     MATCH (e:Operation {sanityId: $id}) UNWIND $links AS src
-    MERGE (s:Source {id: src.id}) ON CREATE SET s += src
+    MERGE (s:Source {id: src.id}) ON CREATE SET s += src, s.state = 'published'
     MERGE (e)-[:REFERENCED_IN]->(s)`, { id, links: p.links })
   if (p.description) {
     await tx.run(`MATCH (e:Operation {sanityId: $id}) CREATE (e)-[r:HAS_CONTENT]->(d:Description) SET d = $props, r.order = $props.order`, { id, props: p.description })

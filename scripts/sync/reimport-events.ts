@@ -182,7 +182,7 @@ async function main() {
       console.log(`Deleted ${ids.length} events.`)
 
       // ── 4. Create ──
-      await run(`UNWIND $rows AS n CREATE (e:Operation) SET e = n`, nodes)
+      await run(`UNWIND $rows AS n CREATE (e:Operation) SET e = n, e.state = 'published'`, nodes)
       for (const s of SINGLE) {
         await run(`
           UNWIND $rows AS x
@@ -203,13 +203,13 @@ async function main() {
         UNWIND $rows AS img
         MATCH (e:Operation {sanityId: img.event})
         MERGE (s:Source {id: img.id})
-          ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef
+          ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef, s.state = 'published'
         MERGE (e)-[h:HAS_IMAGE]->(s)
         SET h.order = img.order, h.caption = img.caption`, images)
       await run(`
         UNWIND $rows AS l
         MATCH (e:Operation {sanityId: l.event})
-        MERGE (s:Source {id: l.source.id}) ON CREATE SET s += l.source
+        MERGE (s:Source {id: l.source.id}) ON CREATE SET s += l.source, s.state = 'published'
         MERGE (e)-[:REFERENCED_IN]->(s)`, links)
       await run(`
         UNWIND $rows AS x

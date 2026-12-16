@@ -158,7 +158,7 @@ function linksStmt(id: string, d: Doc): Stmt {
            WITH DISTINCT p
            UNWIND $sources AS src
            MERGE (s:Source {id: src.id})
-             ON CREATE SET s += src
+             ON CREATE SET s += src, s.state = 'published'
            MERGE (p)-[:REFERENCED_IN]->(s)`,
     params: { id, ids: sources.map(s => s.id), sources },
   }
@@ -175,7 +175,7 @@ function galleryStmt(id: string, d: Doc): Stmt {
            WITH DISTINCT p
            UNWIND $images AS img
            MERGE (s:Source {id: img.id})
-             ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef
+             ON CREATE SET s.type = 'photograph', s.url = img.url, s.sanityAssetRef = img.assetRef, s.state = 'published'
            MERGE (p)-[h:HAS_IMAGE]->(s)
            SET h.order = img.order, h.caption = img.caption`,
     params: { id, ids: images.map(i => i.id), images },
@@ -279,7 +279,7 @@ function planNew(s: Doc): Plan {
   const stamps = Object.assign({}, ...FIELDS.map(f => stampFor(f, s))) as Record<string, string>
   const stmts: Stmt[] = [
     {
-      text: `CREATE (p:Person {sanityId: $id}) SET p += $props
+      text: `CREATE (p:Person {sanityId: $id}) SET p += $props, p.state = 'published'
              WITH p MATCH (rk:Rank {slug: $rank})
              CREATE (p)-[:RANK {state: 'candidate', sourceRef: $rankRef}]->(rk)`,
       params: {
