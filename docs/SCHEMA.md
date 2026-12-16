@@ -221,6 +221,11 @@ as their owner: `Description`, the sections and cards under it, `Name`, `SlugAli
 - **Who may publish and unpublish:** editors and admins (`docs/PROJECT.md`, *User roles*). A visitor never writes.
 - **The sync never overwrites it.** `scripts/sync/` writes `published` on a node it creates and leaves `state` alone on one
   that exists, so a draft made in the graph stays a draft through the nightly run.
+- **A relation to a draft is not shown to visitors.** A published page has no link, row or count for a draft on the other
+  end: every read applies `visible()` to **both ends** of a relation, so a draft leaves no trace on a published page
+  (no placeholder, no «hidden» number), and a count never includes what its list leaves out. Editors and admins see the
+  relation, marked as a draft (#373). Not yet covered: a link inside a description's text to a draft, which a visitor
+  would follow to a page that is not found (#374).
 - **Not the verification state.** `state` is also a property of edges (`RANK`, `HELD_RANK`, `STATIONED_AT`, `CREW_OF`,
   `PARTICIPATED_IN`, `MEMBER_OF`, …) and of `CrewAssignment`, where it says how sure the archive is (`candidate`, `verified`,
   `imported`), and `<field>_state` does the same for one property. That is a different thing: it never hides anything. The
@@ -929,5 +934,4 @@ These edges accept any first-citizen target — readers MUST verify the label in
 6. **`Event` → `Incident` consolidation.** Both labels coexist; the legacy `Event` import is read-only.
 7. **Outline ingestion for documentary outlines.** Lift `description` to `HAS_CONTENT`, `gallery` to `HAS_IMAGE`, `links` to `REFERENCED_IN`, `people` to `MENTIONS`. The `Outline` node currently carries the legacy properties verbatim.
 8. **`Transport.type` (free text) → `OF_CLASS` (`VesselClass` node).** *Not planned any more: #458 added `Transport.kind` (aircraft or vessel), guessed once from `type`, and left `type` as it is.* Build the one-shot mapping table from observed `type` strings (`Bomber`, `MTB`, `Fishing boat`, …) to canonical class slugs from the seed taxonomy, run it once, then drop the property. Editor must reject unmapped vessel classes — Jan adds new ones via admin instead of free-texting.
-9. **A published page with a relation to a draft entity (#372).** Proposal: a visitor does not see the relation (the edge is read through `visible()` on both ends), so a draft leaves no trace on a published page; an editor sees it, marked as a draft. Not built until the named queries cover the page.
-10. **The state of an entity made in the editor (`/<kind>/new`).** The epic names only bundles and duplicates as drafts. Until it is decided, an entity made there is `published`, as today.
+9. **The state of an entity made in the editor (`/<kind>/new`).** The epic names only bundles and duplicates as drafts. Until it is decided, an entity made there is `published`, as today.
