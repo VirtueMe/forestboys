@@ -39,6 +39,23 @@
    "rows": []
   },
   {
+   "name": "picker.equipment",
+   "params": {},
+   "rows": [
+    {
+     "slug": "rebecca",
+     "name": "Rebecca"
+    }
+   ]
+  },
+  {
+   "name": "relation.equipmentPaired",
+   "params": {
+    "slug": "rebecca"
+   },
+   "rows": []
+  },
+  {
    "name": "role.all",
    "params": {},
    "rows": [
@@ -294,23 +311,6 @@
     }
    ],
    "truncatedFrom": 30
-  },
-  {
-   "query": "\n      MATCH (:EquipmentType {slug: $slug})-[:PAIRED_WITH]-(other:EquipmentType)\n      RETURN DISTINCT other.slug AS targetSlug, trim(other.canonicalName) AS targetName\n      ORDER BY targetName\n    ",
-   "params": {
-    "slug": "rebecca"
-   },
-   "rows": []
-  },
-  {
-   "query": "\n      MATCH (e:EquipmentType) WHERE e.slug IS NOT NULL\n      RETURN e.slug AS slug, trim(e.canonicalName) AS name\n      ORDER BY name\n    ",
-   "params": {},
-   "rows": [
-    {
-     "slug": "rebecca",
-     "name": "Rebecca"
-    }
-   ]
   }
  ]
 }

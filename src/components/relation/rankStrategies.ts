@@ -7,32 +7,18 @@
  * The known rank (`RANK`) is not a relation list — see PersonRanksEditor.
  */
 
-import { neo4jQuery } from '@/composables/useNeo4j.ts'
-import type { RelationEntry, RelationStrategy, RelationTarget } from './RelationStrategy.ts'
-import { edgeEntriesCypher, edgeRowToEntry, saveEdgeEntries, saveEdgeNote, type EdgeEntryRow } from './edgeEntries.ts'
+import { readQuery } from '@/composables/useNeo4j.ts'
+import type { RelationEntry, RelationStrategy } from './RelationStrategy.ts'
+import { pickerTargets } from './editorTargets.ts'
+import { edgeRowToEntry, saveEdgeEntries, saveEdgeNote, type EdgeEntryRow } from './edgeEntries.ts'
 import { comparePartial } from '@/utils/period.ts'
 
 interface RankRow extends EdgeEntryRow { acting: boolean | null; tier: number | null }
 
 export const RankHistoryStrategy: RelationStrategy = {
-  async fetchTargets() {
-    return neo4jQuery<RelationTarget>(`
-      MATCH (r:Rank)
-      RETURN r.slug AS slug, r.canonicalName AS name
-      ORDER BY r.tier, r.canonicalName
-    `)
-  },
+  fetchTargets: pickerTargets('picker.ranks'),
   async fetchEntries(personSlug) {
-    const rows = await neo4jQuery<RankRow>(
-      edgeEntriesCypher({
-        match:    '(p:Person {slug: $slug})-[r:HELD_RANK]->(t:Rank)',
-        noteEdge: 'HAS_RANK_NOTE',
-        keyProp:  'rankEntryId',
-        returns:  `t.slug AS targetSlug, t.canonicalName AS targetName, t.tier AS tier,
-                   r.from AS startDate, r.to AS endDate, coalesce(r.acting, false) AS acting`,
-      }),
-      { slug: personSlug },
-    )
+    const rows = await readQuery<RankRow>('relation.personRanks', { slug: personSlug })
     return rows.map(r => ({ ...edgeRowToEntry(r), acting: r.acting === true }))
   },
   saveEntries(personSlug, entries) {

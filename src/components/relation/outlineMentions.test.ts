@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/composables/useAuth.ts', () => ({ authFetch: vi.fn() }))
-vi.mock('@/composables/useNeo4j.ts', () => ({ neo4jQuery: vi.fn() }))
+vi.mock('@/composables/useNeo4j.ts', () => ({ readQuery: vi.fn() }))
 
 const { authFetch } = await import('@/composables/useAuth.ts')
-const { neo4jQuery } = await import('@/composables/useNeo4j.ts')
+const { readQuery } = await import('@/composables/useNeo4j.ts')
 const { OutlineMentionsStrategy } = await import('./strategies.ts')
 
 const entry = (slug: string, name = slug) => ({
@@ -15,9 +15,9 @@ beforeEach(() => { vi.clearAllMocks() })
 
 describe('OutlineMentionsStrategy (#389)', () => {
   it('reads the mentions as plain entries: no dates, no note', async () => {
-    vi.mocked(neo4jQuery).mockResolvedValue([{ targetSlug: 'ola', targetName: 'Ola Nordmann' }])
+    vi.mocked(readQuery).mockResolvedValue([{ targetSlug: 'ola', targetName: 'Ola Nordmann' }])
     expect(await OutlineMentionsStrategy.fetchEntries('linge-medlemmer')).toEqual([entry('ola', 'Ola Nordmann')])
-    expect(vi.mocked(neo4jQuery).mock.calls[0][1]).toEqual({ slug: 'linge-medlemmer' })
+    expect(vi.mocked(readQuery).mock.calls[0]).toEqual(['relation.outlineMentions', { slug: 'linge-medlemmer' }])
   })
 
   it('saves the slugs, in list order, to the outline\'s people endpoint', async () => {

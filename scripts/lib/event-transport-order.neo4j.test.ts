@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import neo4j from 'neo4j-driver'
 import { neo4jDriver } from './person-sync.ts'
 import { TRANSPORT_ORDER_QUERY, TRANSPORT_ORDER_COUNT_QUERY } from './event-transport-order.ts'
-import { EVENT_TRANSPORT_QUERY } from '../../src/composables/orderedMemberQueries.ts'
+import { QUERIES } from '../../functions/_queries/registry.ts'
 
 const ENABLED = process.env.NEO4J_TEST === '1'
 const RUN = Math.random().toString(36).slice(2, 8)
@@ -25,7 +25,7 @@ const orders = async (label: string) => (await run(`
   MATCH (e:${label} {sanityId: $id})-[r:USED]->(t:Transport)
   RETURN t.slug AS slug, r.order AS order`, { id: `${P}${label}` })).map(r => [r.slug, r.order ?? null])
 // The read the editor and the /events panel run: order first, the rest by name.
-const listed = async (label: string) => (await run(EVENT_TRANSPORT_QUERY, { slug: `${P}${label === 'Operation' ? 'op' : 'inc'}` }))
+const listed = async (label: string) => (await run(QUERIES.get('relation.eventTransport')!.cypher, { drafts: true, slug: `${P}${label === 'Operation' ? 'op' : 'inc'}` }))
   .map(r => String(r.targetSlug).slice(P.length))
 
 describe.skipIf(!ENABLED)('transport order, against the local Neo4j', () => {

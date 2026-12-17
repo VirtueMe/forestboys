@@ -5,7 +5,7 @@
  * `crew` (`edgeId` is the assignment id) and the list saves them with it.
  */
 
-import { neo4jQuery } from '@/composables/useNeo4j.ts'
+import { readQuery } from '@/composables/useNeo4j.ts'
 import { comparePartial } from '../../../functions/_lib/period.ts'
 import type { RelationEntry, RelationStrategy } from './RelationStrategy.ts'
 import { saveEdgeEntries } from './edgeEntries.ts'
@@ -27,12 +27,7 @@ function crewEntry(slug: string, name: string, role: string | null, id: string |
 }
 
 async function fetchCrew(eventSlug: string): Promise<Row[]> {
-  return neo4jQuery<Row>(`
-    MATCH (p:Person)-[:SERVED_AS]->(a:CrewAssignment)-[:ON_EVENT]->(e {slug: $slug}), (a)-[:ABOARD]->(t:Transport)
-    WHERE (e:Operation OR e:Incident) AND (e)-[:USED]->(t) AND (p)-[:PARTICIPATED_IN|INVOLVED_IN]->(e)
-    RETURN t.slug AS transportSlug, a.id AS id, p.slug AS personSlug, p.canonicalName AS personName, a.role AS role
-    ORDER BY coalesce(a.order, 999), personName
-  `, { slug: eventSlug })
+  return readQuery<Row>('relation.eventCrew', { slug: eventSlug })
 }
 
 export const EventTransportCrewStrategy: RelationStrategy = {
