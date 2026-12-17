@@ -1,8 +1,8 @@
 # Named queries — the server owns the browser's reads
 
 Named queries (#371), built first for Source and Article in #377 (registry skeleton and one pattern view). Part of the
-draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `unit.*`, `organization.*`, `event.*`, `transport.*` and `equipment.*`; the rest of the site's reads move area by area
-(#380, #381, #383, #384) and the free-form endpoint goes in #382.** The last section is the how-to.
+draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `unit.*`, `organization.*`, `event.*`, `transport.*`, `equipment.*`, `location.*`, `station.*` and `outline.*`; the rest of the site's reads move area by area
+(#381, #383, #384) and the free-form endpoint goes in #382.** The last section is the how-to.
 
 ---
 
@@ -213,7 +213,16 @@ query. The event, transport and equipment fixtures are re-recorded by name; the 
 (people, sub-events, places, crew, paired-with) are still free-form until #383, and `useEventsList` keeps its own copy
 of the event-links query until #381.
 
-Left: every other site (#380, #381, #383, #384), removing the free-form endpoint (#382), the `state` property and its backfill
+Built in #380: `location.ts`, `station.ts`, `outline.ts` (the 16 public page reads of `useLocationData`, `useStationData`,
+`useOutlineData`) and `source.byIds` for `useSourceRefs`, the first query with a list parameter (`{ list: 'string', max: 500 }`);
+a draft Source does not resolve for a visitor. Location and Station use `citedSectionsOf`, Outline `sectionsOf` (it shows no
+citations). A draft event is not listed on a place, and a draft person is not listed among an outline's mentions. The
+Station's other names (`station.names`) check only the station: a `Name` is not an entity and has no state. The location and
+station fixtures are re-recorded by name; there is no outline fixture (#158). The stay lists of the Location and Station
+(`LocationStaysStrategy`, `StationStaysStrategy`) are still free-form until #383, and `useEventsList` keeps its own copy of
+the event-links query until #381. `place-pages.neo4j.test.ts` runs the registry's queries against the local graph.
+
+Left: every other site (#381, #383, #384), removing the free-form endpoint (#382), the `state` property and its backfill
 (#372), the buttons (#373), the sitemap and caches (#374).
 
 ---

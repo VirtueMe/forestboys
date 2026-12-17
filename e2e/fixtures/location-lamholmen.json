@@ -2,7 +2,21 @@
  "path": "/location/lamholmen",
  "queries": [
   {
-   "query": "MATCH (e)-[r:AT|FROM|TO]->(:Location {slug: $slug})\n           WHERE (e:Incident OR e:Operation) AND e.slug IS NOT NULL\n           RETURN DISTINCT e.slug AS slug,\n                  coalesce(e.title, e.codeName, e.canonicalName) AS title,\n                  coalesce(e.date, e.startDate) AS startDate, e.endDate AS endDate,\n                  toLower(type(r)) AS role",
+   "name": "location.bySlug",
+   "params": {
+    "slug": "lamholmen"
+   },
+   "rows": [
+    {
+     "slug": "lamholmen",
+     "canonicalName": "Lamholmen",
+     "lat": 59.747372,
+     "lng": 5.210006
+    }
+   ]
+  },
+  {
+   "name": "location.events",
    "params": {
     "slug": "lamholmen"
    },
@@ -17,21 +31,21 @@
    ]
   },
   {
-   "query": "MATCH (l:Location {slug: $slug})\n           RETURN l.slug AS slug,\n                  coalesce(l.canonicalName, l.title) AS canonicalName,\n                  l.lat AS lat, l.lng AS lng",
+   "name": "location.gallery",
    "params": {
     "slug": "lamholmen"
    },
-   "rows": [
-    {
-     "slug": "lamholmen",
-     "canonicalName": "Lamholmen",
-     "lat": 59.74666666666667,
-     "lng": 5.216666666666667
-    }
-   ]
+   "rows": []
   },
   {
-   "query": "MATCH (l:Location {slug: $slug})-[:HAS_CONTENT]->(d:Description)\n           OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)\n           WITH d, from\n           OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)\n           WITH d, from,\n                collect(CASE WHEN src IS NULL THEN NULL ELSE {\n                  inline:       coalesce(cites.inline, false),\n                  sourceId:     src.id,\n                  sourceTitle:  src.title,\n                  sourceUrl:    src.url,\n                  sourceAuthor: src.authorFreeText\n                } END) AS rawCites\n           RETURN coalesce(d.order, 1) AS `order`,\n                  d.content AS content,\n                  [x IN rawCites WHERE x IS NOT NULL] AS citations,\n                  CASE WHEN from IS NULL THEN NULL ELSE {\n                    id:             from.id,\n                    title:          from.title,\n                    url:            from.url,\n                    authorFreeText: from.authorFreeText,\n                    license:        from.license,\n                    attribution:    from.attribution\n                  } END AS sourcedFrom\n           ORDER BY `order`",
+   "name": "location.references",
+   "params": {
+    "slug": "lamholmen"
+   },
+   "rows": []
+  },
+  {
+   "name": "location.sections",
    "params": {
     "slug": "lamholmen"
    },
@@ -43,20 +57,6 @@
      "sourcedFrom": null
     }
    ]
-  },
-  {
-   "query": "MATCH (l:Location {slug: $slug})-[:REFERENCED_IN]->(src:Source)\n           RETURN src.id AS id, src.title AS title, src.url AS url,\n                  src.type AS type, src.domain AS domain,\n                  coalesce(src.nbBacked, false) AS nbBacked\n           ORDER BY nbBacked DESC, src.type, coalesce(src.title, src.url)",
-   "params": {
-    "slug": "lamholmen"
-   },
-   "rows": []
-  },
-  {
-   "query": "MATCH (l:Location {slug: $slug})-[h:HAS_IMAGE]->(src:Source)\n           RETURN src.url AS url, h.caption AS caption,\n                  coalesce(l.canonicalName, l.title) AS subjectName,\n                  l.slug AS subjectSlug\n           ORDER BY coalesce(h.order, 0)\n           LIMIT 200",
-   "params": {
-    "slug": "lamholmen"
-   },
-   "rows": []
   },
   {
    "query": "\n        MATCH (p:Person)\n        RETURN p.slug AS slug,\n               p.canonicalName + CASE WHEN p.birthYear IS NOT NULL THEN ' (' + toString(p.birthYear) + ')' ELSE '' END AS name\n        ORDER BY p.canonicalName\n      ",
@@ -71,12 +71,32 @@
      "name": "1 nordmann og 11 britiske soldater"
     },
     {
+     "slug": "1-officer-abney",
+     "name": "1. Officer Abney"
+    },
+    {
+     "slug": "1st-officer-campbell",
+     "name": "1. Officer Campbell"
+    },
+    {
+     "slug": "1st-odd-ellies",
+     "name": "1. Officer Ellies"
+    },
+    {
+     "slug": "1st-offiser-fowler",
+     "name": "1. Officer Fowler"
+    },
+    {
      "slug": "1-officer-lorentzen",
      "name": "1. Officer Lorentzen"
     },
     {
-     "slug": "1-officer-abney",
-     "name": "1.Officer Abney"
+     "slug": "1st-off-tennyson",
+     "name": "1. Officer Tennyson"
+    },
+    {
+     "slug": "1-officer-thomassen",
+     "name": "1. Officer Thomassen"
     },
     {
      "slug": "10-flyktniner-fra-djupevag-og-3-juletraer",
@@ -85,6 +105,14 @@
     {
      "slug": "10-norwegian-marine-special-force",
      "name": "10 Norwegian Marine Special Force"
+    },
+    {
+     "slug": "11-flyktingar-sjøblomsten",
+     "name": "11 flyktingar med MK Sjøblomsten fra Bremanger"
+    },
+    {
+     "slug": "11-flyktningar-mk-skjaergard",
+     "name": "11 flyktningar MK Skjærgard"
     },
     {
      "slug": "11-flyktninger",
@@ -97,6 +125,14 @@
     {
      "slug": "11-omkomne-war-bride",
      "name": "11 omkomne \"WAR BRIDE\""
+    },
+    {
+     "slug": "12-flyktningar-med-mk-nor",
+     "name": "12 flyktningar med MK NOR"
+    },
+    {
+     "slug": "12-flyktninger-mk-signal-m-331-a",
+     "name": "12 flyktninger MK SIGNAL M-331-A"
     },
     {
      "slug": "12-flyktninger-med-mk-bofjord",
@@ -115,55 +151,19 @@
      "name": "13 Flyktninger"
     },
     {
+     "slug": "13-flyktninger-ms-myrland",
+     "name": "13 flyktninger MS MYRLAND"
+    },
+    {
      "slug": "14-flyktinger-fedje",
      "name": "14 flyktinger Fedje"
     },
     {
      "slug": "16-totalt-dro-over",
      "name": "16 totalt dro over"
-    },
-    {
-     "slug": "16-flyktninger-fra-vefsn",
-     "name": "17 flyktninger fra Vefsn"
-    },
-    {
-     "slug": "19-flyktinger-tananger-til-aberdeen",
-     "name": "19 flyktinger Tananger til Aberdeen"
-    },
-    {
-     "slug": "19-flyktninger-ms-arnafjord",
-     "name": "19 flyktninger MS Arnafjord"
-    },
-    {
-     "slug": "19-flyktninger-fra-hernar",
-     "name": "19 flyktninger fra Hernar"
-    },
-    {
-     "slug": "19-kjente",
-     "name": "19 kjente"
-    },
-    {
-     "slug": "1st-officer-campbell",
-     "name": "1st Officer Campbell"
-    },
-    {
-     "slug": "1st-offiser-fowler",
-     "name": "1st Offiser Fowler"
-    },
-    {
-     "slug": "1st-off-tennyson",
-     "name": "1st off Tennyson BOAC"
-    },
-    {
-     "slug": "2-barn-aud-og-maria-dronen",
-     "name": "2 barn, Aud og Marta Drønen"
-    },
-    {
-     "slug": "2-britiske-offiserer",
-     "name": "2 britiske offiserer"
     }
    ],
-   "truncatedFrom": 3960
+   "truncatedFrom": 4314
   },
   {
    "query": "\n    MATCH (p:Person)-[r:STATIONED_AT]->(t:Location {slug: $slug})\n    OPTIONAL MATCH (p)-[:HAS_STATIONED_NOTE]->(d:Description {stayId: r.id})\n    OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)\n    WITH p, r, t, d, from\n    OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)\n    WITH p, r, t, d, from,\n         collect(CASE WHEN src IS NULL THEN NULL ELSE {\n           inline:       coalesce(cites.inline, false),\n           sourceId:     src.id,\n           sourceTitle:  src.title,\n           sourceUrl:    src.url,\n           sourceAuthor: src.authorFreeText\n         } END) AS rawCites\n    WITH p, r, t,\n         CASE WHEN d IS NULL THEN NULL ELSE {\n           order:     coalesce(d.order, 1),\n           content:   d.content,\n           citations: [x IN rawCites WHERE x IS NOT NULL],\n           sourcedFrom: CASE WHEN from IS NULL THEN NULL ELSE {\n             id:             from.id,\n             title:          from.title,\n             url:            from.url,\n             authorFreeText: from.authorFreeText,\n             license:        from.license,\n             attribution:    from.attribution\n           } END\n         } END AS section\n    WITH p, r, t, collect(section) AS rawSections\n    RETURN r.id AS edgeId, r.state AS state, coalesce(r.sourceRefs, []) AS sourceRefs, p.slug AS targetSlug, p.canonicalName AS targetName, r.role AS role, r.startDate AS startDate, r.endDate AS endDate,\n           [x IN rawSections WHERE x IS NOT NULL] AS sections\n    ORDER BY startDate, targetName\n  ",
@@ -177,10 +177,50 @@
    "params": {},
    "rows": [
     {
-     "key": "operative",
-     "name": "operatør",
+     "key": "administrative",
+     "name": "administrativt",
      "scopes": [
-      "membership"
+      "part-of"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "air-gunner",
+     "name": "skytter",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "bomb-aimer",
+     "name": "bombesikter",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "co-pilot",
+     "name": "andrepilot",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "cook",
+     "name": "kokk",
+     "scopes": [
+      "crew"
      ],
      "attended": false,
      "sections": [],
@@ -197,90 +237,30 @@
      "sourceIds": []
     },
     {
-     "key": "radiotelegraph",
-     "name": "radiotelegrafist",
+     "key": "dispatcher",
+     "name": "dispatcher",
      "scopes": [
-      "membership"
+      "crew"
      ],
      "attended": false,
      "sections": [],
      "sourceIds": []
     },
     {
-     "key": "host",
-     "name": "vert",
+     "key": "engineer",
+     "name": "maskinist",
      "scopes": [
-      "membership"
+      "crew"
      ],
      "attended": false,
      "sections": [],
      "sourceIds": []
     },
     {
-     "key": "informant",
-     "name": "informant",
+     "key": "flight-engineer",
+     "name": "flymekaniker",
      "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "member",
-     "name": "medlem",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "administrative",
-     "name": "administrativt",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "operational",
-     "name": "operativt",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "sponsor",
-     "name": "sponsor",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "parent",
-     "name": "overordnet",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "stationed",
-     "name": "stasjonert",
-     "scopes": [
-      "stationed"
+      "crew"
      ],
      "attended": false,
      "sections": [],
@@ -297,6 +277,16 @@
      "sourceIds": []
     },
     {
+     "key": "host",
+     "name": "vert",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
      "key": "imprisoned",
      "name": "fange",
      "scopes": [
@@ -307,12 +297,42 @@
      "sourceIds": []
     },
     {
-     "key": "training",
-     "name": "opplæring",
+     "key": "informant",
+     "name": "informant",
      "scopes": [
-      "stationed"
+      "membership"
      ],
-     "attended": true,
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "mate",
+     "name": "styrmann",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "member",
+     "name": "medlem",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "navigator",
+     "name": "navigatør",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
      "sections": [],
      "sourceIds": []
     },
@@ -327,16 +347,87 @@
      "sourceIds": []
     },
     {
-     "key": "instructor",
-     "name": "instruktør",
+     "key": "operational",
+     "name": "operativt",
      "scopes": [
-      "stationed"
+      "part-of"
      ],
-     "attended": true,
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "operative",
+     "name": "operatør",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "parent",
+     "name": "overordnet",
+     "scopes": [
+      "part-of"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "passenger",
+     "name": "passasjer",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "pilot",
+     "name": "pilot",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "radiotelegraph",
+     "name": "radiotelegrafist",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "seaman",
+     "name": "matros",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "skipper",
+     "name": "skipper",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
      "sections": [],
      "sourceIds": []
     }
-   ]
+   ],
+   "truncatedFrom": 30
   }
  ]
 }
