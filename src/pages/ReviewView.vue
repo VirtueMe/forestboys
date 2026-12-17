@@ -90,7 +90,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
-import { neo4jQuery } from '../composables/useNeo4j.ts'
+import { readQuery } from '../composables/useNeo4j.ts'
 
 interface ReviewItem {
   id:           string
@@ -156,21 +156,7 @@ const groupedItems = computed(() => {
 
 onMounted(async () => {
   try {
-    const rows = await neo4jQuery<ReviewItem>(
-      `MATCH (ri:ReviewItem)
-       RETURN ri.id           AS id,
-              ri.type         AS type,
-              ri.status       AS status,
-              ri.rawName      AS rawName,
-              ri.resolvedSlug AS resolvedSlug,
-              ri.operation    AS operation,
-              ri.eventSlug    AS eventSlug,
-              ri.codename     AS codename,
-              ri.confidence   AS confidence,
-              ri.createdAt    AS createdAt,
-              ri.reviewedAt   AS reviewedAt
-       ORDER BY ri.status ASC, ri.operation ASC, ri.rawName ASC`,
-    )
+    const rows = await readQuery<ReviewItem>('admin.reviewItems')
     items.value = rows
   } catch {
     error.value = true

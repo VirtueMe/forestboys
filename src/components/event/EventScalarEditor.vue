@@ -76,8 +76,7 @@
         ref="slugField"
         v-model="draft.slug"
         :saved="baseline.slug"
-        route="/events/"
-        :labels="['Incident', 'Operation']"
+        query="slug.event"
         taken-message="Slug finnes allerede for en hendelse eller operasjon."
       />
     </div>

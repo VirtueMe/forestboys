@@ -25,6 +25,8 @@ import { roleQueries } from './role.ts'
 import { entitynameQueries } from './entityname.ts'
 import { relationQueries } from './relation.ts'
 import { pickerQueries } from './picker.ts'
+import { slugQueries } from './slug.ts'
+import { adminQueries } from './admin.ts'
 
 const AREAS: Record<string, NamedQuery>[] = [
   sourceQueries,
@@ -47,6 +49,8 @@ const AREAS: Record<string, NamedQuery>[] = [
   entitynameQueries,
   relationQueries,
   pickerQueries,
+  slugQueries,
+  adminQueries,
 ]
 
 function collect(areas: Record<string, NamedQuery>[]): Map<string, NamedQuery> {
