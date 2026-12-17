@@ -9,7 +9,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import neo4j from 'neo4j-driver'
 import { neo4jDriver } from './person-sync.ts'
-import { ORG_UNITS_QUERY, UNIT_ATTENDEES_QUERY, UNIT_MEMBERS_QUERY } from '../../src/composables/orderedMemberQueries.ts'
+import { QUERIES } from '../../functions/_queries/registry.ts'
 import { UNIT_MEMBERS_PAGE_QUERY } from '../../functions/_queries/unit.ts'
 
 const ENABLED = process.env.NEO4J_TEST === '1'
@@ -17,6 +17,8 @@ const RUN = Math.random().toString(36).slice(2, 8)
 const P = `zz-test-${RUN}-`
 
 const driver = ENABLED ? neo4jDriver() : (null as never)
+/** The registry's relation list, run for an editor (drafts shown); the nodes of this test have no state. */
+const list = (name: string, slug: string) => run(QUERIES.get(name)!.cypher, { slug, drafts: true })
 async function run(cypher: string, params: Record<string, unknown> = {}) {
   const s = driver.session({ defaultAccessMode: neo4j.session.WRITE })
   try { return (await s.run(cypher, params)).records.map(r => r.toObject()) } finally { await s.close() }
@@ -55,12 +57,12 @@ describe.skipIf(!ENABLED)('hand-set order of units and members, against the loca
   afterAll(async () => { await cleanup(); await driver.close() })
 
   it('lists an organisation\'s units by order, a note not sending a unit last', async () => {
-    const rows = await run(ORG_UNITS_QUERY, { slug: `${P}org` })
+    const rows = await list('relation.organizationUnits', `${P}org`)
     expect(strip(rows.map(r => r.targetSlug))).toEqual(['u3', 'u1', 'u2'])
   })
 
   it('lists a unit\'s own members by order, then date, then name', async () => {
-    const rows = await run(UNIT_MEMBERS_QUERY, { slug: `${P}top` })
+    const rows = await list('relation.unitMembers', `${P}top`)
     expect(strip(rows.map(r => r.targetSlug))).toEqual(['b', 'a', 'c', 'd'])
   })
 
@@ -71,7 +73,7 @@ describe.skipIf(!ENABLED)('hand-set order of units and members, against the loca
   })
 
   it('lists a course\'s people by enrolment order, the ones without by date and name', async () => {
-    const rows = await run(UNIT_ATTENDEES_QUERY, { slug: `${P}course` })
+    const rows = await list('relation.unitAttendees', `${P}course`)
     expect(strip(rows.map(r => r.targetSlug))).toEqual(['b', 'a', 'c', 'd'])
   })
 })

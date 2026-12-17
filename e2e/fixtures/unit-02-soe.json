@@ -2,6 +2,120 @@
  "path": "/district/02-soe",
  "queries": [
   {
+   "name": "picker.persons",
+   "params": {},
+   "rows": [
+    {
+     "slug": "1-mekanikar-2-piloter-en-uk-officer-en-britisk-soldat-en-britisk-predikant-og-en-tysk-jode",
+     "name": "1 mekanikar ,2 piloter, en UK Officer, en britisk soldat, en britisk predikant og en tysk Jøde."
+    },
+    {
+     "slug": "1-britiske-soldater",
+     "name": "1 nordmann og 11 britiske soldater"
+    },
+    {
+     "slug": "1-officer-abney",
+     "name": "1. Officer Abney"
+    },
+    {
+     "slug": "1st-officer-campbell",
+     "name": "1. Officer Campbell"
+    },
+    {
+     "slug": "1st-odd-ellies",
+     "name": "1. Officer Ellies"
+    },
+    {
+     "slug": "1st-offiser-fowler",
+     "name": "1. Officer Fowler"
+    },
+    {
+     "slug": "1-officer-lorentzen",
+     "name": "1. Officer Lorentzen"
+    },
+    {
+     "slug": "1st-off-tennyson",
+     "name": "1. Officer Tennyson"
+    },
+    {
+     "slug": "1-officer-thomassen",
+     "name": "1. Officer Thomassen"
+    },
+    {
+     "slug": "10-flyktniner-fra-djupevag-og-3-juletraer",
+     "name": "10 Flyktniner fra Djupevåg og 3 juletrær"
+    },
+    {
+     "slug": "10-norwegian-marine-special-force",
+     "name": "10 Norwegian Marine Special Force"
+    },
+    {
+     "slug": "11-flyktingar-sjøblomsten",
+     "name": "11 flyktingar med MK Sjøblomsten fra Bremanger"
+    },
+    {
+     "slug": "11-flyktningar-mk-skjaergard",
+     "name": "11 flyktningar MK Skjærgard"
+    },
+    {
+     "slug": "11-flyktninger",
+     "name": "11 flyktninger"
+    },
+    {
+     "slug": "11-mann-motig-i",
+     "name": "11 mann MK Motig I"
+    },
+    {
+     "slug": "11-omkomne-war-bride",
+     "name": "11 omkomne \"WAR BRIDE\""
+    },
+    {
+     "slug": "12-flyktningar-med-mk-nor",
+     "name": "12 flyktningar med MK NOR"
+    },
+    {
+     "slug": "12-flyktninger-mk-signal-m-331-a",
+     "name": "12 flyktninger MK SIGNAL M-331-A"
+    },
+    {
+     "slug": "12-flyktninger-med-mk-bofjord",
+     "name": "12 flyktninger med MK Bøfjord"
+    },
+    {
+     "slug": "12-flyktninger-med-mk-traust-stjernen",
+     "name": "12 flyktninger med MK Traust/Stjernen"
+    },
+    {
+     "slug": "13-flyktninger-mk-glinmt",
+     "name": "13 Flyktninger MK GLINMT"
+    },
+    {
+     "slug": "13-flyktninger",
+     "name": "13 Flyktninger"
+    },
+    {
+     "slug": "13-flyktninger-ms-myrland",
+     "name": "13 flyktninger MS MYRLAND"
+    },
+    {
+     "slug": "14-flyktinger-fedje",
+     "name": "14 flyktinger Fedje"
+    },
+    {
+     "slug": "16-totalt-dro-over",
+     "name": "16 totalt dro over"
+    }
+   ],
+   "truncatedFrom": 4314
+  },
+  {
+   "name": "relation.unitMembers",
+   "params": {
+    "slug": "02-soe"
+   },
+   "rows": []
+  },
+  {
    "name": "role.all",
    "params": {},
    "rows": [
@@ -333,120 +447,6 @@
   },
   {
    "name": "unit.subUnits",
-   "params": {
-    "slug": "02-soe"
-   },
-   "rows": []
-  },
-  {
-   "query": "\n      MATCH (p:Person)\n      RETURN p.slug AS slug,\n             p.canonicalName + CASE WHEN p.birthYear IS NOT NULL THEN ' (' + toString(p.birthYear) + ')' ELSE '' END AS name\n      ORDER BY p.canonicalName\n    ",
-   "params": {},
-   "rows": [
-    {
-     "slug": "1-mekanikar-2-piloter-en-uk-officer-en-britisk-soldat-en-britisk-predikant-og-en-tysk-jode",
-     "name": "1 mekanikar ,2 piloter, en UK Officer, en britisk soldat, en britisk predikant og en tysk Jøde."
-    },
-    {
-     "slug": "1-britiske-soldater",
-     "name": "1 nordmann og 11 britiske soldater"
-    },
-    {
-     "slug": "1-officer-abney",
-     "name": "1. Officer Abney"
-    },
-    {
-     "slug": "1st-officer-campbell",
-     "name": "1. Officer Campbell"
-    },
-    {
-     "slug": "1st-odd-ellies",
-     "name": "1. Officer Ellies"
-    },
-    {
-     "slug": "1st-offiser-fowler",
-     "name": "1. Officer Fowler"
-    },
-    {
-     "slug": "1-officer-lorentzen",
-     "name": "1. Officer Lorentzen"
-    },
-    {
-     "slug": "1st-off-tennyson",
-     "name": "1. Officer Tennyson"
-    },
-    {
-     "slug": "1-officer-thomassen",
-     "name": "1. Officer Thomassen"
-    },
-    {
-     "slug": "10-flyktniner-fra-djupevag-og-3-juletraer",
-     "name": "10 Flyktniner fra Djupevåg og 3 juletrær"
-    },
-    {
-     "slug": "10-norwegian-marine-special-force",
-     "name": "10 Norwegian Marine Special Force"
-    },
-    {
-     "slug": "11-flyktingar-sjøblomsten",
-     "name": "11 flyktingar med MK Sjøblomsten fra Bremanger"
-    },
-    {
-     "slug": "11-flyktningar-mk-skjaergard",
-     "name": "11 flyktningar MK Skjærgard"
-    },
-    {
-     "slug": "11-flyktninger",
-     "name": "11 flyktninger"
-    },
-    {
-     "slug": "11-mann-motig-i",
-     "name": "11 mann MK Motig I"
-    },
-    {
-     "slug": "11-omkomne-war-bride",
-     "name": "11 omkomne \"WAR BRIDE\""
-    },
-    {
-     "slug": "12-flyktningar-med-mk-nor",
-     "name": "12 flyktningar med MK NOR"
-    },
-    {
-     "slug": "12-flyktninger-mk-signal-m-331-a",
-     "name": "12 flyktninger MK SIGNAL M-331-A"
-    },
-    {
-     "slug": "12-flyktninger-med-mk-bofjord",
-     "name": "12 flyktninger med MK Bøfjord"
-    },
-    {
-     "slug": "12-flyktninger-med-mk-traust-stjernen",
-     "name": "12 flyktninger med MK Traust/Stjernen"
-    },
-    {
-     "slug": "13-flyktninger-mk-glinmt",
-     "name": "13 Flyktninger MK GLINMT"
-    },
-    {
-     "slug": "13-flyktninger",
-     "name": "13 Flyktninger"
-    },
-    {
-     "slug": "13-flyktninger-ms-myrland",
-     "name": "13 flyktninger MS MYRLAND"
-    },
-    {
-     "slug": "14-flyktinger-fedje",
-     "name": "14 flyktinger Fedje"
-    },
-    {
-     "slug": "16-totalt-dro-over",
-     "name": "16 totalt dro over"
-    }
-   ],
-   "truncatedFrom": 4314
-  },
-  {
-   "query": "\n      MATCH (p:Person)-[m:MEMBER_OF]->(u:Unit {slug: $slug})\n      OPTIONAL MATCH (p)-[:HAS_MEMBERSHIP_NOTE]->(d:Description)-[:ABOUT_UNIT]->(u)\n      OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)\n      WITH p, m, d, from\n      OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)\n      WITH p, m, d, from,\n           collect(CASE WHEN src IS NULL THEN NULL ELSE {\n             inline:       coalesce(cites.inline, false),\n             sourceId:     src.id,\n             sourceTitle:  src.title,\n             sourceUrl:    src.url,\n             sourceAuthor: src.authorFreeText\n           } END) AS rawCites\n      WITH p, m, d, from,\n           CASE WHEN d IS NULL THEN NULL ELSE {\n             order:     coalesce(d.order, 1),\n             content:   d.content,\n             citations: [x IN rawCites WHERE x IS NOT NULL],\n             sourcedFrom: CASE WHEN from IS NULL THEN NULL ELSE {\n               id:             from.id,\n               title:          from.title,\n               url:             from.url,\n               authorFreeText: from.authorFreeText,\n               license:        from.license,\n               attribution:    from.attribution\n             } END\n           } END AS section\n      WITH p, m, collect(section) AS rawSections\n      RETURN p.slug AS targetSlug, p.canonicalName AS targetName,\n             m.role AS role, m.startDate AS startDate, m.endDate AS endDate,\n             [x IN rawSections WHERE x IS NOT NULL] AS sections\n      ORDER BY coalesce(m.order, 999), m.startDate, targetName\n    ",
    "params": {
     "slug": "02-soe"
    },

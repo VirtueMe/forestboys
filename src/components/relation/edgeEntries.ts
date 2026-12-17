@@ -10,47 +10,6 @@ import type { Section } from '@/components/SectionsEditor.vue'
 import type { RelationEntry } from './RelationStrategy.ts'
 import { rowToSection, type SectionRow } from './strategies.ts'
 
-/**
- * Cypher for the entries. `match` binds p (Person), r (the edge), t (its
- * target); `returns` adds the entry's fields (targetSlug, targetName,
- * startDate, endDate, …). Undated entries sort last.
- */
-export function edgeEntriesCypher(opts: { match: string; noteEdge: string; keyProp: string; returns: string }): string {
-  return `
-    MATCH ${opts.match}
-    OPTIONAL MATCH (p)-[:${opts.noteEdge}]->(d:Description {${opts.keyProp}: r.id})
-    OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
-    WITH p, r, t, d, from
-    OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
-    WITH p, r, t, d, from,
-         collect(CASE WHEN src IS NULL THEN NULL ELSE {
-           inline:       coalesce(cites.inline, false),
-           sourceId:     src.id,
-           sourceTitle:  src.title,
-           sourceUrl:    src.url,
-           sourceAuthor: src.authorFreeText
-         } END) AS rawCites
-    WITH p, r, t,
-         CASE WHEN d IS NULL THEN NULL ELSE {
-           order:     coalesce(d.order, 1),
-           content:   d.content,
-           citations: [x IN rawCites WHERE x IS NOT NULL],
-           sourcedFrom: CASE WHEN from IS NULL THEN NULL ELSE {
-             id:             from.id,
-             title:          from.title,
-             url:            from.url,
-             authorFreeText: from.authorFreeText,
-             license:        from.license,
-             attribution:    from.attribution
-           } END
-         } END AS section
-    WITH p, r, t, collect(section) AS rawSections
-    RETURN r.id AS edgeId, r.state AS state, coalesce(r.sourceRefs, []) AS sourceRefs, ${opts.returns},
-           [x IN rawSections WHERE x IS NOT NULL] AS sections
-    ORDER BY startDate, targetName
-  `
-}
-
 export interface EdgeEntryRow {
   edgeId:     string | null
   state:      string | null

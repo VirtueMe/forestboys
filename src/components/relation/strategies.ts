@@ -4,11 +4,11 @@
  * in the component props at call site.
  */
 
-import { neo4jQuery } from '@/composables/useNeo4j.ts'
+import { readQuery } from '@/composables/useNeo4j.ts'
 import { authFetch }  from '@/composables/useAuth.ts'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { RelationEntry, RelationStrategy, RelationTarget } from './RelationStrategy.ts'
-import { EVENT_TRANSPORT_QUERY, ORG_UNITS_QUERY, UNIT_ATTENDEES_QUERY, UNIT_MEMBERS_QUERY } from '@/composables/orderedMemberQueries.ts'
+import { pickerTargets } from './editorTargets.ts'
 
 interface CitationRow {
   inline:       boolean | null
@@ -49,53 +49,6 @@ export function rowToSection(r: SectionRow): Section {
       })),
     sourcedFrom: r.sourcedFrom ? { ...r.sourcedFrom } : null,
   }
-}
-
-function entriesCypher(opts: {
-  edge:          string
-  noteEdge:      string
-  unitWhere:     string
-  includeRole:   boolean
-  includePassed?: boolean
-}): string {
-  const roleSel   = opts.includeRole   ? ', m.role AS role'     : ''
-  const passedSel = opts.includePassed ? ', m.passed AS passed' : ''
-  return `
-    MATCH (p:Person {slug: $slug})-[m:${opts.edge}]->(u:Unit)
-    WHERE ${opts.unitWhere}
-    OPTIONAL MATCH (p)-[:${opts.noteEdge}]->(d:Description)-[:ABOUT_UNIT]->(u)
-    OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
-    WITH p, m, u, d, from
-    OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
-    WITH p, m, u, d, from,
-         collect(CASE WHEN src IS NULL THEN NULL ELSE {
-           inline:       coalesce(cites.inline, false),
-           sourceId:     src.id,
-           sourceTitle:  src.title,
-           sourceUrl:    src.url,
-           sourceAuthor: src.authorFreeText
-         } END) AS rawCites
-    WITH p, m, u,
-         CASE WHEN d IS NULL THEN NULL ELSE {
-           order:     coalesce(d.order, 1),
-           content:   d.content,
-           citations: [x IN rawCites WHERE x IS NOT NULL],
-           sourcedFrom: CASE WHEN from IS NULL THEN NULL ELSE {
-             id:             from.id,
-             title:          from.title,
-             url:            from.url,
-             authorFreeText: from.authorFreeText,
-             license:        from.license,
-             attribution:    from.attribution
-           } END
-         } END AS section
-    WITH u, m, collect(section) AS rawSections
-    RETURN u.slug AS targetSlug, u.canonicalName AS targetName,
-           m.startDate AS startDate, m.endDate AS endDate
-           ${roleSel}${passedSel},
-           [x IN rawSections WHERE x IS NOT NULL] AS sections
-    ORDER BY m.startDate, targetName
-  `
 }
 
 interface EntryRow {
@@ -151,21 +104,9 @@ async function saveNoteForPair(
 }
 
 export const MembershipStrategy: RelationStrategy = {
-  async fetchTargets(): Promise<RelationTarget[]> {
-    const rows = await neo4jQuery<{ slug: string; name: string }>(`
-      MATCH (u:Unit)
-      WHERE coalesce(u.type, '') <> 'course'
-      RETURN u.slug AS slug, u.canonicalName AS name
-      ORDER BY u.canonicalName
-    `)
-    return rows
-  },
+  fetchTargets: pickerTargets('picker.membershipUnits'),
   async fetchEntries(personSlug) {
-    const rows = await neo4jQuery<EntryRow>(
-      entriesCypher({ edge: 'MEMBER_OF', noteEdge: 'HAS_MEMBERSHIP_NOTE',
-                      unitWhere: "coalesce(u.type, '') <> 'course'", includeRole: true }),
-      { slug: personSlug },
-    )
+    const rows = await readQuery<EntryRow>('relation.personMemberships', { slug: personSlug })
     return rows.map(r => rowToEntry(r, { includeRole: true, includePassed: false }))
   },
   async saveEntries(personSlug, entries) {
@@ -193,20 +134,9 @@ export const MembershipStrategy: RelationStrategy = {
 }
 
 export const AttendanceStrategy: RelationStrategy = {
-  async fetchTargets() {
-    const rows = await neo4jQuery<{ slug: string; name: string }>(`
-      MATCH (u:Unit {type: 'course'})
-      RETURN u.slug AS slug, u.canonicalName AS name
-      ORDER BY u.canonicalName
-    `)
-    return rows
-  },
+  fetchTargets: pickerTargets('picker.courses'),
   async fetchEntries(personSlug) {
-    const rows = await neo4jQuery<EntryRow>(
-      entriesCypher({ edge: 'ATTENDED', noteEdge: 'HAS_ATTENDANCE_NOTE',
-                      unitWhere: "u.type = 'course'", includeRole: false, includePassed: true }),
-      { slug: personSlug },
-    )
+    const rows = await readQuery<EntryRow>('relation.personAttendances', { slug: personSlug })
     return rows.map(r => rowToEntry(r, { includeRole: false, includePassed: true }))
   },
   async saveEntries(personSlug, entries) {
@@ -240,52 +170,9 @@ export const AttendanceStrategy: RelationStrategy = {
  * person note lives on a Description attached via HAS_INCIDENT_NOTE.
  */
 export const IncidentStrategy: RelationStrategy = {
-  async fetchTargets(): Promise<RelationTarget[]> {
-    const rows = await neo4jQuery<{ slug: string; name: string }>(`
-      MATCH (i:Incident)
-      RETURN i.slug AS slug,
-             i.title + CASE WHEN i.date IS NOT NULL THEN ' · ' + i.date ELSE '' END AS name
-      ORDER BY i.date DESC, i.title
-    `)
-    return rows
-  },
+  fetchTargets: pickerTargets('picker.incidents'),
   async fetchEntries(personSlug) {
-    const rows = await neo4jQuery<EntryRow>(`
-      MATCH (p:Person {slug: $slug})-[:INVOLVED_IN]->(i:Incident)
-      OPTIONAL MATCH (p)-[:HAS_INCIDENT_NOTE]->(d:Description)-[:ABOUT_INCIDENT]->(i)
-      OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
-      WITH p, i, d, from
-      OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
-      WITH p, i, d, from,
-           collect(CASE WHEN src IS NULL THEN NULL ELSE {
-             inline:       coalesce(cites.inline, false),
-             sourceId:     src.id,
-             sourceTitle:  src.title,
-             sourceUrl:    src.url,
-             sourceAuthor: src.authorFreeText
-           } END) AS rawCites
-      WITH i, d, from,
-           CASE WHEN d IS NULL THEN NULL ELSE {
-             order:     coalesce(d.order, 1),
-             content:   d.content,
-             citations: [x IN rawCites WHERE x IS NOT NULL],
-             sourcedFrom: CASE WHEN from IS NULL THEN NULL ELSE {
-               id:             from.id,
-               title:          from.title,
-               url:             from.url,
-               authorFreeText: from.authorFreeText,
-               license:        from.license,
-               attribution:    from.attribution
-             } END
-           } END AS section
-      WITH i, collect(section) AS rawSections
-      RETURN i.slug AS targetSlug,
-             i.title AS targetName,
-             i.date AS startDate,
-             NULL AS endDate,
-             [x IN rawSections WHERE x IS NOT NULL] AS sections
-      ORDER BY startDate IS NULL, startDate, targetName
-    `, { slug: personSlug })
+    const rows = await readQuery<EntryRow>('relation.personIncidents', { slug: personSlug })
     return rows.map(r => rowToEntry(r, { includeRole: false, includePassed: false }))
   },
   async saveEntries(personSlug, entries) {
@@ -315,51 +202,9 @@ export const IncidentStrategy: RelationStrategy = {
  * to that person.
  */
 export const OperationStrategy: RelationStrategy = {
-  async fetchTargets(): Promise<RelationTarget[]> {
-    const rows = await neo4jQuery<{ slug: string; name: string }>(`
-      MATCH (op:Operation)
-      RETURN op.slug AS slug, op.codeName AS name
-      ORDER BY op.codeName
-    `)
-    return rows
-  },
+  fetchTargets: pickerTargets('picker.operations'),
   async fetchEntries(personSlug) {
-    const rows = await neo4jQuery<EntryRow>(`
-      MATCH (p:Person {slug: $slug})-[:PARTICIPATED_IN]->(op:Operation)
-      OPTIONAL MATCH (p)-[:HAS_OPERATION_NOTE]->(d:Description)-[:ABOUT_OPERATION]->(op)
-      OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
-      WITH p, op, d, from
-      OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
-      WITH p, op, d, from,
-           collect(CASE WHEN src IS NULL THEN NULL ELSE {
-             inline:       coalesce(cites.inline, false),
-             sourceId:     src.id,
-             sourceTitle:  src.title,
-             sourceUrl:    src.url,
-             sourceAuthor: src.authorFreeText
-           } END) AS rawCites
-      WITH op, d, from,
-           CASE WHEN d IS NULL THEN NULL ELSE {
-             order:     coalesce(d.order, 1),
-             content:   d.content,
-             citations: [x IN rawCites WHERE x IS NOT NULL],
-             sourcedFrom: CASE WHEN from IS NULL THEN NULL ELSE {
-               id:             from.id,
-               title:          from.title,
-               url:             from.url,
-               authorFreeText: from.authorFreeText,
-               license:        from.license,
-               attribution:    from.attribution
-             } END
-           } END AS section
-      WITH op, collect(section) AS rawSections
-      RETURN op.slug AS targetSlug,
-             op.codeName AS targetName,
-             coalesce(op.date, op.startDate) AS startDate,
-             op.endDate AS endDate,
-             [x IN rawSections WHERE x IS NOT NULL] AS sections
-      ORDER BY coalesce(startDate, endDate) IS NULL, coalesce(startDate, endDate), targetName
-    `, { slug: personSlug })
+    const rows = await readQuery<EntryRow>('relation.personOperations', { slug: personSlug })
     return rows.map(r => rowToEntry(r, { includeRole: false, includePassed: false }))
   },
   async saveEntries(personSlug, entries) {
@@ -405,49 +250,9 @@ function personRowToEntry(r: PersonEntryRow): RelationEntry {
 }
 
 export const PersonInvolvementStrategy: RelationStrategy = {
-  async fetchTargets(): Promise<RelationTarget[]> {
-    const rows = await neo4jQuery<{ slug: string; name: string }>(`
-      MATCH (p:Person)
-      RETURN p.slug AS slug,
-             p.canonicalName + CASE WHEN p.birthYear IS NOT NULL THEN ' (' + toString(p.birthYear) + ')' ELSE '' END AS name
-      ORDER BY p.canonicalName
-    `)
-    return rows
-  },
+  fetchTargets: pickerTargets('picker.persons'),
   async fetchEntries(incidentSlug) {
-    const rows = await neo4jQuery<PersonEntryRow>(`
-      MATCH (p:Person)-[r:INVOLVED_IN]->(i:Incident {slug: $slug})
-      OPTIONAL MATCH (p)-[:HAS_INCIDENT_NOTE]->(d:Description)-[:ABOUT_INCIDENT]->(i)
-      OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
-      WITH p, r.order AS pos, d, from
-      OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
-      WITH p, pos, d, from,
-           collect(CASE WHEN src IS NULL THEN NULL ELSE {
-             inline:       coalesce(cites.inline, false),
-             sourceId:     src.id,
-             sourceTitle:  src.title,
-             sourceUrl:    src.url,
-             sourceAuthor: src.authorFreeText
-           } END) AS rawCites
-      WITH p, pos, d, from,
-           CASE WHEN d IS NULL THEN NULL ELSE {
-             order:     coalesce(d.order, 1),
-             content:   d.content,
-             citations: [x IN rawCites WHERE x IS NOT NULL],
-             sourcedFrom: CASE WHEN from IS NULL THEN NULL ELSE {
-               id:             from.id,
-               title:          from.title,
-               url:             from.url,
-               authorFreeText: from.authorFreeText,
-               license:        from.license,
-               attribution:    from.attribution
-             } END
-           } END AS section
-      WITH p, pos, collect(section) AS rawSections
-      RETURN p.slug AS targetSlug, p.canonicalName AS targetName,
-             [x IN rawSections WHERE x IS NOT NULL] AS sections
-      ORDER BY coalesce(pos, 999), targetName
-    `, { slug: incidentSlug })
+    const rows = await readQuery<PersonEntryRow>('relation.incidentPersons', { slug: incidentSlug })
     return rows.map(personRowToEntry)
   },
   async saveEntries(incidentSlug, entries) {
@@ -498,39 +303,7 @@ export const PersonInvolvementStrategy: RelationStrategy = {
 export const PersonParticipationStrategy: RelationStrategy = {
   fetchTargets: () => PersonInvolvementStrategy.fetchTargets(),
   async fetchEntries(operationSlug) {
-    const rows = await neo4jQuery<PersonEntryRow>(`
-      MATCH (p:Person)-[r:PARTICIPATED_IN]->(op:Operation {slug: $slug})
-      OPTIONAL MATCH (p)-[:HAS_OPERATION_NOTE]->(d:Description)-[:ABOUT_OPERATION]->(op)
-      OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
-      WITH p, r.order AS pos, d, from
-      OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
-      WITH p, pos, d, from,
-           collect(CASE WHEN src IS NULL THEN NULL ELSE {
-             inline:       coalesce(cites.inline, false),
-             sourceId:     src.id,
-             sourceTitle:  src.title,
-             sourceUrl:    src.url,
-             sourceAuthor: src.authorFreeText
-           } END) AS rawCites
-      WITH p, pos, d, from,
-           CASE WHEN d IS NULL THEN NULL ELSE {
-             order:     coalesce(d.order, 1),
-             content:   d.content,
-             citations: [x IN rawCites WHERE x IS NOT NULL],
-             sourcedFrom: CASE WHEN from IS NULL THEN NULL ELSE {
-               id:             from.id,
-               title:          from.title,
-               url:             from.url,
-               authorFreeText: from.authorFreeText,
-               license:        from.license,
-               attribution:    from.attribution
-             } END
-           } END AS section
-      WITH p, pos, collect(section) AS rawSections
-      RETURN p.slug AS targetSlug, p.canonicalName AS targetName,
-             [x IN rawSections WHERE x IS NOT NULL] AS sections
-      ORDER BY coalesce(pos, 999), targetName
-    `, { slug: operationSlug })
+    const rows = await readQuery<PersonEntryRow>('relation.operationPersons', { slug: operationSlug })
     return rows.map(personRowToEntry)
   },
   async saveEntries(operationSlug, entries) {
@@ -575,7 +348,7 @@ function personMemberRowToEntry(r: PersonMemberRow): RelationEntry {
 export const UnitMembersStrategy: RelationStrategy = {
   fetchTargets: () => PersonInvolvementStrategy.fetchTargets(),
   async fetchEntries(unitSlug) {
-    const rows = await neo4jQuery<PersonMemberRow>(UNIT_MEMBERS_QUERY, { slug: unitSlug })
+    const rows = await readQuery<PersonMemberRow>('relation.unitMembers', { slug: unitSlug })
     return rows.map(personMemberRowToEntry)
   },
   async saveEntries(unitSlug, entries) {
@@ -628,7 +401,7 @@ function personAttendeeRowToEntry(r: PersonAttendeeRow): RelationEntry {
 export const UnitAttendeesStrategy: RelationStrategy = {
   fetchTargets: () => PersonInvolvementStrategy.fetchTargets(),
   async fetchEntries(unitSlug) {
-    const rows = await neo4jQuery<PersonAttendeeRow>(UNIT_ATTENDEES_QUERY, { slug: unitSlug })
+    const rows = await readQuery<PersonAttendeeRow>('relation.unitAttendees', { slug: unitSlug })
     return rows.map(personAttendeeRowToEntry)
   },
   async saveEntries(unitSlug, entries) {
@@ -679,61 +452,17 @@ function hierarchyRowToEntry(r: HierarchyRow): RelationEntry {
   }
 }
 
-async function fetchIncidentOptions(): Promise<RelationTarget[]> {
-  const rows = await neo4jQuery<{ slug: string; name: string }>(`
-    MATCH (i:Incident)
-    RETURN i.slug AS slug,
-           i.title + CASE WHEN i.date IS NOT NULL THEN ' · ' + i.date ELSE '' END AS name
-    ORDER BY i.date DESC, i.title
-  `)
-  return rows
-}
+const fetchIncidentOptions = pickerTargets('picker.incidents')
 
-async function fetchOperationOptions(): Promise<RelationTarget[]> {
-  const rows = await neo4jQuery<{ slug: string; name: string }>(`
-    MATCH (op:Operation)
-    RETURN op.slug AS slug, op.codeName AS name
-    ORDER BY op.codeName
-  `)
-  return rows
-}
+const fetchOperationOptions = pickerTargets('picker.operations')
 
-async function fetchOrganizationOptions(): Promise<RelationTarget[]> {
-  const rows = await neo4jQuery<{ slug: string; name: string }>(`
-    MATCH (o:Organization)
-    RETURN o.slug AS slug, o.canonicalName AS name
-    ORDER BY o.canonicalName
-  `)
-  return rows
-}
+const fetchOrganizationOptions = pickerTargets('picker.organizations')
 
-async function fetchUnitOptions(): Promise<RelationTarget[]> {
-  const rows = await neo4jQuery<{ slug: string; name: string }>(`
-    MATCH (u:Unit)
-    RETURN u.slug AS slug, u.canonicalName AS name
-    ORDER BY u.canonicalName
-  `)
-  return rows
-}
+const fetchUnitOptions = pickerTargets('picker.units')
 
-async function fetchLocationOptions(): Promise<RelationTarget[]> {
-  const rows = await neo4jQuery<{ slug: string; name: string }>(`
-    MATCH (l:Location)
-    RETURN l.slug AS slug, coalesce(l.canonicalName, l.title) AS name
-    ORDER BY name
-  `)
-  return rows
-}
+const fetchLocationOptions = pickerTargets('picker.locations')
 
-async function fetchStationOptions(): Promise<RelationTarget[]> {
-  const rows = await neo4jQuery<RelationTarget>(`
-    MATCH (s:Station)
-    RETURN s.slug AS slug, coalesce(s.canonicalName, s.title) AS name,
-           [(s)-[:HAS_NAME]->(n:Name) | n.value] AS aliases
-    ORDER BY name
-  `)
-  return rows
-}
+const fetchStationOptions = pickerTargets('picker.stations')
 
 /**
  * Single-target edge strategy factory. Used for all six location/station
@@ -747,7 +476,7 @@ async function fetchStationOptions(): Promise<RelationTarget[]> {
  */
 function singleEdgeStrategy(opts: {
   fetchTargets: () => Promise<RelationTarget[]>
-  matchClause:  (slug: string) => string  // returns full Cypher with `target` props selected
+  query:        string  // the named query that reads the slot (`relation.operationFromLocation`, …)
   endpointPath: (parentSlug: string) => string
   bodyField:    'locationSlug' | 'stationSlug'
   routePrefix:  string
@@ -755,7 +484,7 @@ function singleEdgeStrategy(opts: {
   return {
     fetchTargets: opts.fetchTargets,
     async fetchEntries(parentSlug) {
-      const rows = await neo4jQuery<HierarchyRow>(opts.matchClause(parentSlug), { slug: parentSlug })
+      const rows = await readQuery<HierarchyRow>(opts.query, { slug: parentSlug })
       return rows.map(hierarchyRowToEntry)
     },
     async saveEntries(parentSlug, entries) {
@@ -779,11 +508,7 @@ function singleEdgeStrategy(opts: {
 
 export const OperationFromLocationStrategy = singleEdgeStrategy({
   fetchTargets: fetchLocationOptions,
-  matchClause:  () => `
-    MATCH (op:Operation {slug: $slug})-[:FROM]->(l:Location)
-    RETURN l.slug AS targetSlug, coalesce(l.canonicalName, l.title) AS targetName
-    LIMIT 1
-  `,
+  query:        'relation.operationFromLocation',
   endpointPath: s => `/api/admin/operation/${encodeURIComponent(s)}/from-location`,
   bodyField:    'locationSlug',
   routePrefix:  '/location',
@@ -791,11 +516,7 @@ export const OperationFromLocationStrategy = singleEdgeStrategy({
 
 export const OperationToLocationStrategy = singleEdgeStrategy({
   fetchTargets: fetchLocationOptions,
-  matchClause:  () => `
-    MATCH (op:Operation {slug: $slug})-[:TO]->(l:Location)
-    RETURN l.slug AS targetSlug, coalesce(l.canonicalName, l.title) AS targetName
-    LIMIT 1
-  `,
+  query:        'relation.operationToLocation',
   endpointPath: s => `/api/admin/operation/${encodeURIComponent(s)}/to-location`,
   bodyField:    'locationSlug',
   routePrefix:  '/location',
@@ -803,11 +524,7 @@ export const OperationToLocationStrategy = singleEdgeStrategy({
 
 export const OperationFromStationStrategy = singleEdgeStrategy({
   fetchTargets: fetchStationOptions,
-  matchClause:  () => `
-    MATCH (op:Operation {slug: $slug})-[:FROM_STATION]->(s:Station)
-    RETURN s.slug AS targetSlug, coalesce(s.canonicalName, s.title) AS targetName
-    LIMIT 1
-  `,
+  query:        'relation.operationFromStation',
   endpointPath: s => `/api/admin/operation/${encodeURIComponent(s)}/from-station`,
   bodyField:    'stationSlug',
   routePrefix:  '/station',
@@ -815,11 +532,7 @@ export const OperationFromStationStrategy = singleEdgeStrategy({
 
 export const OperationToStationStrategy = singleEdgeStrategy({
   fetchTargets: fetchStationOptions,
-  matchClause:  () => `
-    MATCH (op:Operation {slug: $slug})-[:TO_STATION]->(s:Station)
-    RETURN s.slug AS targetSlug, coalesce(s.canonicalName, s.title) AS targetName
-    LIMIT 1
-  `,
+  query:        'relation.operationToStation',
   endpointPath: s => `/api/admin/operation/${encodeURIComponent(s)}/to-station`,
   bodyField:    'stationSlug',
   routePrefix:  '/station',
@@ -829,11 +542,7 @@ export const OperationToStationStrategy = singleEdgeStrategy({
 
 export const IncidentAtLocationStrategy = singleEdgeStrategy({
   fetchTargets: fetchLocationOptions,
-  matchClause:  () => `
-    MATCH (i:Incident {slug: $slug})-[:AT]->(l:Location)
-    RETURN l.slug AS targetSlug, coalesce(l.canonicalName, l.title) AS targetName
-    LIMIT 1
-  `,
+  query:        'relation.incidentAtLocation',
   endpointPath: s => `/api/admin/incident/${encodeURIComponent(s)}/at-location`,
   bodyField:    'locationSlug',
   routePrefix:  '/location',
@@ -841,11 +550,7 @@ export const IncidentAtLocationStrategy = singleEdgeStrategy({
 
 export const IncidentAtStationStrategy = singleEdgeStrategy({
   fetchTargets: fetchStationOptions,
-  matchClause:  () => `
-    MATCH (i:Incident {slug: $slug})-[:AT_STATION]->(s:Station)
-    RETURN s.slug AS targetSlug, coalesce(s.canonicalName, s.title) AS targetName
-    LIMIT 1
-  `,
+  query:        'relation.incidentAtStation',
   endpointPath: s => `/api/admin/incident/${encodeURIComponent(s)}/at-station`,
   bodyField:    'stationSlug',
   routePrefix:  '/station',
@@ -855,11 +560,7 @@ export const IncidentAtStationStrategy = singleEdgeStrategy({
 export const SubIncidentsStrategy: RelationStrategy = {
   fetchTargets: fetchIncidentOptions,
   async fetchEntries(parentSlug) {
-    const rows = await neo4jQuery<HierarchyRow>(`
-      MATCH (parent:Incident {slug: $slug})-[:RELATED_TO {kind:'contains'}]->(child:Incident)
-      RETURN child.slug AS targetSlug, child.title AS targetName
-      ORDER BY targetName
-    `, { slug: parentSlug })
+    const rows = await readQuery<HierarchyRow>('relation.subIncidents', { slug: parentSlug })
     return rows.map(hierarchyRowToEntry)
   },
   async saveEntries(parentSlug, entries) {
@@ -881,11 +582,7 @@ export const SubIncidentsStrategy: RelationStrategy = {
 export const SubOperationsStrategy: RelationStrategy = {
   fetchTargets: fetchOperationOptions,
   async fetchEntries(parentSlug) {
-    const rows = await neo4jQuery<HierarchyRow>(`
-      MATCH (parent:Operation {slug: $slug})-[:RELATED_TO {kind:'contains'}]->(child:Operation)
-      RETURN child.slug AS targetSlug, child.codeName AS targetName
-      ORDER BY targetName
-    `, { slug: parentSlug })
+    const rows = await readQuery<HierarchyRow>('relation.subOperations', { slug: parentSlug })
     return rows.map(hierarchyRowToEntry)
   },
   async saveEntries(parentSlug, entries) {
@@ -907,12 +604,7 @@ export const SubOperationsStrategy: RelationStrategy = {
 export const OperationIncidentsStrategy: RelationStrategy = {
   fetchTargets: fetchIncidentOptions,
   async fetchEntries(operationSlug) {
-    const rows = await neo4jQuery<HierarchyRow>(`
-      MATCH (op:Operation {slug: $slug})-[:RELATED_TO {kind:'contains'}]->(i:Incident)
-      RETURN i.slug AS targetSlug,
-             i.title + CASE WHEN i.date IS NOT NULL THEN ' · ' + i.date ELSE '' END AS targetName
-      ORDER BY i.date, targetName
-    `, { slug: operationSlug })
+    const rows = await readQuery<HierarchyRow>('relation.operationIncidents', { slug: operationSlug })
     return rows.map(hierarchyRowToEntry)
   },
   async saveEntries(operationSlug, entries) {
@@ -939,11 +631,7 @@ export const OperationIncidentsStrategy: RelationStrategy = {
 export const IncidentInOperationStrategy: RelationStrategy = {
   fetchTargets: fetchOperationOptions,
   async fetchEntries(incidentSlug) {
-    const rows = await neo4jQuery<HierarchyRow>(`
-      MATCH (op:Operation)-[:RELATED_TO {kind:'contains'}]->(i:Incident {slug: $slug})
-      RETURN op.slug AS targetSlug, op.codeName AS targetName
-      LIMIT 1
-    `, { slug: incidentSlug })
+    const rows = await readQuery<HierarchyRow>('relation.incidentOperation', { slug: incidentSlug })
     return rows.map(hierarchyRowToEntry)
   },
   async saveEntries(incidentSlug, entries) {
@@ -969,11 +657,7 @@ export const IncidentInOperationStrategy: RelationStrategy = {
 export const OperationOrganizationsStrategy: RelationStrategy = {
   fetchTargets: fetchOrganizationOptions,
   async fetchEntries(operationSlug) {
-    const rows = await neo4jQuery<HierarchyRow>(`
-      MATCH (op:Operation {slug: $slug})-[:ORCHESTRATED_BY]->(o:Organization)
-      RETURN o.slug AS targetSlug, o.canonicalName AS targetName
-      ORDER BY targetName
-    `, { slug: operationSlug })
+    const rows = await readQuery<HierarchyRow>('relation.operationOrganizations', { slug: operationSlug })
     return rows.map(hierarchyRowToEntry)
   },
   async saveEntries(operationSlug, entries) {
@@ -998,11 +682,7 @@ export const OperationOrganizationsStrategy: RelationStrategy = {
 export const OutlineMentionsStrategy: RelationStrategy = {
   fetchTargets: () => PersonInvolvementStrategy.fetchTargets(),
   async fetchEntries(outlineSlug) {
-    const rows = await neo4jQuery<HierarchyRow>(`
-      MATCH (:Outline {slug: $slug})-[:MENTIONS]->(p:Person)
-      RETURN p.slug AS targetSlug, p.canonicalName AS targetName
-      ORDER BY targetName
-    `, { slug: outlineSlug })
+    const rows = await readQuery<HierarchyRow>('relation.outlineMentions', { slug: outlineSlug })
     return rows.map(hierarchyRowToEntry)
   },
   async saveEntries(outlineSlug, entries) {
@@ -1029,11 +709,7 @@ export const OutlineMentionsStrategy: RelationStrategy = {
 export const OperationUnitsStrategy: RelationStrategy = {
   fetchTargets: fetchUnitOptions,
   async fetchEntries(operationSlug) {
-    const rows = await neo4jQuery<HierarchyRow>(`
-      MATCH (u:Unit)-[:PARTICIPATED_IN]->(op:Operation {slug: $slug})
-      RETURN u.slug AS targetSlug, u.canonicalName AS targetName
-      ORDER BY targetName
-    `, { slug: operationSlug })
+    const rows = await readQuery<HierarchyRow>('relation.operationUnits', { slug: operationSlug })
     return rows.map(hierarchyRowToEntry)
   },
   async saveEntries(operationSlug, entries) {
@@ -1056,18 +732,12 @@ export const OperationUnitsStrategy: RelationStrategy = {
  * Operation or Incident via (event)-[:USED]->(Transport). Same slot for
  * both kinds; the endpoint matches either label.
  */
-async function fetchTransportOptions(): Promise<RelationTarget[]> {
-  return neo4jQuery<RelationTarget>(`
-    MATCH (t:Transport)
-    RETURN t.slug AS slug, coalesce(t.canonicalName, t.name) AS name
-    ORDER BY name
-  `)
-}
+const fetchTransportOptions = pickerTargets('picker.transport')
 
 export const EventTransportStrategy: RelationStrategy = {
   fetchTargets: fetchTransportOptions,
   async fetchEntries(eventSlug) {
-    const rows = await neo4jQuery<HierarchyRow>(EVENT_TRANSPORT_QUERY, { slug: eventSlug })
+    const rows = await readQuery<HierarchyRow>('relation.eventTransport', { slug: eventSlug })
     return rows.map(hierarchyRowToEntry)
   },
   async saveEntries(eventSlug, entries) {
@@ -1117,16 +787,9 @@ function unitPartOfRowToEntry(r: UnitPartOfRow): RelationEntry {
 }
 
 export const OrganizationUnitsStrategy: RelationStrategy = {
-  async fetchTargets() {
-    const rows = await neo4jQuery<{ slug: string; name: string }>(`
-      MATCH (u:Unit)
-      RETURN u.slug AS slug, u.canonicalName AS name
-      ORDER BY name
-    `)
-    return rows
-  },
+  fetchTargets: pickerTargets('picker.units'),
   async fetchEntries(orgSlug) {
-    const rows = await neo4jQuery<UnitPartOfRow>(ORG_UNITS_QUERY, { slug: orgSlug })
+    const rows = await readQuery<UnitPartOfRow>('relation.organizationUnits', { slug: orgSlug })
     return rows.map(unitPartOfRowToEntry)
   },
   async saveEntries(orgSlug, entries) {
@@ -1183,20 +846,9 @@ export const OrganizationUnitsStrategy: RelationStrategy = {
 async function noteIsNoop(): Promise<void> { /* no description note on these edges */ }
 
 export const OrgOperationsStrategy: RelationStrategy = {
-  async fetchTargets() {
-    const rows = await neo4jQuery<{ slug: string; name: string }>(`
-      MATCH (op:Operation)
-      RETURN op.slug AS slug, op.codeName AS name
-      ORDER BY op.codeName
-    `)
-    return rows
-  },
+  fetchTargets: pickerTargets('picker.operations'),
   async fetchEntries(orgSlug) {
-    const rows = await neo4jQuery<{ targetSlug: string; targetName: string; startDate: string | null; endDate: string | null }>(`
-      MATCH (op:Operation)-[:ORCHESTRATED_BY]->(o:Organization {slug: $slug})
-      RETURN op.slug AS targetSlug, op.codeName AS targetName, coalesce(op.date, op.startDate) AS startDate, op.endDate AS endDate
-      ORDER BY coalesce(startDate, endDate) IS NULL, coalesce(startDate, endDate), targetName
-    `, { slug: orgSlug })
+    const rows = await readQuery<{ targetSlug: string; targetName: string; startDate: string | null; endDate: string | null }>('relation.organizationOperations', { slug: orgSlug })
     return rows.map(r => ({
       targetSlug:     r.targetSlug,
       targetName:     r.targetName,
@@ -1224,21 +876,9 @@ export const OrgOperationsStrategy: RelationStrategy = {
 }
 
 export const OrgIncidentsStrategy: RelationStrategy = {
-  async fetchTargets() {
-    const rows = await neo4jQuery<{ slug: string; name: string }>(`
-      MATCH (i:Incident)
-      RETURN i.slug AS slug,
-             i.title + CASE WHEN i.date IS NOT NULL THEN ' · ' + i.date ELSE '' END AS name
-      ORDER BY i.date DESC, i.title
-    `)
-    return rows
-  },
+  fetchTargets: pickerTargets('picker.incidents'),
   async fetchEntries(orgSlug) {
-    const rows = await neo4jQuery<{ targetSlug: string; targetName: string; date: string | null }>(`
-      MATCH (i:Incident)-[:ORCHESTRATED_BY]->(o:Organization {slug: $slug})
-      RETURN i.slug AS targetSlug, i.title AS targetName, i.date AS date
-      ORDER BY date IS NULL, date, targetName
-    `, { slug: orgSlug })
+    const rows = await readQuery<{ targetSlug: string; targetName: string; date: string | null }>('relation.organizationIncidents', { slug: orgSlug })
     return rows.map(r => ({
       targetSlug:     r.targetSlug,
       targetName:     r.targetName,
@@ -1271,19 +911,9 @@ export const OrgIncidentsStrategy: RelationStrategy = {
  * (the endpoint clears edges either way before recreating).
  */
 export const EquipmentPairedStrategy: RelationStrategy = {
-  async fetchTargets() {
-    return neo4jQuery<RelationTarget>(`
-      MATCH (e:EquipmentType) WHERE e.slug IS NOT NULL
-      RETURN e.slug AS slug, trim(e.canonicalName) AS name
-      ORDER BY name
-    `)
-  },
+  fetchTargets: pickerTargets('picker.equipment'),
   async fetchEntries(parentSlug) {
-    const rows = await neo4jQuery<HierarchyRow>(`
-      MATCH (:EquipmentType {slug: $slug})-[:PAIRED_WITH]-(other:EquipmentType)
-      RETURN DISTINCT other.slug AS targetSlug, trim(other.canonicalName) AS targetName
-      ORDER BY targetName
-    `, { slug: parentSlug })
+    const rows = await readQuery<HierarchyRow>('relation.equipmentPaired', { slug: parentSlug })
     return rows.map(hierarchyRowToEntry)
   },
   async saveEntries(parentSlug, entries) {

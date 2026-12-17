@@ -1,8 +1,8 @@
 # Named queries — the server owns the browser's reads
 
 Named queries (#371), built first for Source and Article in #377 (registry skeleton and one pattern view). Part of the
-draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `unit.*`, `organization.*`, `event.*`, `transport.*`, `equipment.*`, `location.*`, `station.*`, `outline.*`, `registre.*`, `sitecache.*`, `eventlist.*`, `eventday.*`, `page.*`, `role.*` and `entityname.*`; the rest of the site's reads move area by area
-(#383, #384) and the free-form endpoint goes in #382.** The last section is the how-to.
+draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `unit.*`, `organization.*`, `event.*`, `transport.*`, `equipment.*`, `location.*`, `station.*`, `outline.*`, `registre.*`, `sitecache.*`, `eventlist.*`, `eventday.*`, `page.*`, `role.*`, `entityname.*`, `relation.*` and `picker.*`; the rest of the site's reads move area by area
+(#384, the slug resolver) and the free-form endpoint goes in #382.** The last section is the how-to.
 
 ---
 
@@ -247,7 +247,29 @@ none, so one stored list would carry an editor's drafts to a visitor on the same
 - The old key `v19-station-names` held one list for everyone, written by whoever opened the app. An editor's device may hold
   drafts in it, so it is deleted on start, not read.
 
-Left: every other site (#383, #384), removing the free-form endpoint (#382), the `state` property and its backfill
+Built in #383: `relation.ts` (the 32 lists the detail pages show for an entity's links, and the editors start from: a person's
+memberships, courses, incidents, operations, stays and rank history; the people, units and operations of a unit, a course
+and an organization; the people, sub-events, organizations, units, six place slots, transport and crew of an event;
+outline mentions, equipment pairs, crew of a transport, the people of a place) and `picker.ts` (the 13 lists an editor
+chooses a target from). The edge, the note edge and the label of every list are written in the file, one query each; a
+builder (`withNotes`) writes the note, its citations and its sourced-from Source once, and puts `visible()` on each Source.
+`relation.*` is **public**, not editor: the detail pages read the same lists for a visitor, and a link to a draft entity is
+left out for a visitor (decision 3 below). `picker.*` is **editor only**. `orderedMemberQueries.ts` and the Cypher of the
+strategies are gone from `src/`; `member-order`, `event-transport-order` and `event-people-list` run the registry's queries.
+
+### The pickers are not fetched for a visitor
+
+Every detail page used to load the picker lists with its data, for everyone: a visitor opening a person page downloaded every
+incident, operation, unit and person. `fetchTargets` of every strategy is now `pickerTargets('picker.<what>')`
+(`src/components/relation/editorTargets.ts`): it waits for `/auth/me` and, for anyone but an editor or an admin, returns an
+empty list without a request. An editor still gets the lists on every page load; someone who signs in without changing page has
+empty pickers until they navigate. The recorder (`record-fixtures.ts`) sends a short admin token, signed with the local
+`SESSION_SECRET`, with the named queries of its edit-mode pass: the server answers a picker for a signed-in editor only, and the
+stand-in admin of the page exists in the browser alone.
+
+The slug resolver (`utils/slugResolver.ts`, used by `useEventsContext`) still sends its own Cypher; it is a public read of its own.
+
+Left: every other site (#384), removing the free-form endpoint (#382), the `state` property and its backfill
 (#372), the buttons (#373), the sitemap and caches (#374).
 
 ---

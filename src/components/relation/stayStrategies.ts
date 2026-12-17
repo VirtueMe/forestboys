@@ -9,23 +9,15 @@
  * `targetSlug` is `<kind>:<slug>`.
  */
 
-import { neo4jQuery } from '@/composables/useNeo4j.ts'
+import { readQuery } from '@/composables/useNeo4j.ts'
 import { usePlaceRoute } from '@/composables/usePlaceRoute.ts'
-import type { RelationEntry, RelationStrategy, RelationTarget } from './RelationStrategy.ts'
-import { edgeEntriesCypher, edgeRowToEntry, saveEdgeEntries, saveEdgeNote, type EdgeEntryRow } from './edgeEntries.ts'
+import type { RelationEntry, RelationStrategy } from './RelationStrategy.ts'
+import { pickerTargets } from './editorTargets.ts'
+import { edgeRowToEntry, saveEdgeEntries, saveEdgeNote, type EdgeEntryRow } from './edgeEntries.ts'
 
 export type PlaceKind = 'location' | 'station'
 
-const PLACE_LABEL: Record<PlaceKind, string> = { location: 'Location', station: 'Station' }
-
 interface StayRow extends EdgeEntryRow { role: string | null }
-
-function staysCypher(match: string, target: string): string {
-  return edgeEntriesCypher({
-    match, noteEdge: 'HAS_STATIONED_NOTE', keyProp: 'stayId',
-    returns: `${target}, r.role AS role, r.startDate AS startDate, r.endDate AS endDate`,
-  })
-}
 
 const rowToEntry = (r: StayRow): RelationEntry => ({ ...edgeRowToEntry(r), role: r.role ?? null })
 
@@ -49,25 +41,9 @@ export function splitPlace(targetSlug: string): { kind: PlaceKind; slug: string 
 
 /** Person → places. Picker lists Locations and Stations, Stations marked. */
 export const PersonStaysStrategy: RelationStrategy = {
-  async fetchTargets() {
-    return neo4jQuery<RelationTarget>(`
-      MATCH (pl) WHERE pl:Location OR pl:Station
-      RETURN CASE WHEN pl:Station THEN 'station:' ELSE 'location:' END + pl.slug AS slug,
-             coalesce(pl.canonicalName, pl.title)
-               + CASE WHEN pl:Station THEN ' (stasjon)' ELSE '' END AS name,
-             [(pl)-[:HAS_NAME]->(n:Name) | n.value] AS aliases
-      ORDER BY name
-    `)
-  },
+  fetchTargets: pickerTargets('picker.places'),
   async fetchEntries(personSlug) {
-    const rows = await neo4jQuery<StayRow>(
-      staysCypher(
-        '(p:Person {slug: $slug})-[r:STATIONED_AT]->(t)',
-        `CASE WHEN t:Station THEN 'station:' ELSE 'location:' END + t.slug AS targetSlug,
-         coalesce(t.canonicalName, t.title) AS targetName`,
-      ),
-      { slug: personSlug },
-    )
+    const rows = await readQuery<StayRow>('relation.personStays', { slug: personSlug })
     return rows.map(rowToEntry)
   },
   saveEntries(personSlug, entries) {
@@ -87,22 +63,9 @@ export const PersonStaysStrategy: RelationStrategy = {
 /** Place → people, for the Location or Station page. */
 export function placeStaysStrategy(kind: PlaceKind): RelationStrategy {
   return {
-    async fetchTargets() {
-      return neo4jQuery<RelationTarget>(`
-        MATCH (p:Person)
-        RETURN p.slug AS slug,
-               p.canonicalName + CASE WHEN p.birthYear IS NOT NULL THEN ' (' + toString(p.birthYear) + ')' ELSE '' END AS name
-        ORDER BY p.canonicalName
-      `)
-    },
+    fetchTargets: pickerTargets('picker.persons'),
     async fetchEntries(placeSlug) {
-      const rows = await neo4jQuery<StayRow>(
-        staysCypher(
-          `(p:Person)-[r:STATIONED_AT]->(t:${PLACE_LABEL[kind]} {slug: $slug})`,
-          'p.slug AS targetSlug, p.canonicalName AS targetName',
-        ),
-        { slug: placeSlug },
-      )
+      const rows = await readQuery<StayRow>(`relation.${kind}Stays`, { slug: placeSlug })
       return rows.map(rowToEntry)
     },
     saveEntries(placeSlug, entries) {

@@ -353,6 +353,912 @@
    "truncatedFrom": 2412
   },
   {
+   "name": "picker.incidents",
+   "params": {},
+   "rows": []
+  },
+  {
+   "name": "picker.locations",
+   "params": {},
+   "rows": [
+    {
+     "slug": "1-fjellbu",
+     "name": "1 Fjellbu"
+    },
+    {
+     "slug": "10-regnbuen",
+     "name": "10 Regnbuen"
+    },
+    {
+     "slug": "11-elgebu",
+     "name": "11 Elgebu"
+    },
+    {
+     "slug": "12-krementsjug",
+     "name": "12 Krementsjug"
+    },
+    {
+     "slug": "13-holmetjernshytta",
+     "name": "13 Holmetjernshytta"
+    },
+    {
+     "slug": "14-eriksbu",
+     "name": "14 Eriksbu"
+    },
+    {
+     "slug": "15-hauketo",
+     "name": "15 Hauketo"
+    },
+    {
+     "slug": "154-chiltern-court-baker-street",
+     "name": "154 Chiltern Court, Baker Street"
+    },
+    {
+     "slug": "16-hakonshallen",
+     "name": "16 Håkonshallen"
+    },
+    {
+     "slug": "17-oskarsborg",
+     "name": "17 Oskarsborg"
+    },
+    {
+     "slug": "17th-oxford-square",
+     "name": "17th Oxford Square"
+    },
+    {
+     "slug": "18-flagstua",
+     "name": "18 Flagstua"
+    },
+    {
+     "slug": "19-putten",
+     "name": "19 Putten"
+    },
+    {
+     "slug": "2-bbb",
+     "name": "2 BBB"
+    },
+    {
+     "slug": "20-kollbu",
+     "name": "20 Kollbu"
+    },
+    {
+     "slug": "21-polan",
+     "name": "21 Polan"
+    },
+    {
+     "slug": "22-lauvkollen",
+     "name": "22 Lauvkollen"
+    },
+    {
+     "slug": "23-bjerkeli-ikke-funnet",
+     "name": "23 Bjerkeli (ikke funnet)"
+    },
+    {
+     "slug": "24-frisko",
+     "name": "24 Frisko"
+    },
+    {
+     "slug": "25-jeger-bu",
+     "name": "25 Jeger bu"
+    },
+    {
+     "slug": "26-fjellsetra",
+     "name": "26 Fjellsetra"
+    },
+    {
+     "slug": "27-holastua",
+     "name": "27 Hølastua"
+    },
+    {
+     "slug": "28-gryte",
+     "name": "28 Gryte"
+    },
+    {
+     "slug": "29-cella",
+     "name": "29 Cella"
+    },
+    {
+     "slug": "3-godly",
+     "name": "3 Godly"
+    }
+   ],
+   "truncatedFrom": 1177
+  },
+  {
+   "name": "picker.operations",
+   "params": {},
+   "rows": [
+    {
+     "slug": "2a-inspeksjon-hele-norge",
+     "name": "2A inspeksjon hele Norge 30/7-24/11-42"
+    },
+    {
+     "slug": "aba-141142",
+     "name": "ABA 141142"
+    },
+    {
+     "slug": "aba-150843",
+     "name": "ABA 150843"
+    },
+    {
+     "slug": "am-001",
+     "name": "AM 001 SOE Operation CHEESE I / FASTING "
+    },
+    {
+     "slug": "am-018",
+     "name": "AM 018 SOE Operation PUFFIN"
+    },
+    {
+     "slug": "am-024",
+     "name": "AM 024 SOE Operation CHAIN"
+    },
+    {
+     "slug": "am-026",
+     "name": "AM 026 SOE Operation GROUSE  I"
+    },
+    {
+     "slug": "am-027",
+     "name": "AM 027 SOE Operation RAVEN A+B"
+    },
+    {
+     "slug": "am-028",
+     "name": "AM 028 SOE Operation COCEREL"
+    },
+    {
+     "slug": "am-029-1",
+     "name": "AM 029 SOE Operation CHEESE 1"
+    },
+    {
+     "slug": "am-029-2",
+     "name": "AM 029 SOE Operation CHEESE 2"
+    },
+    {
+     "slug": "am-029-3",
+     "name": "AM 029 SOE Operation CHEESE 3"
+    },
+    {
+     "slug": "am-033-1",
+     "name": "AM 033 SOE Operation GROUSE II  1"
+    },
+    {
+     "slug": "am-033-2",
+     "name": "AM 033 SOE Operation GROUSE II 2"
+    },
+    {
+     "slug": "am-035-1",
+     "name": "AM 035 SOE Operation GUNNERSIDE 1"
+    },
+    {
+     "slug": "am-035-2",
+     "name": "AM 035 SOE Operation GUNNERSIDE 2"
+    },
+    {
+     "slug": "am-038-1",
+     "name": "AM 038 SOE Operation BITTERN 1"
+    },
+    {
+     "slug": "am-038-2",
+     "name": "AM 038 SOE Operation BITTERN 2"
+    },
+    {
+     "slug": "am-038-3",
+     "name": "AM 038 SOE Operation BITTERN 3"
+    },
+    {
+     "slug": "am-039-1",
+     "name": "AM 039 SOE Operation GANNET 1 Anvil"
+    },
+    {
+     "slug": "am-039-2",
+     "name": "AM 039 SOE Operation GANNET 2 Anvil"
+    },
+    {
+     "slug": "am-039-3",
+     "name": "AM 039 SOE Operation GANNET 3 Anvil"
+    },
+    {
+     "slug": "am-046-1",
+     "name": "AM 046  SOE Operation Chaffinch 1"
+    },
+    {
+     "slug": "am-046-2",
+     "name": "AM 046  SOE Operation Chaffinch 2"
+    },
+    {
+     "slug": "am-048",
+     "name": "AM 048 SOE Operation GANNET I Anvil"
+    },
+    {
+     "slug": "forste-mote-om-mostandsbevegelse-i-london",
+     "name": "Første møte om Motstandsbevegelse i London"
+    }
+   ],
+   "truncatedFrom": 2412
+  },
+  {
+   "name": "picker.organizations",
+   "params": {},
+   "rows": [
+    {
+     "slug": "14-naval-intelligence-dept",
+     "name": "14 Naval Intelligence Dept."
+    },
+    {
+     "slug": "2a",
+     "name": "2A"
+    },
+    {
+     "slug": "avd-d-mi-iv",
+     "name": "Avd D. \"Mi IV\""
+    },
+    {
+     "slug": "boac-balder",
+     "name": "BOAC/BALDER"
+    },
+    {
+     "slug": "british-commandos",
+     "name": "British Commandos"
+    },
+    {
+     "slug": "cohq",
+     "name": "COHQ"
+    },
+    {
+     "slug": "catalina-trafikken",
+     "name": "Catalina trafikken"
+    },
+    {
+     "slug": "regjeringen",
+     "name": "Den norske regjering i London"
+    },
+    {
+     "slug": "fo-iv-mi-4",
+     "name": "FO IV - MI 4"
+    },
+    {
+     "slug": "flyktninger",
+     "name": "Flyktninger"
+    },
+    {
+     "slug": "grupper",
+     "name": "Grupper"
+    },
+    {
+     "slug": "homefleet",
+     "name": "Homefleet"
+    },
+    {
+     "slug": "haeren",
+     "name": "Hæren"
+    },
+    {
+     "slug": "haerens-overkommando-i-london-hok",
+     "name": "Hærens Overkommando i London HOK"
+    },
+    {
+     "slug": "mk-skoyter",
+     "name": "MK Skøyter"
+    },
+    {
+     "slug": "msp-marinens-skoyteavdeling-petershead",
+     "name": "MSP Marinens skøyteavdeling Petershead"
+    },
+    {
+     "slug": "mtb-flaaten",
+     "name": "MTB flåten"
+    },
+    {
+     "slug": "marinen",
+     "name": "Marinen"
+    },
+    {
+     "slug": "milorg",
+     "name": "Milorg"
+    },
+    {
+     "slug": "nniu-norwegian-naval-independent-unit",
+     "name": "NNIU - Norwegian Naval Independent Unit"
+    },
+    {
+     "slug": "norge-i-united-kingdom",
+     "name": "Norge i United Kingdom"
+    },
+    {
+     "slug": "norge",
+     "name": "Norge"
+    },
+    {
+     "slug": "norske-legasjon-stockholm",
+     "name": "Norske Legasjon Stockholm"
+    },
+    {
+     "slug": "nortraship",
+     "name": "Nortraship"
+    },
+    {
+     "slug": "raf",
+     "name": "RAF"
+    }
+   ],
+   "truncatedFrom": 37
+  },
+  {
+   "name": "picker.persons",
+   "params": {},
+   "rows": [
+    {
+     "slug": "1-mekanikar-2-piloter-en-uk-officer-en-britisk-soldat-en-britisk-predikant-og-en-tysk-jode",
+     "name": "1 mekanikar ,2 piloter, en UK Officer, en britisk soldat, en britisk predikant og en tysk Jøde."
+    },
+    {
+     "slug": "1-britiske-soldater",
+     "name": "1 nordmann og 11 britiske soldater"
+    },
+    {
+     "slug": "1-officer-abney",
+     "name": "1. Officer Abney"
+    },
+    {
+     "slug": "1st-officer-campbell",
+     "name": "1. Officer Campbell"
+    },
+    {
+     "slug": "1st-odd-ellies",
+     "name": "1. Officer Ellies"
+    },
+    {
+     "slug": "1st-offiser-fowler",
+     "name": "1. Officer Fowler"
+    },
+    {
+     "slug": "1-officer-lorentzen",
+     "name": "1. Officer Lorentzen"
+    },
+    {
+     "slug": "1st-off-tennyson",
+     "name": "1. Officer Tennyson"
+    },
+    {
+     "slug": "1-officer-thomassen",
+     "name": "1. Officer Thomassen"
+    },
+    {
+     "slug": "10-flyktniner-fra-djupevag-og-3-juletraer",
+     "name": "10 Flyktniner fra Djupevåg og 3 juletrær"
+    },
+    {
+     "slug": "10-norwegian-marine-special-force",
+     "name": "10 Norwegian Marine Special Force"
+    },
+    {
+     "slug": "11-flyktingar-sjøblomsten",
+     "name": "11 flyktingar med MK Sjøblomsten fra Bremanger"
+    },
+    {
+     "slug": "11-flyktningar-mk-skjaergard",
+     "name": "11 flyktningar MK Skjærgard"
+    },
+    {
+     "slug": "11-flyktninger",
+     "name": "11 flyktninger"
+    },
+    {
+     "slug": "11-mann-motig-i",
+     "name": "11 mann MK Motig I"
+    },
+    {
+     "slug": "11-omkomne-war-bride",
+     "name": "11 omkomne \"WAR BRIDE\""
+    },
+    {
+     "slug": "12-flyktningar-med-mk-nor",
+     "name": "12 flyktningar med MK NOR"
+    },
+    {
+     "slug": "12-flyktninger-mk-signal-m-331-a",
+     "name": "12 flyktninger MK SIGNAL M-331-A"
+    },
+    {
+     "slug": "12-flyktninger-med-mk-bofjord",
+     "name": "12 flyktninger med MK Bøfjord"
+    },
+    {
+     "slug": "12-flyktninger-med-mk-traust-stjernen",
+     "name": "12 flyktninger med MK Traust/Stjernen"
+    },
+    {
+     "slug": "13-flyktninger-mk-glinmt",
+     "name": "13 Flyktninger MK GLINMT"
+    },
+    {
+     "slug": "13-flyktninger",
+     "name": "13 Flyktninger"
+    },
+    {
+     "slug": "13-flyktninger-ms-myrland",
+     "name": "13 flyktninger MS MYRLAND"
+    },
+    {
+     "slug": "14-flyktinger-fedje",
+     "name": "14 flyktinger Fedje"
+    },
+    {
+     "slug": "16-totalt-dro-over",
+     "name": "16 totalt dro over"
+    }
+   ],
+   "truncatedFrom": 4314
+  },
+  {
+   "name": "picker.stations",
+   "params": {},
+   "rows": [
+    {
+     "slug": "aberdeen",
+     "name": "Aberdeen",
+     "aliases": []
+    },
+    {
+     "slug": "bromma",
+     "name": "BROMMA",
+     "aliases": []
+    },
+    {
+     "slug": "baltasound",
+     "name": "Baltasound",
+     "aliases": []
+    },
+    {
+     "slug": "buckie",
+     "name": "Buckie",
+     "aliases": []
+    },
+    {
+     "slug": "burghead-shgj",
+     "name": "Burghead SHGJ",
+     "aliases": []
+    },
+    {
+     "slug": "cat-firth-shetland",
+     "name": "Cat Firth Shetland",
+     "aliases": []
+    },
+    {
+     "slug": "cmwtc",
+     "name": "Commando Mountain and Snow Warfare Training Centre (CMWTC)",
+     "aliases": []
+    },
+    {
+     "slug": "dumfries",
+     "name": "Dumfries",
+     "aliases": []
+    },
+    {
+     "slug": "dundee",
+     "name": "Dundee",
+     "aliases": []
+    },
+    {
+     "slug": "dyce-airfied",
+     "name": "Dyce Airfied",
+     "aliases": []
+    },
+    {
+     "slug": "folkskoleseminariet-i-luthagen",
+     "name": "Folkskoleseminariet i Luthagen",
+     "aliases": []
+    },
+    {
+     "slug": "glasgow-port",
+     "name": "Glasgow Port",
+     "aliases": []
+    },
+    {
+     "slug": "great-yarmouth",
+     "name": "Great Yarmouth",
+     "aliases": []
+    },
+    {
+     "slug": "greenock-clyde",
+     "name": "Greenock Clyde",
+     "aliases": []
+    },
+    {
+     "slug": "hms-mantis-lowestoft",
+     "name": "HMS Mantis Lowestoft",
+     "aliases": []
+    },
+    {
+     "slug": "hatfield-house",
+     "name": "Hatfield House",
+     "aliases": []
+    },
+    {
+     "slug": "invergordon",
+     "name": "Invergordon",
+     "aliases": []
+    },
+    {
+     "slug": "kallax-flygplats",
+     "name": "Kallax Flygplats",
+     "aliases": []
+    },
+    {
+     "slug": "knoll-school-camberley-reception-depot-crd",
+     "name": "Knoll School (Camberley Reception Depot (CRD)",
+     "aliases": []
+    },
+    {
+     "slug": "kola-inlet",
+     "name": "Kola Inlet",
+     "aliases": []
+    },
+    {
+     "slug": "laleham-church-farm",
+     "name": "Laleham Church Farm",
+     "aliases": []
+    },
+    {
+     "slug": "larne",
+     "name": "Larne Nord Irland",
+     "aliases": []
+    },
+    {
+     "slug": "lerwick-shgj",
+     "name": "Lerwick SHGJ",
+     "aliases": []
+    },
+    {
+     "slug": "lerwick",
+     "name": "Lerwick",
+     "aliases": []
+    },
+    {
+     "slug": "liverpool",
+     "name": "Liverpool",
+     "aliases": []
+    }
+   ],
+   "truncatedFrom": 180
+  },
+  {
+   "name": "picker.transport",
+   "params": {},
+   "rows": [
+    {
+     "slug": "20-fot-apen-bat",
+     "name": "20 fot åpen båt"
+    },
+    {
+     "slug": "37-fly-reports-all-squadrons",
+     "name": "37 fly REPORTS all Squadrons"
+    },
+    {
+     "slug": "37-fly",
+     "name": "37 fly fra Sqdn: 50-110-114-235-236-248-404"
+    },
+    {
+     "slug": "apostlenes-hester",
+     "name": "Apostlenes hester"
+    },
+    {
+     "slug": "armstrong-whitworth-aw38-whitley-mk-v-g-agcg",
+     "name": "Armstrong Whitworth AW38 Whitley MK V G-AGCG"
+    },
+    {
+     "slug": "armstrong-whitworth-aw38-whitley-mk-v-g-agck",
+     "name": "Armstrong Whitworth AW38 Whitley MK V G-AGCK"
+    },
+    {
+     "slug": "armstrong-whitworth-aw38-whitley-mk-v-g-ageb",
+     "name": "Armstrong Whitworth AW38 Whitley MK V G-AGEB"
+    },
+    {
+     "slug": "armstrong-whitworth-aw38-whitley-mk-v-g-agec",
+     "name": "Armstrong Whitworth AW38 Whitley MK V G-AGEC"
+    },
+    {
+     "slug": "armstrong-whitworth-whitley-mk-v-p5029",
+     "name": "Armstrong Whitworth AW38 Whitley Mk V P5029 E ✬"
+    },
+    {
+     "slug": "armstrong-whitworth-aw38-whitley-mk-v-r6828-ma-r",
+     "name": "Armstrong Whitworth AW38 Whitley Mk V R6828 MA-R"
+    },
+    {
+     "slug": "armstrong-whitworth-aw38-whitley-mk-v-wxxx2-nf",
+     "name": "Armstrong Whitworth AW38 Whitley Mk V Z9125 NF-A ✬"
+    },
+    {
+     "slug": "armstrong-whitworth-aw38-whitley-mk-v-z9158-nf-k",
+     "name": "Armstrong Whitworth AW38 Whitley Mk V Z9158 NF-K ✬"
+    },
+    {
+     "slug": "armstrong-whitworth-whitley-mk-v-z9245",
+     "name": "Armstrong Whitworth AW38 Whitley Mk V Z9245"
+    },
+    {
+     "slug": "armstrong-whitworth-aw38-whitley-mk-v-z9230-nf-n",
+     "name": "Armstrong Whitworth AW38 Whitley Mk. V Z9230 NF-N ✬ ✝"
+    },
+    {
+     "slug": "armstrong-whitworth-aw38-whitley-mk-v-z9275-nf",
+     "name": "Armstrong Whitworth AW38 Whitley Mk. V Z9275 NF-G ✬ ✝"
+    },
+    {
+     "slug": "armstrong-whitworth-aw38-whitley-mk-v-z9287-nf-k",
+     "name": "Armstrong Whitworth AW38 Whitley Mk. V Z9287 NF-K ✬"
+    },
+    {
+     "slug": "armstrong-whitworth-aw38-whitley-v-t4166-nf-r",
+     "name": "Armstrong Whitworth AW38 Whitley V T4166 NF-R ✬ ✝"
+    },
+    {
+     "slug": "armstrong-whitworth-whitley",
+     "name": "Armstrong Whitworth Whitley"
+    },
+    {
+     "slug": "boeing-b-17f-115-bo-flying-fortress-se-bak",
+     "name": "BOEING B-17F-115-BO Flying Fortress SE-BAK"
+    },
+    {
+     "slug": "black-ranger-a163",
+     "name": "Black Ranger A163"
+    },
+    {
+     "slug": "blohm-and-voss-bv-138-seedrache",
+     "name": "Blohm & Voss BV 138 Seedrache"
+    },
+    {
+     "slug": "consolidated-c87-liberator-express",
+     "name": "Consolidated C87 Liberator Express"
+    },
+    {
+     "slug": "consolidated-catalina-i-b-pby-5b-170-fp121-ql-z-jossing",
+     "name": "Consolidated Catalina I B PBY-5B 170 FP121 QL-Z \"Jøssing\""
+    },
+    {
+     "slug": "consolidated-catalina-i-b-pby-5b-170-fp183-vingtor-ii",
+     "name": "Consolidated Catalina I B PBY-5B 170 FP183 3D-D \"Vingtor II\""
+    },
+    {
+     "slug": "consolidated-catalina-i-b-pby-5b-170-fp314-viking",
+     "name": "Consolidated Catalina I B PBY-5B 170 FP314 KK-A \"Viking\""
+    }
+   ],
+   "truncatedFrom": 1127
+  },
+  {
+   "name": "picker.units",
+   "params": {},
+   "rows": [
+    {
+     "slug": "01-sis-xu",
+     "name": "01- SIS-XU"
+    },
+    {
+     "slug": "02-soe",
+     "name": "02-SOE"
+    },
+    {
+     "slug": "06-skoyter-ikke-organisert",
+     "name": "06 Skøyter ikke organisert"
+    },
+    {
+     "slug": "a-u-patrol",
+     "name": "A/U Patrol"
+    },
+    {
+     "slug": "anglo-norwegian-collaboration-committee",
+     "name": "ANGLO-NORWEGIAN COLLABORATION COMMITTEE"
+    },
+    {
+     "slug": "d41-finnmark",
+     "name": "D41-Finnmark"
+    },
+    {
+     "slug": "den-norske-regjering",
+     "name": "Den norske regjering"
+    },
+    {
+     "slug": "flukt",
+     "name": "Flukt"
+    },
+    {
+     "slug": "grupper",
+     "name": "Grupper"
+    },
+    {
+     "slug": "holland",
+     "name": "Holland"
+    },
+    {
+     "slug": "hurtigruten",
+     "name": "Hurtigruten"
+    },
+    {
+     "slug": "linge-course-a",
+     "name": "Kompani Linge — Kurs A"
+    },
+    {
+     "slug": "linge-course-aa",
+     "name": "Kompani Linge — Kurs AA"
+    },
+    {
+     "slug": "linge-course-b",
+     "name": "Kompani Linge — Kurs B"
+    },
+    {
+     "slug": "linge-course-c",
+     "name": "Kompani Linge — Kurs C"
+    },
+    {
+     "slug": "linge-course-cc",
+     "name": "Kompani Linge — Kurs CC"
+    },
+    {
+     "slug": "linge-course-d",
+     "name": "Kompani Linge — Kurs D"
+    },
+    {
+     "slug": "linge-course-dd",
+     "name": "Kompani Linge — Kurs DD"
+    },
+    {
+     "slug": "linge-course-e",
+     "name": "Kompani Linge — Kurs E"
+    },
+    {
+     "slug": "linge-course-ee",
+     "name": "Kompani Linge — Kurs EE"
+    },
+    {
+     "slug": "linge-course-f",
+     "name": "Kompani Linge — Kurs F"
+    },
+    {
+     "slug": "linge-course-fa",
+     "name": "Kompani Linge — Kurs FA"
+    },
+    {
+     "slug": "linge-course-g",
+     "name": "Kompani Linge — Kurs G"
+    },
+    {
+     "slug": "linge-course-h",
+     "name": "Kompani Linge — Kurs H"
+    },
+    {
+     "slug": "linge-course-i",
+     "name": "Kompani Linge — Kurs I"
+    }
+   ],
+   "truncatedFrom": 74
+  },
+  {
+   "name": "relation.eventCrew",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": []
+  },
+  {
+   "name": "relation.eventTransport",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": []
+  },
+  {
+   "name": "relation.operationFromLocation",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": []
+  },
+  {
+   "name": "relation.operationFromStation",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": []
+  },
+  {
+   "name": "relation.operationIncidents",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": []
+  },
+  {
+   "name": "relation.operationOrganizations",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": [
+    {
+     "targetSlug": "norge-i-united-kingdom",
+     "targetName": "Norge i United Kingdom"
+    }
+   ]
+  },
+  {
+   "name": "relation.operationPersons",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": [
+    {
+     "targetSlug": "sverre-midtskau",
+     "targetName": "Sverre Midtskau",
+     "sections": []
+    },
+    {
+     "targetSlug": "gerd-egede-nissen-skuespiller",
+     "targetName": "Gerd Egede Nissen, skuespiller",
+     "sections": []
+    },
+    {
+     "targetSlug": "johan-nordahl-brun-grieg",
+     "targetName": "Johan Nordahl Brun Grieg",
+     "sections": []
+    },
+    {
+     "targetSlug": "martin-jensen-linge",
+     "targetName": "Martin Jensen Linge",
+     "sections": []
+    },
+    {
+     "targetSlug": "unni-diesen-ud",
+     "targetName": "Unni Diesen UD",
+     "sections": []
+    },
+    {
+     "targetSlug": "olav-rytter-nrk",
+     "targetName": "Olav Rytter",
+     "sections": []
+    },
+    {
+     "targetSlug": "eric-colban",
+     "targetName": "Eric Colban Sendemann i London",
+     "sections": []
+    }
+   ]
+  },
+  {
+   "name": "relation.operationToLocation",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": [
+    {
+     "targetSlug": "london-uk",
+     "targetName": "London UK"
+    }
+   ]
+  },
+  {
+   "name": "relation.operationToStation",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": []
+  },
+  {
+   "name": "relation.operationUnits",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": []
+  },
+  {
+   "name": "relation.subOperations",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": []
+  },
+  {
    "name": "role.all",
    "params": {},
    "rows": [
@@ -610,125 +1516,6 @@
    "truncatedFrom": 30
   },
   {
-   "query": "\n      MATCH (e:Operation|Incident {slug: $slug})-[r:USED]->(t:Transport)\n      WITH t, min(coalesce(r.order, 999)) AS pos\n      RETURN t.slug AS targetSlug, coalesce(t.canonicalName, t.name) AS targetName\n      ORDER BY pos, targetName\n",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": []
-  },
-  {
-   "query": "\n    MATCH (i:Incident)\n    RETURN i.slug AS slug,\n           i.title + CASE WHEN i.date IS NOT NULL THEN ' · ' + i.date ELSE '' END AS name\n    ORDER BY i.date DESC, i.title\n  ",
-   "params": {},
-   "rows": []
-  },
-  {
-   "query": "\n    MATCH (l:Location)\n    RETURN l.slug AS slug, coalesce(l.canonicalName, l.title) AS name\n    ORDER BY name\n  ",
-   "params": {},
-   "rows": [
-    {
-     "slug": "1-fjellbu",
-     "name": "1 Fjellbu"
-    },
-    {
-     "slug": "10-regnbuen",
-     "name": "10 Regnbuen"
-    },
-    {
-     "slug": "11-elgebu",
-     "name": "11 Elgebu"
-    },
-    {
-     "slug": "12-krementsjug",
-     "name": "12 Krementsjug"
-    },
-    {
-     "slug": "13-holmetjernshytta",
-     "name": "13 Holmetjernshytta"
-    },
-    {
-     "slug": "14-eriksbu",
-     "name": "14 Eriksbu"
-    },
-    {
-     "slug": "15-hauketo",
-     "name": "15 Hauketo"
-    },
-    {
-     "slug": "154-chiltern-court-baker-street",
-     "name": "154 Chiltern Court, Baker Street"
-    },
-    {
-     "slug": "16-hakonshallen",
-     "name": "16 Håkonshallen"
-    },
-    {
-     "slug": "17-oskarsborg",
-     "name": "17 Oskarsborg"
-    },
-    {
-     "slug": "17th-oxford-square",
-     "name": "17th Oxford Square"
-    },
-    {
-     "slug": "18-flagstua",
-     "name": "18 Flagstua"
-    },
-    {
-     "slug": "19-putten",
-     "name": "19 Putten"
-    },
-    {
-     "slug": "2-bbb",
-     "name": "2 BBB"
-    },
-    {
-     "slug": "20-kollbu",
-     "name": "20 Kollbu"
-    },
-    {
-     "slug": "21-polan",
-     "name": "21 Polan"
-    },
-    {
-     "slug": "22-lauvkollen",
-     "name": "22 Lauvkollen"
-    },
-    {
-     "slug": "23-bjerkeli-ikke-funnet",
-     "name": "23 Bjerkeli (ikke funnet)"
-    },
-    {
-     "slug": "24-frisko",
-     "name": "24 Frisko"
-    },
-    {
-     "slug": "25-jeger-bu",
-     "name": "25 Jeger bu"
-    },
-    {
-     "slug": "26-fjellsetra",
-     "name": "26 Fjellsetra"
-    },
-    {
-     "slug": "27-holastua",
-     "name": "27 Hølastua"
-    },
-    {
-     "slug": "28-gryte",
-     "name": "28 Gryte"
-    },
-    {
-     "slug": "29-cella",
-     "name": "29 Cella"
-    },
-    {
-     "slug": "3-godly",
-     "name": "3 Godly"
-    }
-   ],
-   "truncatedFrom": 1177
-  },
-  {
    "query": "\n  MATCH (n) WHERE n.slug IS NOT NULL AND (n:Operation OR n:Incident OR n:Person OR n:Location OR n:Transport OR n:Station OR n:Outline OR n:Organization OR n:EquipmentType)\n    AND (n.slug = $exact OR toLower(replace(replace(replace(replace(replace(n.slug, '-', ''), ' ', ''), '_', ''), '.', ''), '/', '')) IN $keys)\n  RETURN labels(n)[0] AS label, n.slug AS slug, null AS target\n  LIMIT 40\n  UNION\n  MATCH (a:SlugAlias)-[:ALIAS_OF]->(n) WHERE a.slug = $exact\n  RETURN labels(n)[0] AS label, a.slug AS slug, n.slug AS target\n  LIMIT 10",
    "params": {
     "exact": "forste-mote-om-mostandsbevegelse-i-london",
@@ -743,793 +1530,6 @@
      "target": null
     }
    ]
-  },
-  {
-   "query": "\n    MATCH (o:Organization)\n    RETURN o.slug AS slug, o.canonicalName AS name\n    ORDER BY o.canonicalName\n  ",
-   "params": {},
-   "rows": [
-    {
-     "slug": "14-naval-intelligence-dept",
-     "name": "14 Naval Intelligence Dept."
-    },
-    {
-     "slug": "2a",
-     "name": "2A"
-    },
-    {
-     "slug": "avd-d-mi-iv",
-     "name": "Avd D. \"Mi IV\""
-    },
-    {
-     "slug": "boac-balder",
-     "name": "BOAC/BALDER"
-    },
-    {
-     "slug": "british-commandos",
-     "name": "British Commandos"
-    },
-    {
-     "slug": "cohq",
-     "name": "COHQ"
-    },
-    {
-     "slug": "catalina-trafikken",
-     "name": "Catalina trafikken"
-    },
-    {
-     "slug": "regjeringen",
-     "name": "Den norske regjering i London"
-    },
-    {
-     "slug": "fo-iv-mi-4",
-     "name": "FO IV - MI 4"
-    },
-    {
-     "slug": "flyktninger",
-     "name": "Flyktninger"
-    },
-    {
-     "slug": "grupper",
-     "name": "Grupper"
-    },
-    {
-     "slug": "homefleet",
-     "name": "Homefleet"
-    },
-    {
-     "slug": "haeren",
-     "name": "Hæren"
-    },
-    {
-     "slug": "haerens-overkommando-i-london-hok",
-     "name": "Hærens Overkommando i London HOK"
-    },
-    {
-     "slug": "mk-skoyter",
-     "name": "MK Skøyter"
-    },
-    {
-     "slug": "msp-marinens-skoyteavdeling-petershead",
-     "name": "MSP Marinens skøyteavdeling Petershead"
-    },
-    {
-     "slug": "mtb-flaaten",
-     "name": "MTB flåten"
-    },
-    {
-     "slug": "marinen",
-     "name": "Marinen"
-    },
-    {
-     "slug": "milorg",
-     "name": "Milorg"
-    },
-    {
-     "slug": "nniu-norwegian-naval-independent-unit",
-     "name": "NNIU - Norwegian Naval Independent Unit"
-    },
-    {
-     "slug": "norge-i-united-kingdom",
-     "name": "Norge i United Kingdom"
-    },
-    {
-     "slug": "norge",
-     "name": "Norge"
-    },
-    {
-     "slug": "norske-legasjon-stockholm",
-     "name": "Norske Legasjon Stockholm"
-    },
-    {
-     "slug": "nortraship",
-     "name": "Nortraship"
-    },
-    {
-     "slug": "raf",
-     "name": "RAF"
-    }
-   ],
-   "truncatedFrom": 37
-  },
-  {
-   "query": "\n    MATCH (op:Operation {slug: $slug})-[:FROM]->(l:Location)\n    RETURN l.slug AS targetSlug, coalesce(l.canonicalName, l.title) AS targetName\n    LIMIT 1\n  ",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": []
-  },
-  {
-   "query": "\n    MATCH (op:Operation {slug: $slug})-[:FROM_STATION]->(s:Station)\n    RETURN s.slug AS targetSlug, coalesce(s.canonicalName, s.title) AS targetName\n    LIMIT 1\n  ",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": []
-  },
-  {
-   "query": "\n      MATCH (op:Operation {slug: $slug})-[:ORCHESTRATED_BY]->(o:Organization)\n      RETURN o.slug AS targetSlug, o.canonicalName AS targetName\n      ORDER BY targetName\n    ",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": [
-    {
-     "targetSlug": "norge-i-united-kingdom",
-     "targetName": "Norge i United Kingdom"
-    }
-   ]
-  },
-  {
-   "query": "\n      MATCH (op:Operation {slug: $slug})-[:RELATED_TO {kind:'contains'}]->(i:Incident)\n      RETURN i.slug AS targetSlug,\n             i.title + CASE WHEN i.date IS NOT NULL THEN ' · ' + i.date ELSE '' END AS targetName\n      ORDER BY i.date, targetName\n    ",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": []
-  },
-  {
-   "query": "\n    MATCH (op:Operation {slug: $slug})-[:TO]->(l:Location)\n    RETURN l.slug AS targetSlug, coalesce(l.canonicalName, l.title) AS targetName\n    LIMIT 1\n  ",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": [
-    {
-     "targetSlug": "london-uk",
-     "targetName": "London UK"
-    }
-   ]
-  },
-  {
-   "query": "\n    MATCH (op:Operation {slug: $slug})-[:TO_STATION]->(s:Station)\n    RETURN s.slug AS targetSlug, coalesce(s.canonicalName, s.title) AS targetName\n    LIMIT 1\n  ",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": []
-  },
-  {
-   "query": "\n    MATCH (op:Operation)\n    RETURN op.slug AS slug, op.codeName AS name\n    ORDER BY op.codeName\n  ",
-   "params": {},
-   "rows": [
-    {
-     "slug": "2a-inspeksjon-hele-norge",
-     "name": "2A inspeksjon hele Norge 30/7-24/11-42"
-    },
-    {
-     "slug": "aba-141142",
-     "name": "ABA 141142"
-    },
-    {
-     "slug": "aba-150843",
-     "name": "ABA 150843"
-    },
-    {
-     "slug": "am-001",
-     "name": "AM 001 SOE Operation CHEESE I / FASTING "
-    },
-    {
-     "slug": "am-018",
-     "name": "AM 018 SOE Operation PUFFIN"
-    },
-    {
-     "slug": "am-024",
-     "name": "AM 024 SOE Operation CHAIN"
-    },
-    {
-     "slug": "am-026",
-     "name": "AM 026 SOE Operation GROUSE  I"
-    },
-    {
-     "slug": "am-027",
-     "name": "AM 027 SOE Operation RAVEN A+B"
-    },
-    {
-     "slug": "am-028",
-     "name": "AM 028 SOE Operation COCEREL"
-    },
-    {
-     "slug": "am-029-1",
-     "name": "AM 029 SOE Operation CHEESE 1"
-    },
-    {
-     "slug": "am-029-2",
-     "name": "AM 029 SOE Operation CHEESE 2"
-    },
-    {
-     "slug": "am-029-3",
-     "name": "AM 029 SOE Operation CHEESE 3"
-    },
-    {
-     "slug": "am-033-1",
-     "name": "AM 033 SOE Operation GROUSE II  1"
-    },
-    {
-     "slug": "am-033-2",
-     "name": "AM 033 SOE Operation GROUSE II 2"
-    },
-    {
-     "slug": "am-035-1",
-     "name": "AM 035 SOE Operation GUNNERSIDE 1"
-    },
-    {
-     "slug": "am-035-2",
-     "name": "AM 035 SOE Operation GUNNERSIDE 2"
-    },
-    {
-     "slug": "am-038-1",
-     "name": "AM 038 SOE Operation BITTERN 1"
-    },
-    {
-     "slug": "am-038-2",
-     "name": "AM 038 SOE Operation BITTERN 2"
-    },
-    {
-     "slug": "am-038-3",
-     "name": "AM 038 SOE Operation BITTERN 3"
-    },
-    {
-     "slug": "am-039-1",
-     "name": "AM 039 SOE Operation GANNET 1 Anvil"
-    },
-    {
-     "slug": "am-039-2",
-     "name": "AM 039 SOE Operation GANNET 2 Anvil"
-    },
-    {
-     "slug": "am-039-3",
-     "name": "AM 039 SOE Operation GANNET 3 Anvil"
-    },
-    {
-     "slug": "am-046-1",
-     "name": "AM 046  SOE Operation Chaffinch 1"
-    },
-    {
-     "slug": "am-046-2",
-     "name": "AM 046  SOE Operation Chaffinch 2"
-    },
-    {
-     "slug": "am-048",
-     "name": "AM 048 SOE Operation GANNET I Anvil"
-    },
-    {
-     "slug": "forste-mote-om-mostandsbevegelse-i-london",
-     "name": "Første møte om Motstandsbevegelse i London"
-    }
-   ],
-   "truncatedFrom": 2412
-  },
-  {
-   "query": "\n      MATCH (p:Person)\n      RETURN p.slug AS slug,\n             p.canonicalName + CASE WHEN p.birthYear IS NOT NULL THEN ' (' + toString(p.birthYear) + ')' ELSE '' END AS name\n      ORDER BY p.canonicalName\n    ",
-   "params": {},
-   "rows": [
-    {
-     "slug": "1-mekanikar-2-piloter-en-uk-officer-en-britisk-soldat-en-britisk-predikant-og-en-tysk-jode",
-     "name": "1 mekanikar ,2 piloter, en UK Officer, en britisk soldat, en britisk predikant og en tysk Jøde."
-    },
-    {
-     "slug": "1-britiske-soldater",
-     "name": "1 nordmann og 11 britiske soldater"
-    },
-    {
-     "slug": "1-officer-abney",
-     "name": "1. Officer Abney"
-    },
-    {
-     "slug": "1st-officer-campbell",
-     "name": "1. Officer Campbell"
-    },
-    {
-     "slug": "1st-odd-ellies",
-     "name": "1. Officer Ellies"
-    },
-    {
-     "slug": "1st-offiser-fowler",
-     "name": "1. Officer Fowler"
-    },
-    {
-     "slug": "1-officer-lorentzen",
-     "name": "1. Officer Lorentzen"
-    },
-    {
-     "slug": "1st-off-tennyson",
-     "name": "1. Officer Tennyson"
-    },
-    {
-     "slug": "1-officer-thomassen",
-     "name": "1. Officer Thomassen"
-    },
-    {
-     "slug": "10-flyktniner-fra-djupevag-og-3-juletraer",
-     "name": "10 Flyktniner fra Djupevåg og 3 juletrær"
-    },
-    {
-     "slug": "10-norwegian-marine-special-force",
-     "name": "10 Norwegian Marine Special Force"
-    },
-    {
-     "slug": "11-flyktingar-sjøblomsten",
-     "name": "11 flyktingar med MK Sjøblomsten fra Bremanger"
-    },
-    {
-     "slug": "11-flyktningar-mk-skjaergard",
-     "name": "11 flyktningar MK Skjærgard"
-    },
-    {
-     "slug": "11-flyktninger",
-     "name": "11 flyktninger"
-    },
-    {
-     "slug": "11-mann-motig-i",
-     "name": "11 mann MK Motig I"
-    },
-    {
-     "slug": "11-omkomne-war-bride",
-     "name": "11 omkomne \"WAR BRIDE\""
-    },
-    {
-     "slug": "12-flyktningar-med-mk-nor",
-     "name": "12 flyktningar med MK NOR"
-    },
-    {
-     "slug": "12-flyktninger-mk-signal-m-331-a",
-     "name": "12 flyktninger MK SIGNAL M-331-A"
-    },
-    {
-     "slug": "12-flyktninger-med-mk-bofjord",
-     "name": "12 flyktninger med MK Bøfjord"
-    },
-    {
-     "slug": "12-flyktninger-med-mk-traust-stjernen",
-     "name": "12 flyktninger med MK Traust/Stjernen"
-    },
-    {
-     "slug": "13-flyktninger-mk-glinmt",
-     "name": "13 Flyktninger MK GLINMT"
-    },
-    {
-     "slug": "13-flyktninger",
-     "name": "13 Flyktninger"
-    },
-    {
-     "slug": "13-flyktninger-ms-myrland",
-     "name": "13 flyktninger MS MYRLAND"
-    },
-    {
-     "slug": "14-flyktinger-fedje",
-     "name": "14 flyktinger Fedje"
-    },
-    {
-     "slug": "16-totalt-dro-over",
-     "name": "16 totalt dro over"
-    }
-   ],
-   "truncatedFrom": 4314
-  },
-  {
-   "query": "\n    MATCH (p:Person)-[:SERVED_AS]->(a:CrewAssignment)-[:ON_EVENT]->(e {slug: $slug}), (a)-[:ABOARD]->(t:Transport)\n    WHERE (e:Operation OR e:Incident) AND (e)-[:USED]->(t) AND (p)-[:PARTICIPATED_IN|INVOLVED_IN]->(e)\n    RETURN t.slug AS transportSlug, a.id AS id, p.slug AS personSlug, p.canonicalName AS personName, a.role AS role\n    ORDER BY coalesce(a.order, 999), personName\n  ",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": []
-  },
-  {
-   "query": "\n      MATCH (p:Person)-[r:PARTICIPATED_IN]->(op:Operation {slug: $slug})\n      OPTIONAL MATCH (p)-[:HAS_OPERATION_NOTE]->(d:Description)-[:ABOUT_OPERATION]->(op)\n      OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)\n      WITH p, r.order AS pos, d, from\n      OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)\n      WITH p, pos, d, from,\n           collect(CASE WHEN src IS NULL THEN NULL ELSE {\n             inline:       coalesce(cites.inline, false),\n             sourceId:     src.id,\n             sourceTitle:  src.title,\n             sourceUrl:    src.url,\n             sourceAuthor: src.authorFreeText\n           } END) AS rawCites\n      WITH p, pos, d, from,\n           CASE WHEN d IS NULL THEN NULL ELSE {\n             order:     coalesce(d.order, 1),\n             content:   d.content,\n             citations: [x IN rawCites WHERE x IS NOT NULL],\n             sourcedFrom: CASE WHEN from IS NULL THEN NULL ELSE {\n               id:             from.id,\n               title:          from.title,\n               url:             from.url,\n               authorFreeText: from.authorFreeText,\n               license:        from.license,\n               attribution:    from.attribution\n             } END\n           } END AS section\n      WITH p, pos, collect(section) AS rawSections\n      RETURN p.slug AS targetSlug, p.canonicalName AS targetName,\n             [x IN rawSections WHERE x IS NOT NULL] AS sections\n      ORDER BY coalesce(pos, 999), targetName\n    ",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": [
-    {
-     "targetSlug": "sverre-midtskau",
-     "targetName": "Sverre Midtskau",
-     "sections": []
-    },
-    {
-     "targetSlug": "gerd-egede-nissen-skuespiller",
-     "targetName": "Gerd Egede Nissen, skuespiller",
-     "sections": []
-    },
-    {
-     "targetSlug": "johan-nordahl-brun-grieg",
-     "targetName": "Johan Nordahl Brun Grieg",
-     "sections": []
-    },
-    {
-     "targetSlug": "martin-jensen-linge",
-     "targetName": "Martin Jensen Linge",
-     "sections": []
-    },
-    {
-     "targetSlug": "unni-diesen-ud",
-     "targetName": "Unni Diesen UD",
-     "sections": []
-    },
-    {
-     "targetSlug": "olav-rytter-nrk",
-     "targetName": "Olav Rytter",
-     "sections": []
-    },
-    {
-     "targetSlug": "eric-colban",
-     "targetName": "Eric Colban Sendemann i London",
-     "sections": []
-    }
-   ]
-  },
-  {
-   "query": "\n      MATCH (parent:Operation {slug: $slug})-[:RELATED_TO {kind:'contains'}]->(child:Operation)\n      RETURN child.slug AS targetSlug, child.codeName AS targetName\n      ORDER BY targetName\n    ",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": []
-  },
-  {
-   "query": "\n    MATCH (s:Station)\n    RETURN s.slug AS slug, coalesce(s.canonicalName, s.title) AS name,\n           [(s)-[:HAS_NAME]->(n:Name) | n.value] AS aliases\n    ORDER BY name\n  ",
-   "params": {},
-   "rows": [
-    {
-     "slug": "aberdeen",
-     "name": "Aberdeen",
-     "aliases": []
-    },
-    {
-     "slug": "bromma",
-     "name": "BROMMA",
-     "aliases": []
-    },
-    {
-     "slug": "baltasound",
-     "name": "Baltasound",
-     "aliases": []
-    },
-    {
-     "slug": "buckie",
-     "name": "Buckie",
-     "aliases": []
-    },
-    {
-     "slug": "burghead-shgj",
-     "name": "Burghead SHGJ",
-     "aliases": []
-    },
-    {
-     "slug": "cat-firth-shetland",
-     "name": "Cat Firth Shetland",
-     "aliases": []
-    },
-    {
-     "slug": "cmwtc",
-     "name": "Commando Mountain and Snow Warfare Training Centre (CMWTC)",
-     "aliases": []
-    },
-    {
-     "slug": "dumfries",
-     "name": "Dumfries",
-     "aliases": []
-    },
-    {
-     "slug": "dundee",
-     "name": "Dundee",
-     "aliases": []
-    },
-    {
-     "slug": "dyce-airfied",
-     "name": "Dyce Airfied",
-     "aliases": []
-    },
-    {
-     "slug": "folkskoleseminariet-i-luthagen",
-     "name": "Folkskoleseminariet i Luthagen",
-     "aliases": []
-    },
-    {
-     "slug": "glasgow-port",
-     "name": "Glasgow Port",
-     "aliases": []
-    },
-    {
-     "slug": "great-yarmouth",
-     "name": "Great Yarmouth",
-     "aliases": []
-    },
-    {
-     "slug": "greenock-clyde",
-     "name": "Greenock Clyde",
-     "aliases": []
-    },
-    {
-     "slug": "hms-mantis-lowestoft",
-     "name": "HMS Mantis Lowestoft",
-     "aliases": []
-    },
-    {
-     "slug": "hatfield-house",
-     "name": "Hatfield House",
-     "aliases": []
-    },
-    {
-     "slug": "invergordon",
-     "name": "Invergordon",
-     "aliases": []
-    },
-    {
-     "slug": "kallax-flygplats",
-     "name": "Kallax Flygplats",
-     "aliases": []
-    },
-    {
-     "slug": "knoll-school-camberley-reception-depot-crd",
-     "name": "Knoll School (Camberley Reception Depot (CRD)",
-     "aliases": []
-    },
-    {
-     "slug": "kola-inlet",
-     "name": "Kola Inlet",
-     "aliases": []
-    },
-    {
-     "slug": "laleham-church-farm",
-     "name": "Laleham Church Farm",
-     "aliases": []
-    },
-    {
-     "slug": "larne",
-     "name": "Larne Nord Irland",
-     "aliases": []
-    },
-    {
-     "slug": "lerwick-shgj",
-     "name": "Lerwick SHGJ",
-     "aliases": []
-    },
-    {
-     "slug": "lerwick",
-     "name": "Lerwick",
-     "aliases": []
-    },
-    {
-     "slug": "liverpool",
-     "name": "Liverpool",
-     "aliases": []
-    }
-   ],
-   "truncatedFrom": 180
-  },
-  {
-   "query": "\n    MATCH (t:Transport)\n    RETURN t.slug AS slug, coalesce(t.canonicalName, t.name) AS name\n    ORDER BY name\n  ",
-   "params": {},
-   "rows": [
-    {
-     "slug": "20-fot-apen-bat",
-     "name": "20 fot åpen båt"
-    },
-    {
-     "slug": "37-fly-reports-all-squadrons",
-     "name": "37 fly REPORTS all Squadrons"
-    },
-    {
-     "slug": "37-fly",
-     "name": "37 fly fra Sqdn: 50-110-114-235-236-248-404"
-    },
-    {
-     "slug": "apostlenes-hester",
-     "name": "Apostlenes hester"
-    },
-    {
-     "slug": "armstrong-whitworth-aw38-whitley-mk-v-g-agcg",
-     "name": "Armstrong Whitworth AW38 Whitley MK V G-AGCG"
-    },
-    {
-     "slug": "armstrong-whitworth-aw38-whitley-mk-v-g-agck",
-     "name": "Armstrong Whitworth AW38 Whitley MK V G-AGCK"
-    },
-    {
-     "slug": "armstrong-whitworth-aw38-whitley-mk-v-g-ageb",
-     "name": "Armstrong Whitworth AW38 Whitley MK V G-AGEB"
-    },
-    {
-     "slug": "armstrong-whitworth-aw38-whitley-mk-v-g-agec",
-     "name": "Armstrong Whitworth AW38 Whitley MK V G-AGEC"
-    },
-    {
-     "slug": "armstrong-whitworth-whitley-mk-v-p5029",
-     "name": "Armstrong Whitworth AW38 Whitley Mk V P5029 E ✬"
-    },
-    {
-     "slug": "armstrong-whitworth-aw38-whitley-mk-v-r6828-ma-r",
-     "name": "Armstrong Whitworth AW38 Whitley Mk V R6828 MA-R"
-    },
-    {
-     "slug": "armstrong-whitworth-aw38-whitley-mk-v-wxxx2-nf",
-     "name": "Armstrong Whitworth AW38 Whitley Mk V Z9125 NF-A ✬"
-    },
-    {
-     "slug": "armstrong-whitworth-aw38-whitley-mk-v-z9158-nf-k",
-     "name": "Armstrong Whitworth AW38 Whitley Mk V Z9158 NF-K ✬"
-    },
-    {
-     "slug": "armstrong-whitworth-whitley-mk-v-z9245",
-     "name": "Armstrong Whitworth AW38 Whitley Mk V Z9245"
-    },
-    {
-     "slug": "armstrong-whitworth-aw38-whitley-mk-v-z9230-nf-n",
-     "name": "Armstrong Whitworth AW38 Whitley Mk. V Z9230 NF-N ✬ ✝"
-    },
-    {
-     "slug": "armstrong-whitworth-aw38-whitley-mk-v-z9275-nf",
-     "name": "Armstrong Whitworth AW38 Whitley Mk. V Z9275 NF-G ✬ ✝"
-    },
-    {
-     "slug": "armstrong-whitworth-aw38-whitley-mk-v-z9287-nf-k",
-     "name": "Armstrong Whitworth AW38 Whitley Mk. V Z9287 NF-K ✬"
-    },
-    {
-     "slug": "armstrong-whitworth-aw38-whitley-v-t4166-nf-r",
-     "name": "Armstrong Whitworth AW38 Whitley V T4166 NF-R ✬ ✝"
-    },
-    {
-     "slug": "armstrong-whitworth-whitley",
-     "name": "Armstrong Whitworth Whitley"
-    },
-    {
-     "slug": "boeing-b-17f-115-bo-flying-fortress-se-bak",
-     "name": "BOEING B-17F-115-BO Flying Fortress SE-BAK"
-    },
-    {
-     "slug": "black-ranger-a163",
-     "name": "Black Ranger A163"
-    },
-    {
-     "slug": "blohm-and-voss-bv-138-seedrache",
-     "name": "Blohm & Voss BV 138 Seedrache"
-    },
-    {
-     "slug": "consolidated-c87-liberator-express",
-     "name": "Consolidated C87 Liberator Express"
-    },
-    {
-     "slug": "consolidated-catalina-i-b-pby-5b-170-fp121-ql-z-jossing",
-     "name": "Consolidated Catalina I B PBY-5B 170 FP121 QL-Z \"Jøssing\""
-    },
-    {
-     "slug": "consolidated-catalina-i-b-pby-5b-170-fp183-vingtor-ii",
-     "name": "Consolidated Catalina I B PBY-5B 170 FP183 3D-D \"Vingtor II\""
-    },
-    {
-     "slug": "consolidated-catalina-i-b-pby-5b-170-fp314-viking",
-     "name": "Consolidated Catalina I B PBY-5B 170 FP314 KK-A \"Viking\""
-    }
-   ],
-   "truncatedFrom": 1127
-  },
-  {
-   "query": "\n    MATCH (u:Unit)\n    RETURN u.slug AS slug, u.canonicalName AS name\n    ORDER BY u.canonicalName\n  ",
-   "params": {},
-   "rows": [
-    {
-     "slug": "01-sis-xu",
-     "name": "01- SIS-XU"
-    },
-    {
-     "slug": "02-soe",
-     "name": "02-SOE"
-    },
-    {
-     "slug": "06-skoyter-ikke-organisert",
-     "name": "06 Skøyter ikke organisert"
-    },
-    {
-     "slug": "a-u-patrol",
-     "name": "A/U Patrol"
-    },
-    {
-     "slug": "anglo-norwegian-collaboration-committee",
-     "name": "ANGLO-NORWEGIAN COLLABORATION COMMITTEE"
-    },
-    {
-     "slug": "d41-finnmark",
-     "name": "D41-Finnmark"
-    },
-    {
-     "slug": "den-norske-regjering",
-     "name": "Den norske regjering"
-    },
-    {
-     "slug": "flukt",
-     "name": "Flukt"
-    },
-    {
-     "slug": "grupper",
-     "name": "Grupper"
-    },
-    {
-     "slug": "holland",
-     "name": "Holland"
-    },
-    {
-     "slug": "hurtigruten",
-     "name": "Hurtigruten"
-    },
-    {
-     "slug": "linge-course-a",
-     "name": "Kompani Linge — Kurs A"
-    },
-    {
-     "slug": "linge-course-aa",
-     "name": "Kompani Linge — Kurs AA"
-    },
-    {
-     "slug": "linge-course-b",
-     "name": "Kompani Linge — Kurs B"
-    },
-    {
-     "slug": "linge-course-c",
-     "name": "Kompani Linge — Kurs C"
-    },
-    {
-     "slug": "linge-course-cc",
-     "name": "Kompani Linge — Kurs CC"
-    },
-    {
-     "slug": "linge-course-d",
-     "name": "Kompani Linge — Kurs D"
-    },
-    {
-     "slug": "linge-course-dd",
-     "name": "Kompani Linge — Kurs DD"
-    },
-    {
-     "slug": "linge-course-e",
-     "name": "Kompani Linge — Kurs E"
-    },
-    {
-     "slug": "linge-course-ee",
-     "name": "Kompani Linge — Kurs EE"
-    },
-    {
-     "slug": "linge-course-f",
-     "name": "Kompani Linge — Kurs F"
-    },
-    {
-     "slug": "linge-course-fa",
-     "name": "Kompani Linge — Kurs FA"
-    },
-    {
-     "slug": "linge-course-g",
-     "name": "Kompani Linge — Kurs G"
-    },
-    {
-     "slug": "linge-course-h",
-     "name": "Kompani Linge — Kurs H"
-    },
-    {
-     "slug": "linge-course-i",
-     "name": "Kompani Linge — Kurs I"
-    }
-   ],
-   "truncatedFrom": 74
-  },
-  {
-   "query": "\n      MATCH (u:Unit)-[:PARTICIPATED_IN]->(op:Operation {slug: $slug})\n      RETURN u.slug AS targetSlug, u.canonicalName AS targetName\n      ORDER BY targetName\n    ",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": []
   }
  ]
 }
