@@ -11,7 +11,7 @@
  *  - (e)-[:REFERENCED_IN]->(:Source)     — Lenker
  */
 import { ref } from 'vue'
-import { neo4jQuery } from './useNeo4j.ts'
+import { readQuery } from './useNeo4j.ts'
 import { EquipmentPairedStrategy } from '@/components/relation/strategies.ts'
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
 import type { Section } from '@/components/SectionsEditor.vue'
@@ -106,55 +106,10 @@ export function useEquipmentData() {
     }
     try {
       const [rows, sectionRows, legacyRows, refRows, pairedEntries, pairedTargets] = await Promise.all([
-        // trim(): migrated names carry stray whitespace ("OLGA ").
-        neo4jQuery<EquipmentNode>(
-          `MATCH (e:EquipmentType {slug: $slug})
-           RETURN e.slug AS slug, trim(e.canonicalName) AS canonicalName,
-                  e.type AS type, e.subtype AS subtype,
-                  e.country AS country, e.period AS period`,
-          { slug },
-        ),
-        neo4jQuery<SectionRow>(
-          `MATCH (e:EquipmentType {slug: $slug})-[:HAS_CONTENT]->(d:Description)
-           OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
-           WITH d, from
-           OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
-           WITH d, from,
-                collect(CASE WHEN src IS NULL THEN NULL ELSE {
-                  inline:       coalesce(cites.inline, false),
-                  sourceId:     src.id,
-                  sourceTitle:  src.title,
-                  sourceUrl:    src.url,
-                  sourceAuthor: src.authorFreeText
-                } END) AS rawCites
-           RETURN coalesce(d.order, 1) AS \`order\`,
-                  d.content AS content,
-                  [x IN rawCites WHERE x IS NOT NULL] AS citations,
-                  CASE WHEN from IS NULL THEN NULL ELSE {
-                    id:             from.id,
-                    title:          from.title,
-                    url:            from.url,
-                    authorFreeText: from.authorFreeText,
-                    license:        from.license,
-                    attribution:    from.attribution
-                  } END AS sourcedFrom
-           ORDER BY \`order\``,
-          { slug },
-        ),
-        neo4jQuery<EquipmentLegacyDescription>(
-          `MATCH (d:Description)-[:ABOUT]->(:EquipmentType {slug: $slug})
-           RETURN d.content AS content
-           ORDER BY coalesce(d.order, 1), d.id`,
-          { slug },
-        ),
-        neo4jQuery<EquipmentExternalRef>(
-          `MATCH (:EquipmentType {slug: $slug})-[:REFERENCED_IN]->(src:Source)
-           RETURN src.id AS id, src.title AS title, src.url AS url,
-                  src.type AS type, src.domain AS domain,
-                  coalesce(src.nbBacked, false) AS nbBacked
-           ORDER BY nbBacked DESC, src.type, coalesce(src.title, src.url)`,
-          { slug },
-        ),
+        readQuery<EquipmentNode>('equipment.bySlug', { slug }),
+        readQuery<SectionRow>('equipment.sections', { slug }),
+        readQuery<EquipmentLegacyDescription>('equipment.legacyDescriptions', { slug }),
+        readQuery<EquipmentExternalRef>('equipment.references', { slug }),
         EquipmentPairedStrategy.fetchEntries(slug),
         EquipmentPairedStrategy.fetchTargets(),
       ])

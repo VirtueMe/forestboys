@@ -165,3 +165,45 @@ export function sectionsOf(label: string, key: string, access: Access = 'public'
       ORDER BY \`order\``,
   }
 }
+
+/**
+ * «The sections of this <label>» with their citations and the Source they are taken from: the editor model of the
+ * Unit, Organization, Transport and Equipment pages. The label and the key are written in a query file, never sent
+ * by a request; the entity, a cited Source and the sourced-from Source are each checked with `visible()`.
+ */
+export function citedSectionsOf(label: string, key: string): QueryDef {
+  if (!LABEL_RE.test(label)) throw new Error(`citedSectionsOf(): «${label}» is not a label`)
+  if (!KEY_RE.test(key)) throw new Error(`citedSectionsOf(): «${key}» is not a property name`)
+  return {
+    access: 'public',
+    params: { [key]: 'string' },
+    cypher: `
+      MATCH (e:${label} {${key}: $${key}})-[:HAS_CONTENT]->(d:Description)
+      WHERE ${visible('e')}
+      OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
+      WHERE ${visible('from')}
+      WITH d, from
+      OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
+      WHERE ${visible('src')}
+      WITH d, from,
+           collect(CASE WHEN src IS NULL THEN NULL ELSE {
+             inline:       coalesce(cites.inline, false),
+             sourceId:     src.id,
+             sourceTitle:  src.title,
+             sourceUrl:    src.url,
+             sourceAuthor: src.authorFreeText
+           } END) AS rawCites
+      RETURN coalesce(d.order, 1) AS \`order\`,
+             d.content AS content,
+             [x IN rawCites WHERE x IS NOT NULL] AS citations,
+             CASE WHEN from IS NULL THEN NULL ELSE {
+               id:             from.id,
+               title:          from.title,
+               url:            from.url,
+               authorFreeText: from.authorFreeText,
+               license:        from.license,
+               attribution:    from.attribution
+             } END AS sourcedFrom
+      ORDER BY \`order\``,
+  }
+}

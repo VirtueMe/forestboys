@@ -9,8 +9,8 @@
  * sections, places, bases, gallery, links and the relation arrays.
  */
 import { ref, computed } from 'vue'
-import { neo4jQuery } from './useNeo4j.ts'
-import { eventLinksQuery, toEventLinks, type EventLink } from './useEventsList.ts'
+import { readQuery } from './useNeo4j.ts'
+import { toEventLinks, type EventLink } from './useEventsList.ts'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
 import {
@@ -165,14 +165,7 @@ export function useEventData() {
       event.value = { slug: '', kind: 'incident', canonicalName: '', date: null }
       return
     }
-    const rows = await neo4jQuery<{ kind: EventKind; name: string | null; date: string | null }>(
-      `MATCH (n {slug: $slug})
-       WHERE n:Incident OR n:Operation
-       RETURN CASE WHEN 'Operation' IN labels(n) THEN 'operation' ELSE 'incident' END AS kind,
-              coalesce(n.codeName, n.canonicalName, n.title) AS name,
-              n.date AS date`,
-      { slug },
-    )
+    const rows = await readQuery<{ kind: EventKind; name: string | null; date: string | null }>('event.bySlug', { slug })
     const row = rows[0]
     if (!row) {
       event.value = null
@@ -185,44 +178,18 @@ export function useEventData() {
       date:          row.date,
     }
 
-    const kindLabel = row.kind === 'operation' ? 'Operation' : 'Incident'
+    // The label is part of the query's name (event.operationSections, event.incidentSections, …).
+    const q = (what: string) => `event.${row.kind}${what}`
     const [descRows, persons, personTargetsList, locFromRows, locToRows, stFromRows, stToRows, galleryRows, linkRows] = await Promise.all([
-      neo4jQuery<SectionRow>(
-        `MATCH (:\`${kindLabel}\` {slug: $slug})-[:HAS_CONTENT]->(d:Description)
-         RETURN d.order AS order, d.content AS content
-         ORDER BY coalesce(d.order, 1) ASC`,
-        { slug },
-      ),
+      readQuery<SectionRow>(q('Sections'), { slug }),
       personStrategy.value.fetchEntries(slug),
       personStrategy.value.fetchTargets(),
-      neo4jQuery<EventLocationRef>(
-        `MATCH (:\`${kindLabel}\` {slug: $slug})-[:FROM]->(l:Location)
-         RETURN l.slug AS slug, coalesce(l.canonicalName, l.title) AS title, l.lat AS lat, l.lng AS lng`,
-        { slug },
-      ),
-      neo4jQuery<EventLocationRef>(
-        `MATCH (:\`${kindLabel}\` {slug: $slug})-[:TO]->(l:Location)
-         RETURN l.slug AS slug, coalesce(l.canonicalName, l.title) AS title, l.lat AS lat, l.lng AS lng`,
-        { slug },
-      ),
-      neo4jQuery<EventStationRef>(
-        `MATCH (:\`${kindLabel}\` {slug: $slug})-[:FROM_STATION]->(s:Station)
-         RETURN s.slug AS slug, coalesce(s.canonicalName, s.title) AS title`,
-        { slug },
-      ),
-      neo4jQuery<EventStationRef>(
-        `MATCH (:\`${kindLabel}\` {slug: $slug})-[:TO_STATION]->(s:Station)
-         RETURN s.slug AS slug, coalesce(s.canonicalName, s.title) AS title`,
-        { slug },
-      ),
-      neo4jQuery<EventGalleryImage>(
-        `MATCH (:\`${kindLabel}\` {slug: $slug})-[r:HAS_IMAGE]->(s:Source)
-         WHERE coalesce(s.kind, 'photograph') = 'photograph'
-         RETURN s.id AS id, s.url AS url, coalesce(r.caption, s.title) AS caption
-         ORDER BY coalesce(r.order, 9999), s.id`,
-        { slug },
-      ),
-      neo4jQuery<{ id: string | null; title: string | null; url: string | null }>(eventLinksQuery(kindLabel), { slug }),
+      readQuery<EventLocationRef>(q('FromLocation'), { slug }),
+      readQuery<EventLocationRef>(q('ToLocation'), { slug }),
+      readQuery<EventStationRef>(q('FromStation'), { slug }),
+      readQuery<EventStationRef>(q('ToStation'), { slug }),
+      readQuery<EventGalleryImage>(q('Gallery'), { slug }),
+      readQuery<{ id: string | null; title: string | null; url: string | null }>(q('Links'), { slug }),
     ])
     savedSections.value = descRows.map(rowToSection)
     personEntries.value = persons

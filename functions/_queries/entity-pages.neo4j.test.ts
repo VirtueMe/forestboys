@@ -1,5 +1,5 @@
 /**
- * The Person, Unit and Organization queries against the local Neo4j (#378): every query runs (invalid Cypher fails
+ * The Person, Unit, Organization (#378) and Event, Transport, Equipment (#379) queries against the local Neo4j: every query runs (invalid Cypher fails
  * here, not in a browser), and the draft rule holds for the page's own node and for what it lists.
  * Opt in with `npm run test:neo4j`. Localhost only; touches only nodes whose slug or id starts with `zz-test-`.
  */
@@ -52,7 +52,25 @@ describe.skipIf(!ENABLED)('person, unit and organization queries, against the lo
       CREATE (p)-[:REFERENCED_IN]->(imgDraft)
       CREATE (unit)-[:HAS_IMAGE]->(img)
       CREATE (subDraft)-[:HAS_IMAGE]->(img)
+      CREATE (op:Operation {slug: $op, codeName: 'Op', state: 'published'})
+      CREATE (opDraft:Operation {slug: $opDraft, codeName: 'Draft op', state: 'draft'})
+      CREATE (loc:Location {slug: $loc, canonicalName: 'Loc', state: 'published'})
+      CREATE (locDraft:Location {slug: $locDraft, canonicalName: 'Draft loc', state: 'draft'})
+      CREATE (op)-[:FROM]->(loc), (op)-[:TO]->(locDraft)
+      CREATE (op)-[:REFERENCED_IN]->(img), (op)-[:REFERENCED_IN]->(imgDraft)
+      CREATE (opDraft)-[:FROM]->(loc)
+      CREATE (boat:Transport {slug: $boat, canonicalName: 'Boat', state: 'published'})
+      CREATE (op)-[:USED]->(boat), (opDraft)-[:USED]->(boat)
+      CREATE (boat)-[:HAS_IMAGE]->(img), (boat)-[:HAS_IMAGE]->(imgDraft)
+      CREATE (p)-[:PARTICIPATED_IN]->(op), (pd)-[:PARTICIPATED_IN]->(op)
+      CREATE (p)-[:SERVED_AS]->(:CrewAssignment {id: $boat + '-a1', role: 'skipper'})-[:ABOARD]->(boat)
+      CREATE (pd)-[:SERVED_AS]->(:CrewAssignment {id: $boat + '-a2', role: 'cook'})-[:ABOARD]->(boat)
+      WITH op, p, pd, boat
+      MATCH (a1:CrewAssignment {role: 'skipper'})-[:ABOARD]->(boat), (a2:CrewAssignment {id: $boat + '-a2', role: 'cook'})-[:ABOARD]->(boat)
+      CREATE (a1)-[:ON_EVENT]->(op), (a2)-[:ON_EVENT]->(op)
+      CREATE (eq:EquipmentType {slug: $eq, canonicalName: 'Eq', state: 'draft'})
     `, {
+      op: s('op'), opDraft: s('op-draft'), loc: s('loc'), locDraft: s('loc-draft'), boat: s('boat'), eq: s('eq'),
       org: s('org'), orgDraft: s('org-draft'), unit: s('unit'), subDraft: s('sub-draft'), sub: s('sub'),
       person: s('person'), personDraft: s('person-draft'), img: s('img'), imgDraft: s('img-draft'),
     })
@@ -61,8 +79,8 @@ describe.skipIf(!ENABLED)('person, unit and organization queries, against the lo
   afterAll(async () => { if (ENABLED) await cleanup() })
 
   it('every query of the three areas runs', async () => {
-    const names = [...QUERIES.keys()].filter(n => /^(person|unit|organization)\./.test(n))
-    expect(names.length).toBe(22)
+    const names = [...QUERIES.keys()].filter(n => /^(person|unit|organization|event|transport|equipment)\./.test(n))
+    expect(names.length).toBe(22 + 1 + 14 + 6 + 4)
     for (const name of names) {
       const q = QUERIES.get(name)!
       const params = Object.fromEntries(Object.keys(q.params).map(k => [k, s('none')]))
@@ -103,5 +121,39 @@ describe.skipIf(!ENABLED)('person, unit and organization queries, against the lo
     const subjects = (d: boolean) => ask('organization.gallery', { slug: s('org') }, d).then(r => [...new Set(r.map(x => x.subjectSlug))].sort())
     expect(await subjects(false)).toEqual([s('person'), s('unit')].sort())
     expect(await subjects(true)).toEqual([s('person'), s('sub-draft'), s('unit')].sort())
+  })
+
+  it('an event page names no draft place or Source to a visitor', async () => {
+    const to = (d: boolean) => ask('event.operationToLocation', { slug: s('op') }, d).then(r => r.map(x => x.slug))
+    expect(await to(false)).toEqual([])
+    expect(await to(true)).toEqual([s('loc-draft')])
+    const links = (d: boolean) => ask('event.operationLinks', { slug: s('op') }, d).then(r => r.map(x => x.id).sort())
+    expect(await links(false)).toEqual([s('img')])
+    expect(await links(true)).toEqual([s('img'), s('img-draft')].sort())
+  })
+
+  it('a draft event is hidden from a visitor, also by its kind-less lookup', async () => {
+    expect(await ask('event.bySlug', { slug: s('op-draft') }, false)).toEqual([])
+    expect(await ask('event.bySlug', { slug: s('op-draft') }, true)).toHaveLength(1)
+    expect(await ask('event.operationFromLocation', { slug: s('op-draft') }, false)).toEqual([])
+    // The label is fixed by the name: an operation is not found as an incident.
+    expect(await ask('event.incidentFromLocation', { slug: s('op') }, true)).toEqual([])
+  })
+
+  it('a transport lists no draft event, crew member or image to a visitor', async () => {
+    const events = (d: boolean) => ask('transport.events', { slug: s('boat') }, d).then(r => r.map(x => x.slug).sort())
+    expect(await events(false)).toEqual([s('op')])
+    expect(await events(true)).toEqual([s('op'), s('op-draft')].sort())
+    const crew = (d: boolean) => ask('transport.eventCrew', { slug: s('boat') }, d).then(r => r.map(x => x.personSlug).sort())
+    expect(await crew(false)).toEqual([s('person')])
+    expect(await crew(true)).toEqual([s('person'), s('person-draft')].sort())
+    const gallery = (d: boolean) => ask('transport.gallery', { slug: s('boat') }, d).then(r => r.map(x => x.url).sort())
+    expect(await gallery(false)).toEqual(['https://example.test/a.jpg'])
+    expect(await gallery(true)).toHaveLength(2)
+  })
+
+  it('a draft equipment page is hidden from a visitor', async () => {
+    expect(await ask('equipment.bySlug', { slug: s('eq') }, false)).toEqual([])
+    expect(await ask('equipment.bySlug', { slug: s('eq') }, true)).toHaveLength(1)
   })
 })
