@@ -10,6 +10,9 @@ import { articleQueries } from './article.ts'
 import { personQueries } from './person.ts'
 import { unitQueries } from './unit.ts'
 import { organizationQueries } from './organization.ts'
+import { eventQueries } from './event.ts'
+import { transportQueries } from './transport.ts'
+import { equipmentQueries } from './equipment.ts'
 
 const AREAS: Record<string, NamedQuery>[] = [
   sourceQueries,
@@ -17,6 +20,9 @@ const AREAS: Record<string, NamedQuery>[] = [
   personQueries,
   unitQueries,
   organizationQueries,
+  eventQueries,
+  transportQueries,
+  equipmentQueries,
 ]
 
 function collect(areas: Record<string, NamedQuery>[]): Map<string, NamedQuery> {

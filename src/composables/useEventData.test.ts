@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('./useNeo4j.ts', () => ({ neo4jQuery: vi.fn() }))
+vi.mock('./useNeo4j.ts', () => ({ neo4jQuery: vi.fn(), readQuery: vi.fn() }))
 
-import { neo4jQuery } from './useNeo4j.ts'
+import { neo4jQuery, readQuery } from './useNeo4j.ts'
 import { useEventData } from './useEventData.ts'
 
 type Row = Record<string, unknown>
@@ -15,22 +15,23 @@ interface Graph {
   sections?: Row[]
 }
 
-/** A pretend graph: each query of the loader is answered by what it asks for; anything else is empty. */
+/** A pretend graph: each named query of the loader is answered by its name; the relation lists (#383) are empty. */
 function graph(g: Graph | null) {
-  vi.mocked(neo4jQuery).mockImplementation((cypher: string) => {
+  vi.mocked(neo4jQuery).mockResolvedValue([])
+  vi.mocked(readQuery).mockImplementation((name: string) => {
     if (!g) return Promise.resolve([])
-    if (cypher.includes('AS kind'))      return Promise.resolve([{ kind: 'operation', name: 'Operasjon X', date: '1944-01-02' }])
-    if (cypher.includes('HAS_CONTENT'))  return Promise.resolve(g.sections ?? [])
-    if (cypher.includes('-[:FROM]->'))   return Promise.resolve(g.from ?? [])
-    if (cypher.includes('FROM_STATION')) return Promise.resolve(g.stationFrom ?? [])
-    if (cypher.includes('HAS_IMAGE'))    return Promise.resolve(g.gallery ?? [])
-    if (cypher.includes('REFERENCED_IN')) return Promise.resolve(g.links ?? [])
+    if (name === 'event.bySlug')           return Promise.resolve([{ kind: 'operation', name: 'Operasjon X', date: '1944-01-02' }])
+    if (name.endsWith('Sections'))         return Promise.resolve(g.sections ?? [])
+    if (name.endsWith('FromLocation'))     return Promise.resolve(g.from ?? [])
+    if (name.endsWith('FromStation'))      return Promise.resolve(g.stationFrom ?? [])
+    if (name.endsWith('Gallery'))          return Promise.resolve(g.gallery ?? [])
+    if (name.endsWith('Links'))            return Promise.resolve(g.links ?? [])
     return Promise.resolve([])
   })
 }
 
 describe('useEventData: the page shows what the graph holds, and nothing else', () => {
-  beforeEach(() => { vi.mocked(neo4jQuery).mockReset() })
+  beforeEach(() => { vi.mocked(neo4jQuery).mockReset(); vi.mocked(readQuery).mockReset() })
 
   const full: Graph = {
     from:        [{ slug: 'oslo', title: 'Oslo', lat: 59.9, lng: 10.7 }],

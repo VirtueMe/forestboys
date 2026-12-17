@@ -2,6 +2,91 @@
  "path": "/events/forste-mote-om-mostandsbevegelse-i-london",
  "queries": [
   {
+   "name": "event.bySlug",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": [
+    {
+     "kind": "operation",
+     "name": "Første møte om Motstandsbevegelse i London",
+     "date": "1940-06-22"
+    }
+   ]
+  },
+  {
+   "name": "event.operationFromLocation",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": []
+  },
+  {
+   "name": "event.operationFromStation",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": []
+  },
+  {
+   "name": "event.operationGallery",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": []
+  },
+  {
+   "name": "event.operationLinks",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": [
+    {
+     "id": "nb-no-items-urn-nbn-no-nb-digibok-2013110508013-215b2eb9",
+     "title": "Martin Linge - min morfar : familieroman med fotografier",
+     "url": "https://www.nb.no/items/URN:NBN:no-nb_digibok_2013110508013?page=125"
+    },
+    {
+     "id": "ark-no-produkt-boker-dokumentar-og-faktaboker-martin-linge-9788230020067-3a18f219",
+     "title": "Martin Linge : biografi",
+     "url": "https://www.ark.no/produkt/boker/dokumentar-og-faktaboker/martin-linge-9788230020067"
+    }
+   ]
+  },
+  {
+   "name": "event.operationSections",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": [
+    {
+     "order": 1,
+     "content": "[{\"_key\":\"917af4b7f61c\",\"_type\":\"block\",\"children\":[{\"_key\":\"96a5cb6a9bcc\",\"_type\":\"span\",\"marks\":[],\"text\":\"Martin Linge var kommet over som såret etter trefningene ved Åndalsnes. Han var fortsatt på krykker en lang periode. \"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"4924ce3c1fba\",\"_type\":\"block\",\"children\":[{\"_key\":\"c9ea5c063bc6\",\"_type\":\"span\",\"marks\":[],\"text\":\"Lørdag 22 juni 1940 avholdt  Utenriksdept nyopprettede Etteretningskontor, et møte, hvor temaet var å få igang en mostandsbevegelse. \\nTiIstede på dette møtet var :\"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"8b55739915f4\",\"_type\":\"block\",\"children\":[{\"_key\":\"fcf1da5596a9\",\"_type\":\"span\",\"marks\":[],\"text\":\"Sverre Midtskau UD's Etteretningskontor\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"37687233b3e6\",\"_type\":\"block\",\"children\":[{\"_key\":\"360affac7814\",\"_type\":\"span\",\"marks\":[],\"text\":\"Skuespiller Gerd Nissen (Samboer Nordahl Grieg)\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"557158b2a56a\",\"_type\":\"block\",\"children\":[{\"_key\":\"fc062db02bf3\",\"_type\":\"span\",\"marks\":[],\"text\":\"Dikteren Johan Nordahl Brun Grieg (Var og med på Gulltransporten)\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"41b811c188f6\",\"_type\":\"block\",\"children\":[{\"_key\":\"1f113f56b4ed\",\"_type\":\"span\",\"marks\":[],\"text\":\"Skuespiller og vernepliktig offiser  Martin Linge (Lt. L) \"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"f0686b7958fb\",\"_type\":\"block\",\"children\":[{\"_key\":\"4f19c74de3e9\",\"_type\":\"span\",\"marks\":[],\"text\":\"Unni Diesen Utenrikesdepartementet, Koht's sekretær.\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"0419f03c4b95\",\"_type\":\"block\",\"children\":[{\"_key\":\"b7b7574ccf66\",\"_type\":\"span\",\"marks\":[],\"text\":\"Journalist Olav Rytter (Hr R.) NRK  - BBC norske send fra 17 april 40.\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"b58db79735b4\",\"_type\":\"block\",\"children\":[{\"_key\":\"98d1e18bbe88\",\"_type\":\"span\",\"marks\":[],\"text\":\"Den norske sendemannen i London, Eric Colban, insisterer på at det er usømmelig at Gerd Nissen og Nordahl Grieg har samme romnummer på South Kensington hotel, uten å være lovformelig gidt, og dagen derpå blir de gift - i Den Norske Legasjon i Palace Green nr 10. med den danske journalist Tillge-Rasmussen som forlover og Halvdan Koht som forlover for bruden. Dermed fikk moralens voktere sitt!\\n\\nMan behandlet spørsmålene om: \\n1. Propagandaen pr. radio. \\n2. Propagandaen gjennom flyveblad og andre trykksaker. \\n3. Forbindelse med Norge gjennem hemmelige kurerer. \\n4. Forbindelse med hr. G. i St.hlm. \\n5. Våben og ammunisjon.\\n\\nAd. 1. Det blev fremhevet ønskeligheten av en egen sender uavhengig av  B.B.C., helst en sådan at folk i Norge som har Radio som kun tar Oslo også kan opfange den. \\nLtn L. opplyste at man visstnok ved enkel forandring, som kan foretaes selv, kan opfange kortbølge på slike apparater, og påpekte ønskeligheten av at oplysning om dette blev utbredt i Norge gjennem de kanaler som nedenfor nevnt. Diskuterer Kurerer - radiosendere - motpropaganda etc.\\n\\nNordahl Grieg opptrådte militært til fingerspissene, mens Martin Linge var avslappet og rolig, som en skuespiller.\\n\\nVed det nyetablerte etteretningskontor jobbet Sverre Midtskau og Bjørn Holtedahl, med litt praktisk hjelp fra Kohts sekretær, Unni Diesen.\"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"2f9827dc5870\",\"_type\":\"block\",\"children\":[{\"_key\":\"903d2951dd5d\",\"_type\":\"span\",\"marks\":[\"strong\",\"underline\"],\"text\":\"Les mere i \\\"Martin Linge - min morfar : familieroman med fotografier\\\" undere.\"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"c2bedc9b489e\",\"_type\":\"block\",\"children\":[{\"_key\":\"1d81190d3507\",\"_type\":\"span\",\"marks\":[\"underline\"],\"text\":\"Dette skriver også Svein Linge om i Biografien om Martin Linge.\"}],\"markDefs\":[],\"style\":\"normal\"}]"
+    }
+   ]
+  },
+  {
+   "name": "event.operationToLocation",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": [
+    {
+     "slug": "london-uk",
+     "title": "London UK",
+     "lat": 51.530488,
+     "lng": -0.156018
+    }
+   ]
+  },
+  {
+   "name": "event.operationToStation",
+   "params": {
+    "slug": "forste-mote-om-mostandsbevegelse-i-london"
+   },
+   "rows": []
+  },
+  {
    "query": "MATCH (:`Operation` {slug: $slug})-[:FROM]->(l:Location)\n       RETURN l.slug AS slug, coalesce(l.canonicalName, l.title) AS title",
    "params": {
     "slug": "forste-mote-om-mostandsbevegelse-i-london"
@@ -9,14 +94,7 @@
    "rows": []
   },
   {
-   "query": "MATCH (:`Operation` {slug: $slug})-[:FROM]->(l:Location)\n         RETURN l.slug AS slug, coalesce(l.canonicalName, l.title) AS title, l.lat AS lat, l.lng AS lng",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": []
-  },
-  {
-   "query": "MATCH (:`Operation` {slug: $slug})-[:FROM_STATION]->(s:Station)\n         RETURN s.slug AS slug, coalesce(s.canonicalName, s.title) AS title",
+   "query": "MATCH (:`Operation` {slug: $slug})-[:FROM_STATION]->(s:Station)\n       RETURN s.slug AS slug, coalesce(s.canonicalName, s.title) AS title",
    "params": {
     "slug": "forste-mote-om-mostandsbevegelse-i-london"
    },
@@ -29,18 +107,6 @@
    },
    "rows": [
     {
-     "content": "[{\"_key\":\"917af4b7f61c\",\"_type\":\"block\",\"children\":[{\"_key\":\"96a5cb6a9bcc\",\"_type\":\"span\",\"marks\":[],\"text\":\"Martin Linge var kommet over som såret etter trefningene ved Åndalsnes. Han var fortsatt på krykker en lang periode. \"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"4924ce3c1fba\",\"_type\":\"block\",\"children\":[{\"_key\":\"c9ea5c063bc6\",\"_type\":\"span\",\"marks\":[],\"text\":\"Lørdag 22 juni 1940 avholdt  Utenriksdept nyopprettede Etteretningskontor, et møte, hvor temaet var å få igang en mostandsbevegelse. \\nTiIstede på dette møtet var :\"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"8b55739915f4\",\"_type\":\"block\",\"children\":[{\"_key\":\"fcf1da5596a9\",\"_type\":\"span\",\"marks\":[],\"text\":\"Sverre Midtskau UD's Etteretningskontor\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"37687233b3e6\",\"_type\":\"block\",\"children\":[{\"_key\":\"360affac7814\",\"_type\":\"span\",\"marks\":[],\"text\":\"Skuespiller Gerd Nissen (Samboer Nordahl Grieg)\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"557158b2a56a\",\"_type\":\"block\",\"children\":[{\"_key\":\"fc062db02bf3\",\"_type\":\"span\",\"marks\":[],\"text\":\"Dikteren Johan Nordahl Brun Grieg (Var og med på Gulltransporten)\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"41b811c188f6\",\"_type\":\"block\",\"children\":[{\"_key\":\"1f113f56b4ed\",\"_type\":\"span\",\"marks\":[],\"text\":\"Skuespiller og vernepliktig offiser  Martin Linge (Lt. L) \"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"f0686b7958fb\",\"_type\":\"block\",\"children\":[{\"_key\":\"4f19c74de3e9\",\"_type\":\"span\",\"marks\":[],\"text\":\"Unni Diesen Utenrikesdepartementet, Koht's sekretær.\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"0419f03c4b95\",\"_type\":\"block\",\"children\":[{\"_key\":\"b7b7574ccf66\",\"_type\":\"span\",\"marks\":[],\"text\":\"Journalist Olav Rytter (Hr R.) NRK  - BBC norske send fra 17 april 40.\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"b58db79735b4\",\"_type\":\"block\",\"children\":[{\"_key\":\"98d1e18bbe88\",\"_type\":\"span\",\"marks\":[],\"text\":\"Den norske sendemannen i London, Eric Colban, insisterer på at det er usømmelig at Gerd Nissen og Nordahl Grieg har samme romnummer på South Kensington hotel, uten å være lovformelig gidt, og dagen derpå blir de gift - i Den Norske Legasjon i Palace Green nr 10. med den danske journalist Tillge-Rasmussen som forlover og Halvdan Koht som forlover for bruden. Dermed fikk moralens voktere sitt!\\n\\nMan behandlet spørsmålene om: \\n1. Propagandaen pr. radio. \\n2. Propagandaen gjennom flyveblad og andre trykksaker. \\n3. Forbindelse med Norge gjennem hemmelige kurerer. \\n4. Forbindelse med hr. G. i St.hlm. \\n5. Våben og ammunisjon.\\n\\nAd. 1. Det blev fremhevet ønskeligheten av en egen sender uavhengig av  B.B.C., helst en sådan at folk i Norge som har Radio som kun tar Oslo også kan opfange den. \\nLtn L. opplyste at man visstnok ved enkel forandring, som kan foretaes selv, kan opfange kortbølge på slike apparater, og påpekte ønskeligheten av at oplysning om dette blev utbredt i Norge gjennem de kanaler som nedenfor nevnt. Diskuterer Kurerer - radiosendere - motpropaganda etc.\\n\\nNordahl Grieg opptrådte militært til fingerspissene, mens Martin Linge var avslappet og rolig, som en skuespiller.\\n\\nVed det nyetablerte etteretningskontor jobbet Sverre Midtskau og Bjørn Holtedahl, med litt praktisk hjelp fra Kohts sekretær, Unni Diesen.\"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"2f9827dc5870\",\"_type\":\"block\",\"children\":[{\"_key\":\"903d2951dd5d\",\"_type\":\"span\",\"marks\":[\"strong\",\"underline\"],\"text\":\"Les mere i \\\"Martin Linge - min morfar : familieroman med fotografier\\\" undere.\"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"c2bedc9b489e\",\"_type\":\"block\",\"children\":[{\"_key\":\"1d81190d3507\",\"_type\":\"span\",\"marks\":[\"underline\"],\"text\":\"Dette skriver også Svein Linge om i Biografien om Martin Linge.\"}],\"markDefs\":[],\"style\":\"normal\"}]"
-    }
-   ]
-  },
-  {
-   "query": "MATCH (:`Operation` {slug: $slug})-[:HAS_CONTENT]->(d:Description)\n         RETURN d.order AS order, d.content AS content\n         ORDER BY coalesce(d.order, 1) ASC",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": [
-    {
-     "order": 1,
      "content": "[{\"_key\":\"917af4b7f61c\",\"_type\":\"block\",\"children\":[{\"_key\":\"96a5cb6a9bcc\",\"_type\":\"span\",\"marks\":[],\"text\":\"Martin Linge var kommet over som såret etter trefningene ved Åndalsnes. Han var fortsatt på krykker en lang periode. \"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"4924ce3c1fba\",\"_type\":\"block\",\"children\":[{\"_key\":\"c9ea5c063bc6\",\"_type\":\"span\",\"marks\":[],\"text\":\"Lørdag 22 juni 1940 avholdt  Utenriksdept nyopprettede Etteretningskontor, et møte, hvor temaet var å få igang en mostandsbevegelse. \\nTiIstede på dette møtet var :\"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"8b55739915f4\",\"_type\":\"block\",\"children\":[{\"_key\":\"fcf1da5596a9\",\"_type\":\"span\",\"marks\":[],\"text\":\"Sverre Midtskau UD's Etteretningskontor\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"37687233b3e6\",\"_type\":\"block\",\"children\":[{\"_key\":\"360affac7814\",\"_type\":\"span\",\"marks\":[],\"text\":\"Skuespiller Gerd Nissen (Samboer Nordahl Grieg)\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"557158b2a56a\",\"_type\":\"block\",\"children\":[{\"_key\":\"fc062db02bf3\",\"_type\":\"span\",\"marks\":[],\"text\":\"Dikteren Johan Nordahl Brun Grieg (Var og med på Gulltransporten)\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"41b811c188f6\",\"_type\":\"block\",\"children\":[{\"_key\":\"1f113f56b4ed\",\"_type\":\"span\",\"marks\":[],\"text\":\"Skuespiller og vernepliktig offiser  Martin Linge (Lt. L) \"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"f0686b7958fb\",\"_type\":\"block\",\"children\":[{\"_key\":\"4f19c74de3e9\",\"_type\":\"span\",\"marks\":[],\"text\":\"Unni Diesen Utenrikesdepartementet, Koht's sekretær.\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"0419f03c4b95\",\"_type\":\"block\",\"children\":[{\"_key\":\"b7b7574ccf66\",\"_type\":\"span\",\"marks\":[],\"text\":\"Journalist Olav Rytter (Hr R.) NRK  - BBC norske send fra 17 april 40.\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"b58db79735b4\",\"_type\":\"block\",\"children\":[{\"_key\":\"98d1e18bbe88\",\"_type\":\"span\",\"marks\":[],\"text\":\"Den norske sendemannen i London, Eric Colban, insisterer på at det er usømmelig at Gerd Nissen og Nordahl Grieg har samme romnummer på South Kensington hotel, uten å være lovformelig gidt, og dagen derpå blir de gift - i Den Norske Legasjon i Palace Green nr 10. med den danske journalist Tillge-Rasmussen som forlover og Halvdan Koht som forlover for bruden. Dermed fikk moralens voktere sitt!\\n\\nMan behandlet spørsmålene om: \\n1. Propagandaen pr. radio. \\n2. Propagandaen gjennom flyveblad og andre trykksaker. \\n3. Forbindelse med Norge gjennem hemmelige kurerer. \\n4. Forbindelse med hr. G. i St.hlm. \\n5. Våben og ammunisjon.\\n\\nAd. 1. Det blev fremhevet ønskeligheten av en egen sender uavhengig av  B.B.C., helst en sådan at folk i Norge som har Radio som kun tar Oslo også kan opfange den. \\nLtn L. opplyste at man visstnok ved enkel forandring, som kan foretaes selv, kan opfange kortbølge på slike apparater, og påpekte ønskeligheten av at oplysning om dette blev utbredt i Norge gjennem de kanaler som nedenfor nevnt. Diskuterer Kurerer - radiosendere - motpropaganda etc.\\n\\nNordahl Grieg opptrådte militært til fingerspissene, mens Martin Linge var avslappet og rolig, som en skuespiller.\\n\\nVed det nyetablerte etteretningskontor jobbet Sverre Midtskau og Bjørn Holtedahl, med litt praktisk hjelp fra Kohts sekretær, Unni Diesen.\"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"2f9827dc5870\",\"_type\":\"block\",\"children\":[{\"_key\":\"903d2951dd5d\",\"_type\":\"span\",\"marks\":[\"strong\",\"underline\"],\"text\":\"Les mere i \\\"Martin Linge - min morfar : familieroman med fotografier\\\" undere.\"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"c2bedc9b489e\",\"_type\":\"block\",\"children\":[{\"_key\":\"1d81190d3507\",\"_type\":\"span\",\"marks\":[\"underline\"],\"text\":\"Dette skriver også Svein Linge om i Biografien om Martin Linge.\"}],\"markDefs\":[],\"style\":\"normal\"}]"
     }
    ]
@@ -76,28 +142,14 @@
    ]
   },
   {
-   "query": "MATCH (:`Operation` {slug: $slug})-[:TO]->(l:Location)\n         RETURN l.slug AS slug, coalesce(l.canonicalName, l.title) AS title, l.lat AS lat, l.lng AS lng",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": [
-    {
-     "slug": "london-uk",
-     "title": "London UK",
-     "lat": 51.530488,
-     "lng": -0.156018
-    }
-   ]
-  },
-  {
-   "query": "MATCH (:`Operation` {slug: $slug})-[:TO_STATION]->(s:Station)\n         RETURN s.slug AS slug, coalesce(s.canonicalName, s.title) AS title",
+   "query": "MATCH (:`Operation` {slug: $slug})-[:TO_STATION]->(s:Station)\n           RETURN s.slug AS slug, coalesce(s.canonicalName, s.title) AS title",
    "params": {
     "slug": "forste-mote-om-mostandsbevegelse-i-london"
    },
    "rows": []
   },
   {
-   "query": "MATCH (:`Operation` {slug: $slug})-[r:HAS_IMAGE]->(s:Source)\n         WHERE coalesce(s.kind, 'photograph') = 'photograph'\n         RETURN s.id AS id, s.url AS url, coalesce(r.caption, s.title) AS caption\n         ORDER BY coalesce(r.order, 9999), s.id",
+   "query": "MATCH (:`Operation` {slug: $slug})-[r:HAS_IMAGE]->(s:Source)\n       WHERE coalesce(s.kind, 'photograph') = 'photograph'\n       RETURN s.id AS id, s.url AS url, coalesce(r.caption, s.title) AS caption\n       ORDER BY coalesce(r.order, 9999), s.id",
    "params": {
     "slug": "forste-mote-om-mostandsbevegelse-i-london"
    },
@@ -451,19 +503,6 @@
     }
    ],
    "truncatedFrom": 1174
-  },
-  {
-   "query": "MATCH (n {slug: $slug})\n       WHERE n:Incident OR n:Operation\n       RETURN CASE WHEN 'Operation' IN labels(n) THEN 'operation' ELSE 'incident' END AS kind,\n              coalesce(n.codeName, n.canonicalName, n.title) AS name,\n              n.date AS date",
-   "params": {
-    "slug": "forste-mote-om-mostandsbevegelse-i-london"
-   },
-   "rows": [
-    {
-     "kind": "operation",
-     "name": "Første møte om Motstandsbevegelse i London",
-     "date": "1940-06-22"
-    }
-   ]
   },
   {
    "query": "\n  MATCH (n) WHERE n.slug IS NOT NULL AND (n:Operation OR n:Incident OR n:Person OR n:Location OR n:Transport OR n:Station OR n:Outline OR n:Organization OR n:EquipmentType)\n    AND (n.slug = $exact OR toLower(replace(replace(replace(replace(replace(n.slug, '-', ''), ' ', ''), '_', ''), '.', ''), '/', '')) IN $keys)\n  RETURN labels(n)[0] AS label, n.slug AS slug, null AS target\n  LIMIT 40\n  UNION\n  MATCH (a:SlugAlias)-[:ALIAS_OF]->(n) WHERE a.slug = $exact\n  RETURN labels(n)[0] AS label, a.slug AS slug, n.slug AS target\n  LIMIT 10",

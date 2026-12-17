@@ -14,13 +14,13 @@
  *  - (t)-[:REFERENCED_IN]->(:Source)   — Lenker
  */
 import { ref } from 'vue'
-import { neo4jQuery } from './useNeo4j.ts'
+import { readQuery } from './useNeo4j.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import { tidyText } from '@/utils/tidyText'
 import type { EventListItem } from '@/utils/eventList.ts'
 import { isTransportKind, type TransportKind } from '@/utils/transportKind.ts'
-import { TRANSPORT_EVENT_CREW, crewByEvent, type TransportEventCrewRow } from '@/utils/transportEventCrew.ts'
+import { crewByEvent, type TransportEventCrewRow } from '@/utils/transportEventCrew.ts'
 import { TransportCrewStrategy } from '@/components/relation/crewStrategies.ts'
 import type { RelationEntry } from '@/components/relation/RelationStrategy.ts'
 
@@ -111,76 +111,14 @@ export function useTransportData() {
     }
     try {
       const [transportRows, sectionRows, crewRows, eventRows, eventCrewRows, refRows, galleryRows] = await Promise.all([
-        // canonicalName from new model; fall back to legacy `name` on
-        // pre-migration nodes so the page renders something while the
-        // Sanity → Neo4j slug/canonicalName backfill is still pending.
-        neo4jQuery<TransportNode>(
-          `MATCH (t:Transport {slug: $slug})
-           RETURN coalesce(t.canonicalName, t.name) AS name,
-                  t.type        AS type,
-                  t.kind        AS kind,
-                  coalesce(t.unit, t.rawUnit) AS unit,
-                  t.regser      AS regser,
-                  t.reserve     AS reserve,
-                  t.description AS description,
-                  t.links       AS links`,
-          { slug },
-        ),
-        neo4jQuery<SectionRow>(
-          `MATCH (t:Transport {slug: $slug})-[:HAS_CONTENT]->(d:Description)
-           OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
-           WITH d, from
-           OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
-           WITH d, from,
-                collect(CASE WHEN src IS NULL THEN NULL ELSE {
-                  inline:       coalesce(cites.inline, false),
-                  sourceId:     src.id,
-                  sourceTitle:  src.title,
-                  sourceUrl:    src.url,
-                  sourceAuthor: src.authorFreeText
-                } END) AS rawCites
-           RETURN coalesce(d.order, 1) AS \`order\`,
-                  d.content AS content,
-                  [x IN rawCites WHERE x IS NOT NULL] AS citations,
-                  CASE WHEN from IS NULL THEN NULL ELSE {
-                    id:             from.id,
-                    title:          from.title,
-                    url:             from.url,
-                    authorFreeText: from.authorFreeText,
-                    license:        from.license,
-                    attribution:    from.attribution
-                  } END AS sourcedFrom
-           ORDER BY \`order\``,
-          { slug },
-        ),
+        readQuery<TransportNode>('transport.bySlug', { slug }),
+        readQuery<SectionRow>('transport.sections', { slug }),
         // Crew — one entry per stint, shared with the editor.
         TransportCrewStrategy.fetchEntries(slug),
-        neo4jQuery<EventListItem>(
-          `MATCH (e:Operation|Incident)-[:USED]->(:Transport {slug: $slug})
-           WHERE e.slug IS NOT NULL
-           RETURN DISTINCT e.slug AS slug,
-                  coalesce(e.title, e.codeName, e.canonicalName) AS title,
-                  coalesce(e.date, e.startDate) AS startDate, e.endDate AS endDate`,
-          { slug },
-        ),
-        neo4jQuery<TransportEventCrewRow>(TRANSPORT_EVENT_CREW, { slug }),
-        neo4jQuery<TransportExternalRef>(
-          `MATCH (t:Transport {slug: $slug})-[:REFERENCED_IN]->(src:Source)
-           RETURN src.id AS id, src.title AS title, src.url AS url,
-                  src.type AS type, src.domain AS domain,
-                  coalesce(src.nbBacked, false) AS nbBacked
-           ORDER BY nbBacked DESC, src.type, coalesce(src.title, src.url)`,
-          { slug },
-        ),
-        neo4jQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string }>(
-          `MATCH (t:Transport {slug: $slug})-[h:HAS_IMAGE]->(src:Source)
-           RETURN src.url AS url, h.caption AS caption,
-                  coalesce(t.canonicalName, t.name) AS subjectName,
-                  t.slug AS subjectSlug
-           ORDER BY subjectName
-           LIMIT 200`,
-          { slug },
-        ),
+        readQuery<EventListItem>('transport.events', { slug }),
+        readQuery<TransportEventCrewRow>('transport.eventCrew', { slug }),
+        readQuery<TransportExternalRef>('transport.references', { slug }),
+        readQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string }>('transport.gallery', { slug }),
       ])
 
       const row = transportRows[0]

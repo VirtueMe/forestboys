@@ -1,8 +1,8 @@
 # Named queries — the server owns the browser's reads
 
 Named queries (#371), built first for Source and Article in #377 (registry skeleton and one pattern view). Part of the
-draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `unit.*` and `organization.*`; the rest of the site's reads move area by area
-(#379–#384) and the free-form endpoint goes in #382.** The last section is the how-to.
+draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `unit.*`, `organization.*`, `event.*`, `transport.*` and `equipment.*`; the rest of the site's reads move area by area
+(#380, #381, #383, #384) and the free-form endpoint goes in #382.** The last section is the how-to.
 
 ---
 
@@ -203,7 +203,17 @@ counts as before), and `entity-pages.neo4j.test.ts`. The relation lists on those
 `fetchTargets` of the strategies) are still free-form until #383. A gallery or list hides a draft node on any hop
 (the page's entity, the related entity and the Source), and `CALL { … }` subqueries are allowed in a query.
 
-Left: every other site (#379–#384), removing the free-form endpoint (#382), the `state` property and its backfill
+Built in #379: `event.ts`, `transport.ts`, `equipment.ts` (the 17 public page reads of `useEventData`, `useTransportData`,
+`useEquipmentData`). An event has one query per kind (`event.operationSections`, `event.incidentSections`, …), built by
+`perKind()` so the label is fixed on the server and the composable picks it by name. `citedSectionsOf()` in `define.ts`
+is the sections-with-citations text for Transport and Equipment. The crews of a transport's events
+(`transport.eventCrew`) moved out of `src/utils/transportEventCrew.ts`; `event-crew.neo4j.test.ts` runs the registry's
+query. The event, transport and equipment fixtures are re-recorded by name; the equipment page is now `rebecca`, because
+`berit` is no longer in the graph (production included). The relation lists on those pages
+(people, sub-events, places, crew, paired-with) are still free-form until #383, and `useEventsList` keeps its own copy
+of the event-links query until #381.
+
+Left: every other site (#380, #381, #383, #384), removing the free-form endpoint (#382), the `state` property and its backfill
 (#372), the buttons (#373), the sitemap and caches (#374).
 
 ---

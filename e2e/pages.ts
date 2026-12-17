@@ -27,7 +27,7 @@ export const PAGES: PageTarget[] = [
   { kind: 'location', slug: 'lamholmen',       path: '/location/lamholmen',     title: 'Lamholmen' },
   { kind: 'organization', slug: 'british-commandos', path: '/organization/british-commandos', title: 'British Commandos' },
   { kind: 'unit',      slug: '02-soe',           path: '/district/02-soe',        title: '02-SOE' },
-  { kind: 'equipment', slug: 'berit',            path: '/equipment/berit',        title: 'BERIT' },
+  { kind: 'equipment', slug: 'rebecca',          path: '/equipment/rebecca',      title: 'Rebecca' },
   { kind: 'transport', slug: '37-fly',           path: '/transport/37-fly',       title: '37 fly' },
   // No `outline` page for now (#158): the only Units with a description were made from outlines before they were
   // bundles, and are taken out until Jan accepts their bundles. Record one again then (`/outlines/<slug>`).
