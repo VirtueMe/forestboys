@@ -47,7 +47,7 @@
  * preview route (AdminProposalEntityPreview).
  */
 import { computed, provide, ref, watch } from 'vue'
-import { neo4jQuery } from '@/composables/useNeo4j.ts'
+import { readQuery } from '@/composables/useNeo4j.ts'
 
 import {
   PersonDataKey, UnitDataKey, OrganizationDataKey, StationDataKey, TransportDataKey,
@@ -149,6 +149,12 @@ const KIND_LABELS: Record<string, string> = {
   Operation: 'Operasjon', Incident: 'Hendelse', Location: 'Sted',
   Outline: 'Informasjon', EquipmentType: 'Utstyr', Article: 'Artikkel', Source: 'Kilde',
 }
+/** The server holds one name query per kind (`entityname.<what>`); the label never goes to it. */
+const ENTITY_NAME_QUERIES: Record<string, string> = {
+  Person: 'person', Unit: 'unit', Organization: 'organization', Station: 'station', Transport: 'transport',
+  Operation: 'operation', Incident: 'incident', Location: 'location', Outline: 'outline',
+  EquipmentType: 'equipment', Article: 'article', Source: 'source',
+}
 const RELATION_LABELS: Record<string, string> = {
   PART_OF: 'tilhører', MEMBER_OF: 'medlem', ATTENDED: 'deltok',
   PARTICIPATED_IN: 'deltok i', INVOLVED_IN: 'involvert i',
@@ -184,11 +190,9 @@ watch(proposedEdges, async (edges) => {
   }
   for (const [kind, slugs] of Object.entries(byKind)) {
     try {
-      const rows = await neo4jQuery<{ slug: string; name: string }>(
-        `MATCH (n:\`${kind}\`) WHERE n.slug IN $slugs
-         RETURN n.slug AS slug, coalesce(n.canonicalName, n.title, n.name) AS name`,
-        { slugs },
-      )
+      const what = ENTITY_NAME_QUERIES[kind]
+      if (!what) continue
+      const rows = await readQuery<{ slug: string; name: string }>(`entityname.${what}`, { slugs })
       for (const r of rows) map[`${kind}:${r.slug}`] = r.name
     } catch { /* ignore — falls back to slug */ }
   }

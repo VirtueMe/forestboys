@@ -1,0 +1,92 @@
+/**
+ * The start-up lists the app keeps in IndexedDB (useLocationCache): every place, station, person, transport and
+ * event with the events it took part in. A draft is left out for a visitor, as a node and as an event of another
+ * node, so the cache an editor writes holds drafts and a visitor's does not (the client keeps them apart by audience).
+ */
+
+import { defineQueries, visible, type QueryDef } from './define.ts'
+
+/** The events of node `n` through `edge`, each with its organization and district; a draft one is left out. */
+function withEvents(match: string, node: string, edge: string, ret: string): QueryDef {
+  return {
+    access: 'public',
+    params: {},
+    cypher: `
+      MATCH ${match}
+      WHERE ${visible(node)}
+      OPTIONAL MATCH (${node})${edge}(i:Incident|Operation)
+      WHERE ${visible('i')}
+      OPTIONAL MATCH (i)-[:ORCHESTRATED_BY]->(org:Organization)
+      WHERE ${visible('org')}
+      OPTIONAL MATCH (i)-[:IN_DISTRICT]->(dist:Unit)
+      WHERE ${visible('dist')}
+      WITH ${node},
+           collect(CASE WHEN i IS NOT NULL THEN
+             {_id: i.sanityId, slug: i.slug, title: coalesce(i.title, i.codeName), date: i.date,
+              organization: org.canonicalName, district: dist.canonicalName}
+           END) AS events
+      ${ret}`,
+  }
+}
+
+export const sitecacheQueries = defineQueries('sitecache', {
+  locations: withEvents('(l:Location)', 'l', '<-[:FROM|TO]-', `
+      RETURN l.sanityId AS _id, l.slug AS slug, l.canonicalName AS title,
+             l.lat AS lat, l.lng AS lng,
+             [e IN events WHERE e IS NOT NULL] AS events`),
+
+  stations: withEvents('(s:Station)', 's', '<-[:FROM_STATION|TO_STATION]-', `
+      RETURN s.sanityId AS _id, s.slug AS slug, s.canonicalName AS title,
+             s.type AS type, s.lat AS lat, s.lng AS lng,
+             [(s)-[:HAS_NAME]->(n:Name) | n.value] AS names,
+             [e IN events WHERE e IS NOT NULL] AS events`),
+
+  people: withEvents('(p:Person)', 'p', '-[:INVOLVED_IN|PARTICIPATED_IN]->', `
+      RETURN p.sanityId AS _id, p.slug AS slug, p.canonicalName AS name,
+             p.secretName AS secretName, p.home AS home, p.birthYear AS birthYear,
+             [e IN events WHERE e IS NOT NULL] AS events`),
+
+  transport: withEvents('(t:Transport)', 't', '<-[:USED]-', `
+      RETURN t.sanityId AS _id, t.slug AS slug, t.canonicalName AS name,
+             t.type AS type, coalesce(t.unit, t.rawUnit) AS unit, t.regser AS regser, t.reserve AS reserve,
+             [e IN events WHERE e IS NOT NULL] AS events`),
+
+  // Lean events: the global event list (timeline, filters).
+  events: {
+    access: 'public',
+    params: {},
+    cypher: `
+      MATCH (i:Incident|Operation)
+      WHERE ${visible('i')}
+      OPTIONAL MATCH (i)-[:ORCHESTRATED_BY]->(org:Organization)
+      WHERE ${visible('org')}
+      OPTIONAL MATCH (i)-[:IN_DISTRICT]->(dist:Unit)
+      WHERE ${visible('dist')}
+      RETURN i.sanityId AS _id, i.slug AS slug, coalesce(i.title, i.codeName) AS title, i.date AS date,
+             org.canonicalName AS organization, dist.canonicalName AS district
+      ORDER BY i.date`,
+  },
+
+  orgColors: {
+    access: 'public',
+    params: {},
+    cypher: `
+      MATCH (o:Organization)
+      WHERE o.color IS NOT NULL AND ${visible('o')}
+      RETURN o.canonicalName AS name, o.color AS color`,
+  },
+
+  // District colours: for each district, take its most frequent organization's colour.
+  districtColors: {
+    access: 'public',
+    params: {},
+    cypher: `
+      MATCH (i:Incident|Operation)-[:IN_DISTRICT]->(d:Unit)
+      MATCH (i)-[:ORCHESTRATED_BY]->(o:Organization)
+      WHERE d.canonicalName IS NOT NULL AND o.color IS NOT NULL
+        AND ${visible('i')} AND ${visible('d')} AND ${visible('o')}
+      WITH d.canonicalName AS district, o.color AS color, count(*) AS n
+      ORDER BY district, n DESC
+      RETURN district, head(collect(color)) AS color`,
+  },
+})

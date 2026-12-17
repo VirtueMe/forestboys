@@ -163,7 +163,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { neo4jQuery } from '@/composables/useNeo4j.ts'
+import { readQuery } from '@/composables/useNeo4j.ts'
 import { blocksToHtml } from '@/utils/portableText.ts'
 import EditPageButton from '@/components/EditPageButton.vue'
 
@@ -231,43 +231,6 @@ interface Block {
   imageUrl:     string | null
   footnotes:    Citation[]
 }
-
-const PAGE_QUERY = `
-MATCH (p:Page {slug: "about"})-[:HAS_CARD]->(c:Card)
-OPTIONAL MATCH (c)-[:HAS_HERO_IMAGE]->(hero:Source)
-OPTIONAL MATCH (c)-[:HAS_CONTENT]->(d:Description)
-OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
-WITH c, hero, d, from
-  ORDER BY coalesce(d.order, 1)
-OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
-WITH c, hero, d, from,
-     collect(CASE WHEN src IS NULL THEN NULL ELSE {
-       inline:       coalesce(cites.inline, false),
-       sourceId:     src.id,
-       sourceTitle:  src.title,
-       sourceUrl:    src.url,
-       sourceAuthor: src.authorFreeText
-     } END) AS rawCites
-WITH c, hero, d, from, [x IN rawCites WHERE x IS NOT NULL] AS citations
-WITH c, hero, collect(CASE WHEN d IS NULL THEN NULL ELSE {
-  order:       coalesce(d.order, 1),
-  content:     d.content,
-  citations:   citations,
-  sourcedFrom: CASE WHEN from IS NULL THEN NULL ELSE {
-    id:             from.id,
-    title:          from.title,
-    url:            from.url,
-    authorFreeText: from.authorFreeText,
-    license:        from.license,
-    attribution:    from.attribution
-  } END
-} END) AS rawSections
-WITH c, hero, [x IN rawSections WHERE x IS NOT NULL] AS sections
-RETURN c.id AS id, c.order AS order, c.kind AS kind, c.layout AS layout,
-       c.title AS title, c.headingLevel AS headingLevel,
-       hero.url AS imageUrl, sections
-ORDER BY c.order
-`
 
 const router = useRouter()
 const cards = ref<Block[]>([])
@@ -339,7 +302,7 @@ function handleInternalLinks(e: MouseEvent) {
 
 onMounted(async () => {
   try {
-    const rows = await neo4jQuery<CardRow>(PAGE_QUERY)
+    const rows = await readQuery<CardRow>('page.cards', { slug: 'about' })
     cards.value = rows.map(rowToBlock)
   } catch {
     error.value = true

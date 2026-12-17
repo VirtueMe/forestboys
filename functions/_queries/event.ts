@@ -46,6 +46,18 @@ function eventPage(label: string): Record<string, QueryDef> {
       RETURN s.id AS id, s.url AS url, coalesce(r.caption, s.title) AS caption
       ORDER BY coalesce(r.order, 9999), s.id`,
     },
+    // The people of the event in the order an editor set (r.order), then by name; one row per person. A draft
+    // person is not listed to a visitor.
+    people: {
+      access: 'public',
+      params: { slug: 'string' },
+      cypher: `
+      MATCH (p:Person)-[r:INVOLVED_IN|PARTICIPATED_IN]->(e:\`${label}\` {slug: $slug})
+      WHERE ${visible('e')} AND ${visible('p')}
+      WITH p, min(coalesce(r.order, 999)) AS pos
+      RETURN p.slug AS slug, p.canonicalName AS name
+      ORDER BY pos, name`,
+    },
     // «Nyttige lenker»: the sources the event is referenced in (books, schedules, archive items). The
     // relationship stores no order, so they come by title.
     links: {
@@ -71,6 +83,41 @@ export const eventQueries = defineQueries('event', {
       RETURN CASE WHEN 'Operation' IN labels(n) THEN 'operation' ELSE 'incident' END AS kind,
              coalesce(n.codeName, n.canonicalName, n.title) AS name,
              n.date AS date`,
+  },
+  // The name, date, organization and district of one event, whatever its kind (the event panel's preview).
+  head: {
+    access: 'public',
+    params: { slug: 'string' },
+    cypher: `
+      MATCH (e {slug: $slug})
+      WHERE (e:Incident OR e:Operation) AND ${visible('e')}
+      OPTIONAL MATCH (e)-[:ORCHESTRATED_BY]->(org:Organization)
+      WHERE ${visible('org')}
+      OPTIONAL MATCH (e)-[:IN_DISTRICT]->(dist:Unit)
+      WHERE ${visible('dist')}
+      RETURN CASE WHEN 'Operation' IN labels(e) THEN 'operation' ELSE 'incident' END AS kind,
+             coalesce(e.codeName, e.canonicalName, e.title) AS title,
+             e.date AS date,
+             org.canonicalName AS organization,
+             dist.canonicalName AS district
+      LIMIT 1`,
+  },
+  // An incident happens AT a place (an operation runs FROM → TO).
+  incidentAtLocation: {
+    access: 'public',
+    params: { slug: 'string' },
+    cypher: `
+      MATCH (e:Incident {slug: $slug})-[:AT]->(l:Location)
+      WHERE ${visible('e')} AND ${visible('l')}
+      RETURN l.slug AS slug, coalesce(l.canonicalName, l.title) AS title`,
+  },
+  incidentAtStation: {
+    access: 'public',
+    params: { slug: 'string' },
+    cypher: `
+      MATCH (e:Incident {slug: $slug})-[:AT_STATION]->(s:Station)
+      WHERE ${visible('e')} AND ${visible('s')}
+      RETURN s.slug AS slug, coalesce(s.canonicalName, s.title) AS title`,
   },
   ...perKind(eventPage),
 })

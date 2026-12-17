@@ -25,6 +25,16 @@ export function lastAdminWriteAt(): number {
   return lastWriteAt
 }
 
+/**
+ * Whose lists these are: an editor's include drafts, a visitor's do not. The cached lists are kept apart by it
+ * (useLocationCache), so a draft an editor has seen is never served to a visitor from the same device.
+ */
+export type Audience = 'visitor' | 'editor'
+
+export function audienceFor(role: string | null | undefined): Audience {
+  return role === 'admin' || role === 'editor' ? 'editor' : 'visitor'
+}
+
 export function maxAgeFor(role: string | null | undefined): number {
   return role === 'admin' || role === 'editor' ? EDITOR_MAX_AGE_MS : VISITOR_MAX_AGE_MS
 }

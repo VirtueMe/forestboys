@@ -48,6 +48,263 @@
    "rows": []
   },
   {
+   "name": "role.all",
+   "params": {},
+   "rows": [
+    {
+     "key": "administrative",
+     "name": "administrativt",
+     "scopes": [
+      "part-of"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "air-gunner",
+     "name": "skytter",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "bomb-aimer",
+     "name": "bombesikter",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "co-pilot",
+     "name": "andrepilot",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "cook",
+     "name": "kokk",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "courier",
+     "name": "kurér",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "dispatcher",
+     "name": "dispatcher",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "engineer",
+     "name": "maskinist",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "flight-engineer",
+     "name": "flymekaniker",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "hiding",
+     "name": "i skjul",
+     "scopes": [
+      "stationed"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "host",
+     "name": "vert",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "imprisoned",
+     "name": "fange",
+     "scopes": [
+      "stationed"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "informant",
+     "name": "informant",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "mate",
+     "name": "styrmann",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "member",
+     "name": "medlem",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "navigator",
+     "name": "navigatør",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "operating",
+     "name": "operatør",
+     "scopes": [
+      "stationed"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "operational",
+     "name": "operativt",
+     "scopes": [
+      "part-of"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "operative",
+     "name": "operatør",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "parent",
+     "name": "overordnet",
+     "scopes": [
+      "part-of"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "passenger",
+     "name": "passasjer",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "pilot",
+     "name": "pilot",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "radiotelegraph",
+     "name": "radiotelegrafist",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "seaman",
+     "name": "matros",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "skipper",
+     "name": "skipper",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    }
+   ],
+   "truncatedFrom": 30
+  },
+  {
    "query": "\n      MATCH (i:Incident)\n      RETURN i.slug AS slug,\n             i.title + CASE WHEN i.date IS NOT NULL THEN ' · ' + i.date ELSE '' END AS name\n      ORDER BY i.date DESC, i.title\n    ",
    "params": {},
    "rows": []
@@ -63,6 +320,10 @@
    "query": "\n      MATCH (op:Operation)\n      RETURN op.slug AS slug, op.codeName AS name\n      ORDER BY op.codeName\n    ",
    "params": {},
    "rows": [
+    {
+     "slug": "2a-inspeksjon-hele-norge",
+     "name": "2A inspeksjon hele Norge 30/7-24/11-42"
+    },
     {
      "slug": "aba-141142",
      "name": "ABA 141142"
@@ -158,13 +419,9 @@
     {
      "slug": "am-048",
      "name": "AM 048 SOE Operation GANNET I Anvil"
-    },
-    {
-     "slug": "am-050-1",
-     "name": "AM 050 SOE Operation CARHAMPTON 1"
     }
    ],
-   "truncatedFrom": 2306
+   "truncatedFrom": 2412
   },
   {
    "query": "\n      MATCH (op:Operation)-[:ORCHESTRATED_BY]->(o:Organization {slug: $slug})\n      RETURN op.slug AS targetSlug, op.codeName AS targetName, coalesce(op.date, op.startDate) AS startDate, op.endDate AS endDate\n      ORDER BY coalesce(startDate, endDate) IS NULL, coalesce(startDate, endDate), targetName\n    ",
@@ -172,172 +429,6 @@
     "slug": "british-commandos"
    },
    "rows": []
-  },
-  {
-   "query": "\n    MATCH (r:Role)\n    OPTIONAL MATCH (r)-[:HAS_CONTENT]->(d:Description)\n    OPTIONAL MATCH (d)-[:CITES|SOURCED_FROM]->(s:Source)\n    WITH r, d, collect(DISTINCT s.id) AS ids\n    ORDER BY coalesce(d.order, 1)\n    WITH r, [x IN collect(d.content) WHERE x IS NOT NULL] AS sections,\n         reduce(acc = [], l IN collect(ids) | acc + l) AS allIds\n    RETURN r.key AS key, r.name AS name, r.scopes AS scopes, r.attended AS attended, sections,\n           reduce(acc = [], i IN allIds | CASE WHEN i IN acc THEN acc ELSE acc + i END) AS sourceIds\n  ",
-   "params": {},
-   "rows": [
-    {
-     "key": "operative",
-     "name": "operatør",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "courier",
-     "name": "kurér",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "radiotelegraph",
-     "name": "radiotelegrafist",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "host",
-     "name": "vert",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "informant",
-     "name": "informant",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "member",
-     "name": "medlem",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "administrative",
-     "name": "administrativt",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "operational",
-     "name": "operativt",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "sponsor",
-     "name": "sponsor",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "parent",
-     "name": "overordnet",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "stationed",
-     "name": "stasjonert",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "hiding",
-     "name": "i skjul",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "imprisoned",
-     "name": "fange",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "training",
-     "name": "opplæring",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": true,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "operating",
-     "name": "operatør",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "instructor",
-     "name": "instruktør",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": true,
-     "sections": [],
-     "sourceIds": []
-    }
-   ]
   },
   {
    "query": "\n      MATCH (u:Unit)\n      RETURN u.slug AS slug, u.canonicalName AS name\n      ORDER BY name\n    ",
@@ -362,6 +453,10 @@
     {
      "slug": "anglo-norwegian-collaboration-committee",
      "name": "ANGLO-NORWEGIAN COLLABORATION COMMITTEE"
+    },
+    {
+     "slug": "d41-finnmark",
+     "name": "D41-Finnmark"
     },
     {
      "slug": "den-norske-regjering",
@@ -438,13 +533,9 @@
     {
      "slug": "linge-course-i",
      "name": "Kompani Linge — Kurs I"
-    },
-    {
-     "slug": "linge-course-k",
-     "name": "Kompani Linge — Kurs K"
     }
    ],
-   "truncatedFrom": 72
+   "truncatedFrom": 74
   },
   {
    "query": "\n      MATCH (u:Unit)-[r:PART_OF]->(o:Organization {slug: $slug})\n      OPTIONAL MATCH (o)-[:HAS_MEMBER_UNIT_NOTE]->(d:Description)-[:ABOUT_UNIT]->(u)\n      OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)\n      WITH u, r, d, from\n      OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)\n      WITH u, r, d, from,\n           collect(CASE WHEN src IS NULL THEN NULL ELSE {\n             inline:       coalesce(cites.inline, false),\n             sourceId:     src.id,\n             sourceTitle:  src.title,\n             sourceUrl:    src.url,\n             sourceAuthor: src.authorFreeText\n           } END) AS rawCites\n      WITH u, r,\n           CASE WHEN d IS NULL THEN NULL ELSE {\n             order:     coalesce(d.order, 1),\n             content:   d.content,\n             citations: [x IN rawCites WHERE x IS NOT NULL],\n             sourcedFrom: CASE WHEN from IS NULL THEN NULL ELSE {\n               id:             from.id,\n               title:          from.title,\n               url:             from.url,\n               authorFreeText: from.authorFreeText,\n               license:        from.license,\n               attribution:    from.attribution\n             } END\n           } END AS section\n      WITH u, r, collect(section) AS rawSections\n      RETURN u.slug          AS targetSlug,\n             u.canonicalName AS targetName,\n             r.role          AS role,\n             r.order         AS `order`,\n             [x IN rawSections WHERE x IS NOT NULL] AS sections\n      ORDER BY coalesce(r.order, 999), targetName\n    ",

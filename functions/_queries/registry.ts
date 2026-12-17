@@ -16,6 +16,13 @@ import { equipmentQueries } from './equipment.ts'
 import { locationQueries } from './location.ts'
 import { stationQueries } from './station.ts'
 import { outlineQueries } from './outline.ts'
+import { registreQueries } from './registre.ts'
+import { sitecacheQueries } from './sitecache.ts'
+import { eventlistQueries } from './eventlist.ts'
+import { eventdayQueries } from './eventday.ts'
+import { pageQueries } from './page.ts'
+import { roleQueries } from './role.ts'
+import { entitynameQueries } from './entityname.ts'
 
 const AREAS: Record<string, NamedQuery>[] = [
   sourceQueries,
@@ -29,6 +36,13 @@ const AREAS: Record<string, NamedQuery>[] = [
   locationQueries,
   stationQueries,
   outlineQueries,
+  registreQueries,
+  sitecacheQueries,
+  eventlistQueries,
+  eventdayQueries,
+  pageQueries,
+  roleQueries,
+  entitynameQueries,
 ]
 
 function collect(areas: Record<string, NamedQuery>[]): Map<string, NamedQuery> {

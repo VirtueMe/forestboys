@@ -1,26 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('./useNeo4j.ts', () => ({ neo4jQuery: vi.fn() }))
+vi.mock('./useNeo4j.ts', () => ({ readQuery: vi.fn() }))
 
-import { neo4jQuery } from './useNeo4j.ts'
+import { readQuery } from './useNeo4j.ts'
 import { fetchEventDetailFromNeo4j } from './useEventsList.ts'
 
 type Row = Record<string, unknown>
 
-/** A pretend graph: it answers each query of the loader by what the query asks for. */
+/** A pretend graph: it answers each named query of the loader by its name, and keeps what was asked. */
 function graph(opts: { kind?: 'operation' | 'incident'; links?: Row[] }) {
   const asked: string[] = []
-  vi.mocked(neo4jQuery).mockImplementation((cypher: string) => {
-    asked.push(cypher)
-    if (cypher.includes('AS kind')) return Promise.resolve([{ kind: opts.kind ?? 'operation', title: 'NRK Første sending fra BBC', date: '1940-04-09', organization: 'Norge', district: 'Norge' }])
-    if (cypher.includes('REFERENCED_IN')) return Promise.resolve(opts.links ?? [])
+  vi.mocked(readQuery).mockImplementation((name: string) => {
+    asked.push(name)
+    if (name === 'event.head') return Promise.resolve([{ kind: opts.kind ?? 'operation', title: 'NRK Første sending fra BBC', date: '1940-04-09', organization: 'Norge', district: 'Norge' }])
+    if (name.endsWith('Links')) return Promise.resolve(opts.links ?? [])
     return Promise.resolve([])
   })
   return asked
 }
 
 describe('fetchEventDetailFromNeo4j: Nyttige lenker', () => {
-  beforeEach(() => { vi.mocked(neo4jQuery).mockReset() })
+  beforeEach(() => { vi.mocked(readQuery).mockReset() })
 
   it('returns the sources the event is referenced in as links, in the shape EventPanel reads', async () => {
     graph({
@@ -50,20 +50,26 @@ describe('fetchEventDetailFromNeo4j: Nyttige lenker', () => {
     ])
   })
 
-  it('asks for the links of an incident under its own label', async () => {
-    const asked = graph({ kind: 'incident', links: [] })
+  it('asks for everything of an incident by the incident\'s own queries, and of an operation by the operation\'s', async () => {
+    const incident = graph({ kind: 'incident', links: [] })
     await fetchEventDetailFromNeo4j('some-incident')
-    const q = asked.find(c => c.includes('REFERENCED_IN'))!
-    expect(q).toContain('`Incident`')
-    expect(q).not.toContain('`Operation`')
+    expect(incident).toContain('event.incidentLinks')
+    expect(incident).toContain('event.incidentAtLocation')
+    expect(incident.filter(n => n.startsWith('event.operation'))).toEqual([])
+
+    const operation = graph({ kind: 'operation', links: [] })
+    await fetchEventDetailFromNeo4j('some-operation')
+    expect(operation).toContain('event.operationLinks')
+    expect(operation).toContain('event.operationToLocation')
+    expect(operation.filter(n => n.startsWith('event.incident'))).toEqual([])
   })
 })
 
 describe('fetchEventDetailFromNeo4j: a slug the graph does not have', () => {
-  beforeEach(() => { vi.mocked(neo4jQuery).mockReset() })
+  beforeEach(() => { vi.mocked(readQuery).mockReset() })
 
   it('returns null, so the page says «Hendelsen ble ikke funnet» and nothing is read from elsewhere', async () => {
-    vi.mocked(neo4jQuery).mockResolvedValue([])
+    vi.mocked(readQuery).mockResolvedValue([])
     expect(await fetchEventDetailFromNeo4j('missing')).toBeNull()
   })
 })

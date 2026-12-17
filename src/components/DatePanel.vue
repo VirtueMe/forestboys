@@ -20,14 +20,13 @@
       <!-- Group rows -->
       <div
         v-for="row in rows"
-        :key="row.slug + (row.log ?? '')"
+        :key="row.slug"
         class="day-row"
         @click="row.slug && emit('select-event-slug', row.slug)"
       >
-        <span class="day-badge" :class="groupClass(row.group)">{{ groupLabel(row.group) }}</span>
+        <span class="day-badge">{{ KIND_LABELS[row.kind] }}</span>
         <div class="day-content">
           <span class="day-title">{{ row.title }}</span>
-          <span v-if="row.log" class="day-log">{{ row.log }}</span>
         </div>
       </div>
     </template>
@@ -36,7 +35,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { neo4jQuery } from '../composables/useNeo4j.ts'
+import { readQuery } from '../composables/useNeo4j.ts'
 
 const props = defineProps<{ date: string }>()
 const emit  = defineEmits<{
@@ -44,7 +43,7 @@ const emit  = defineEmits<{
   'navigate':          [date: string]
 }>()
 
-interface DayRow { slug: string; title: string; group: string; log: string | null }
+interface DayRow { slug: string; title: string; kind: 'operation' | 'incident' }
 
 const loading  = ref(false)
 const error    = ref<string | null>(null)
@@ -63,23 +62,7 @@ function formatShort(iso: string): string {
   return `${d}. ${MONTHS[m - 1]}`
 }
 
-const GROUP_LABELS: Record<string, string> = {
-  AirMission:       'Luft',
-  RadioStation:     'Radio',
-  NNIUMission:      'NNIU',
-  SeaPatrol:        'Sjø',
-  MaritimeCraft:    'Fartøy',
-  StationOperation: 'SOE/SIS',
-  CommandoRaid:     'Kommando',
-  EscapeRoute:      'Flukt',
-  Meeting:          'Møte',
-  Training:         'Kurs',
-  Raid:             'Razzia',
-  Sabotage:         'Sabotasje',
-  Narrative:        'Kontekst',
-}
-function groupLabel(g: string) { return GROUP_LABELS[g] ?? g }
-function groupClass(g: string) { return `badge-${g?.toLowerCase().replace(/[^a-z]/g, '') ?? 'unknown'}` }
+const KIND_LABELS = { operation: 'Operasjon', incident: 'Hendelse' } as const
 
 function go(d: string) { emit('navigate', d) }
 
@@ -92,39 +75,9 @@ async function load(date: string) {
 
   try {
     const [dayRows, prev, next] = await Promise.all([
-      // All activity on this date: field events + log entries
-      neo4jQuery<DayRow>(
-        `CALL {
-           MATCH (e:Event) WHERE e.date = $date
-           RETURN e.slug AS slug, e.title AS title, e.group AS group, null AS log
-           UNION ALL
-           MATCH (e:Event)-[:HAS_LOG_ENTRY]->(l:LogEntry {date: $date})
-           RETURN e.slug AS slug, e.title AS title, e.group AS group, l.text AS log
-         }
-         RETURN slug, title, group, log
-         ORDER BY group, slug`,
-        { date },
-      ),
-      // Previous date with any activity
-      neo4jQuery<{ d: string }>(
-        `CALL {
-           MATCH (e:Event) WHERE e.date < $date AND e.date IS NOT NULL RETURN e.date AS d
-           UNION ALL
-           MATCH (:Event)-[:HAS_LOG_ENTRY]->(l:LogEntry) WHERE l.date < $date RETURN l.date AS d
-         }
-         RETURN max(d) AS d`,
-        { date },
-      ),
-      // Next date with any activity
-      neo4jQuery<{ d: string }>(
-        `CALL {
-           MATCH (e:Event) WHERE e.date > $date AND e.date IS NOT NULL RETURN e.date AS d
-           UNION ALL
-           MATCH (:Event)-[:HAS_LOG_ENTRY]->(l:LogEntry) WHERE l.date > $date RETURN l.date AS d
-         }
-         RETURN min(d) AS d`,
-        { date },
-      ),
+      readQuery<DayRow>('eventday.byDate', { date }),
+      readQuery<{ d: string }>('eventday.prev', { date }),
+      readQuery<{ d: string }>('eventday.next', { date }),
     ])
 
     rows.value     = dayRows
@@ -219,14 +172,6 @@ watch(() => props.date, d => { void load(d) }, { immediate: true })
   margin-top: 2px;
 }
 
-/* Reuse group colour tints via badge- prefix */
-.badge-airmission       { background: #1a2e4a; color: #5aa8f0; }
-.badge-radiostation     { background: #2a1a3a; color: #c07af0; }
-.badge-nniumission      { background: #1a3a2a; color: #5af0a0; }
-.badge-seapatrol        { background: #1a3030; color: #5af0e0; }
-.badge-commandoraid     { background: #3a1a1a; color: #f07070; }
-.badge-sabotage         { background: #3a2a1a; color: #f0b05a; }
-
 .day-content {
   display: flex;
   flex-direction: column;
@@ -242,13 +187,4 @@ watch(() => props.date, d => { void load(d) }, { immediate: true })
   white-space: nowrap;
 }
 
-.day-log {
-  font-size: 11px;
-  color: var(--muted);
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
 </style>
