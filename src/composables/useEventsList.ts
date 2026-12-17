@@ -9,7 +9,7 @@
  * if any; otherwise undefined and the list shows the placeholder.
  */
 import { ref } from 'vue'
-import { neo4jQuery } from './useNeo4j.ts'
+import { readQuery } from './useNeo4j.ts'
 import type { IdbEvent, IdbEventDetail } from '../types/idb.ts'
 
 interface EventRow {
@@ -30,22 +30,7 @@ export function useEventsList() {
     if (loaded.value || loading.value) return
     loading.value = true
     try {
-      const rows = await neo4jQuery<EventRow>(
-        `MATCH (e) WHERE e:Incident OR e:Operation
-         OPTIONAL MATCH (e)-[:ORCHESTRATED_BY]->(org:Organization)
-         OPTIONAL MATCH (e)-[:IN_DISTRICT]->(dist:Unit)
-         OPTIONAL MATCH (e)-[:HAS_IMAGE]->(img:Source)
-           WHERE coalesce(img.kind, 'photograph') = 'photograph'
-         WITH e, org, dist, img ORDER BY coalesce(img.id, '')
-         WITH e, org, dist, head(collect(img)) AS firstImg
-         RETURN e.slug AS slug,
-                coalesce(e.codeName, e.canonicalName, e.title) AS title,
-                e.date AS date,
-                org.canonicalName AS organization,
-                dist.canonicalName AS district,
-                firstImg.url AS thumbnailUrl
-         ORDER BY e.date ASC, title ASC`,
-      )
+      const rows = await readQuery<EventRow>('eventlist.all')
       events.value = rows
         .filter((r) => r.slug && r.title)
         .map((r): IdbEvent => ({
@@ -78,22 +63,6 @@ export function useEventsList() {
   return { events, loading, init, renameEvent }
 }
 
-/** The people of an event in the order an editor set (r.order), then by name; one row per person. */
-export function eventPeopleQuery(kindLabel: string): string {
-  return `MATCH (p:Person)-[r:INVOLVED_IN|PARTICIPATED_IN]->(:\`${kindLabel}\` {slug: $slug})
-       WITH p, min(coalesce(r.order, 999)) AS pos
-       RETURN p.slug AS slug, p.canonicalName AS name
-       ORDER BY pos, name`
-}
-
-/** «Nyttige lenker»: the sources the event is referenced in (books, schedules, archive items). The relationship stores no order, so they come by title. */
-export function eventLinksQuery(kindLabel: string): string {
-  return `MATCH (:\`${kindLabel}\` {slug: $slug})-[:REFERENCED_IN]->(src:Source)
-       WHERE src.url IS NOT NULL AND trim(src.url) <> ''
-       RETURN DISTINCT src.id AS id, src.title AS title, src.url AS url
-       ORDER BY coalesce(src.title, src.url), src.url`
-}
-
 export interface EventLink { _key: string; title?: string; link: string }
 
 /** Same shape as Sanity's `links` array, which is what the pages read. */
@@ -113,79 +82,33 @@ export function toEventLinks(rows: { id: string | null; title: string | null; ur
  * Used as a fallback when Sanity-IDB has no entry for the slug.
  */
 export async function fetchEventDetailFromNeo4j(slug: string): Promise<IdbEventDetail | null> {
-  const headRows = await neo4jQuery<{
+  const headRows = await readQuery<{
     kind: 'operation' | 'incident'
     title: string | null
     date: string | null
     organization: string | null
     district: string | null
-  }>(
-    `MATCH (e {slug: $slug}) WHERE e:Incident OR e:Operation
-     OPTIONAL MATCH (e)-[:ORCHESTRATED_BY]->(org:Organization)
-     OPTIONAL MATCH (e)-[:IN_DISTRICT]->(dist:Unit)
-     RETURN CASE WHEN 'Operation' IN labels(e) THEN 'operation' ELSE 'incident' END AS kind,
-            coalesce(e.codeName, e.canonicalName, e.title) AS title,
-            e.date AS date,
-            org.canonicalName AS organization,
-            dist.canonicalName AS district`,
-    { slug },
-  )
+  }>('event.head', { slug })
   const head = headRows[0]
   if (!head) return null
 
-  const kindLabel = head.kind === 'operation' ? 'Operation' : 'Incident'
-  // Incidents collapsed FROM/TO into single AT (location + station). Read
-  // the right edges per kind so the preview renders cleanly. The IDB shape
+  // The server holds one query per kind (`event.operationSections`, `event.incidentSections`, …).
+  // Incidents collapsed FROM/TO into a single AT (location + station). The IDB shape
   // still has only locationFrom/stationFrom slots, so the AT edge maps in
   // there for incidents — EventPanel relabels by `event.kind`.
-  const locFromEdge   = kindLabel === 'Operation' ? '[:FROM]'         : '[:AT]'
-  const locToEdge     = kindLabel === 'Operation' ? '[:TO]'           : '[:AT]'   // unused for incidents
-  const stFromEdge    = kindLabel === 'Operation' ? '[:FROM_STATION]' : '[:AT_STATION]'
-  const stToEdge      = kindLabel === 'Operation' ? '[:TO_STATION]'   : '[:AT_STATION]'
+  const op = head.kind === 'operation'
+  const q = (what: string) => `event.${head.kind}${what}`
+  const none = Promise.resolve([] as { slug: string; title: string }[])
 
   const [descRows, locFromRows, locToRows, stFromRows, stToRows, peopleRows, galleryRows, linkRows] = await Promise.all([
-    neo4jQuery<{ content: string | null }>(
-      `MATCH (:\`${kindLabel}\` {slug: $slug})-[:HAS_CONTENT]->(d:Description)
-       RETURN d.content AS content
-       ORDER BY coalesce(d.order, 1) ASC`,
-      { slug },
-    ),
-    neo4jQuery<{ slug: string; title: string }>(
-      `MATCH (:\`${kindLabel}\` {slug: $slug})-${locFromEdge}->(l:Location)
-       RETURN l.slug AS slug, coalesce(l.canonicalName, l.title) AS title`,
-      { slug },
-    ),
-    kindLabel === 'Operation'
-      ? neo4jQuery<{ slug: string; title: string }>(
-          `MATCH (:\`${kindLabel}\` {slug: $slug})-${locToEdge}->(l:Location)
-           RETURN l.slug AS slug, coalesce(l.canonicalName, l.title) AS title`,
-          { slug },
-        )
-      : Promise.resolve([] as { slug: string; title: string }[]),
-    neo4jQuery<{ slug: string; title: string }>(
-      `MATCH (:\`${kindLabel}\` {slug: $slug})-${stFromEdge}->(s:Station)
-       RETURN s.slug AS slug, coalesce(s.canonicalName, s.title) AS title`,
-      { slug },
-    ),
-    kindLabel === 'Operation'
-      ? neo4jQuery<{ slug: string; title: string }>(
-          `MATCH (:\`${kindLabel}\` {slug: $slug})-${stToEdge}->(s:Station)
-           RETURN s.slug AS slug, coalesce(s.canonicalName, s.title) AS title`,
-          { slug },
-        )
-      : Promise.resolve([] as { slug: string; title: string }[]),
-    neo4jQuery<{ slug: string; name: string }>(
-      eventPeopleQuery(kindLabel),
-      { slug },
-    ),
-    neo4jQuery<{ id: string; url: string | null; caption: string | null }>(
-      `MATCH (:\`${kindLabel}\` {slug: $slug})-[r:HAS_IMAGE]->(s:Source)
-       WHERE coalesce(s.kind, 'photograph') = 'photograph'
-       RETURN s.id AS id, s.url AS url, coalesce(r.caption, s.title) AS caption
-       ORDER BY coalesce(r.order, 9999), s.id`,
-      { slug },
-    ),
-    neo4jQuery<{ id: string | null; title: string | null; url: string | null }>(eventLinksQuery(kindLabel), { slug }),
+    readQuery<{ content: string | null }>(q('Sections'), { slug }),
+    readQuery<{ slug: string; title: string }>(op ? q('FromLocation') : 'event.incidentAtLocation', { slug }),
+    op ? readQuery<{ slug: string; title: string }>(q('ToLocation'), { slug }) : none,
+    readQuery<{ slug: string; title: string }>(op ? q('FromStation') : 'event.incidentAtStation', { slug }),
+    op ? readQuery<{ slug: string; title: string }>(q('ToStation'), { slug }) : none,
+    readQuery<{ slug: string; name: string }>(q('People'), { slug }),
+    readQuery<{ id: string; url: string | null; caption: string | null }>(q('Gallery'), { slug }),
+    readQuery<{ id: string | null; title: string | null; url: string | null }>(q('Links'), { slug }),
   ])
 
   // Synthesize PT description blocks from the Description content

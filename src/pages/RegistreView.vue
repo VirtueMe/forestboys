@@ -76,7 +76,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
-import { neo4jQuery } from '../composables/useNeo4j.ts'
+import { readQuery } from '../composables/useNeo4j.ts'
 import { useAuth } from '../composables/useAuth.ts'
 import CustomSelect from '../components/CustomSelect.vue'
 import RegistreCreateButton from '../components/registre/RegistreCreateButton.vue'
@@ -103,49 +103,17 @@ onMounted(async () => {
   try {
     const [orgs, units, stations, locations, people, transport, articles, operations, equipment, sources, outlines] = await Promise.all([
       // Top-level Organizations only (sub-orgs surfaced via PART_OF* on demand).
-      neo4jQuery<NeoRow>(
-        `MATCH (o:Organization)
-         WHERE NOT (o)-[:PART_OF]->(:Organization)
-         RETURN o.canonicalName AS name, o.slug AS slug, o.color AS color
-         ORDER BY name`),
-      // Top-level Units only.
-      neo4jQuery<NeoRow>(
-        `MATCH (u:Unit)
-         WHERE NOT (u)-[:PART_OF]->(:Unit)
-         RETURN u.canonicalName AS name, u.slug AS slug
-         ORDER BY name`),
-      neo4jQuery<NeoRow>(
-        `MATCH (s:Station)
-         RETURN s.canonicalName AS name, s.slug AS slug,
-                [(s)-[:HAS_NAME]->(n:Name) | n.value] AS aliases
-         ORDER BY name`),
-      neo4jQuery<NeoRow>(
-        `MATCH (l:Location)
-         RETURN l.canonicalName AS name, l.slug AS slug
-         ORDER BY name`),
-      neo4jQuery<NeoRow>(
-        `MATCH (p:Person)
-         RETURN p.canonicalName AS name, p.slug AS slug
-         ORDER BY name`),
-      neo4jQuery<NeoRow>(
-        `MATCH (t:Transport)
-         RETURN t.canonicalName AS name, t.slug AS slug
-         ORDER BY name`),
-      neo4jQuery<NeoRow>(
-        `MATCH (a:Article) RETURN a.title AS name, a.slug AS slug ORDER BY name`),
-      neo4jQuery<NeoRow>(
-        `MATCH (op:Operation) RETURN op.codeName AS name, op.slug AS slug ORDER BY name`),
-      neo4jQuery<NeoRow>(
-        `MATCH (e:EquipmentType) RETURN e.canonicalName AS name, e.slug AS slug ORDER BY name`),
-      neo4jQuery<NeoRow>(
-        // Only substantive citations — skip photograph, artifact, and migration-origin Sources.
-        `MATCH (src:Source)
-         WHERE src.type IN ['book','report','newspaper','archive','interview','manual','document','correspondence','rank-table']
-         RETURN src.title AS name, src.id AS slug ORDER BY name`),
-      neo4jQuery<NeoRow>(
-        `MATCH (o:Outline)
-         RETURN coalesce(o.canonicalName, o.title) AS name, o.slug AS slug
-         ORDER BY name`),
+      readQuery<NeoRow>('registre.organizations'),
+      readQuery<NeoRow>('registre.units'),
+      readQuery<NeoRow>('registre.stations'),
+      readQuery<NeoRow>('registre.locations'),
+      readQuery<NeoRow>('registre.people'),
+      readQuery<NeoRow>('registre.transport'),
+      readQuery<NeoRow>('registre.articles'),
+      readQuery<NeoRow>('registre.operations'),
+      readQuery<NeoRow>('registre.equipment'),
+      readQuery<NeoRow>('registre.sources'),
+      readQuery<NeoRow>('registre.outlines'),
     ])
     neoOrgs.value         = orgs
     neoUnits.value        = units

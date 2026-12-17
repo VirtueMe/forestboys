@@ -1,0 +1,34 @@
+/**
+ * The names of entities a proposal bundle points at (EntityPreviewPanel), for an admin reviewing it. One query per
+ * kind: the label is fixed here, never sent. Editor only, so the draft an editor proposed to link to is found too.
+ */
+
+import { defineQueries, type QueryDef } from './define.ts'
+
+const KINDS: Record<string, { label: string; key: string }> = {
+  person:       { label: 'Person',        key: 'slug' },
+  unit:         { label: 'Unit',          key: 'slug' },
+  organization: { label: 'Organization',  key: 'slug' },
+  station:      { label: 'Station',       key: 'slug' },
+  transport:    { label: 'Transport',     key: 'slug' },
+  operation:    { label: 'Operation',     key: 'slug' },
+  incident:     { label: 'Incident',      key: 'slug' },
+  location:     { label: 'Location',      key: 'slug' },
+  outline:      { label: 'Outline',       key: 'slug' },
+  equipment:    { label: 'EquipmentType', key: 'slug' },
+  article:      { label: 'Article',       key: 'slug' },
+  source:       { label: 'Source',        key: 'id' },
+}
+
+const defs: Record<string, QueryDef> = {}
+for (const [what, { label, key }] of Object.entries(KINDS)) {
+  defs[what] = {
+    access: 'editor',
+    params: { slugs: { list: 'string', max: 200 } },
+    cypher: `
+      MATCH (n:\`${label}\`) WHERE n.${key} IN $slugs
+      RETURN n.${key} AS slug, coalesce(n.canonicalName, n.title, n.name) AS name`,
+  }
+}
+
+export const entitynameQueries = defineQueries('entityname', defs)

@@ -1,8 +1,8 @@
 # Named queries — the server owns the browser's reads
 
 Named queries (#371), built first for Source and Article in #377 (registry skeleton and one pattern view). Part of the
-draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `unit.*`, `organization.*`, `event.*`, `transport.*`, `equipment.*`, `location.*`, `station.*` and `outline.*`; the rest of the site's reads move area by area
-(#381, #383, #384) and the free-form endpoint goes in #382.** The last section is the how-to.
+draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `unit.*`, `organization.*`, `event.*`, `transport.*`, `equipment.*`, `location.*`, `station.*`, `outline.*`, `registre.*`, `sitecache.*`, `eventlist.*`, `eventday.*`, `page.*`, `role.*` and `entityname.*`; the rest of the site's reads move area by area
+(#383, #384) and the free-form endpoint goes in #382.** The last section is the how-to.
 
 ---
 
@@ -222,7 +222,32 @@ station fixtures are re-recorded by name; there is no outline fixture (#158). Th
 (`LocationStaysStrategy`, `StationStaysStrategy`) are still free-form until #383, and `useEventsList` keeps its own copy of
 the event-links query until #381. `place-pages.neo4j.test.ts` runs the registry's queries against the local graph.
 
-Left: every other site (#381, #383, #384), removing the free-form endpoint (#382), the `state` property and its backfill
+Built in #381: `registre.ts` (the eleven lists of /registre), `sitecache.ts` (the seven start-up lists `useLocationCache` keeps
+in IndexedDB), `eventlist.ts` (/events), `eventday.ts` (the day panel), `page.ts` (the cards of Home and About, one query taking
+the page's slug), `role.ts` (the Role vocabulary) and `entityname.ts` (names of the entities a proposal bundle points at;
+editor only, one query per kind so the label never comes from the client). `event.ts` got `head`, `incidentAtLocation`,
+`incidentAtStation` and `<kind>People`, which `fetchEventDetailFromNeo4j` (the event panel's preview) now uses, so its own
+copies of the event-links and people Cypher are gone. A `Page`, `Card` or `Role` has no draft state; the Sources they
+cite or show do, and carry `visible()`. `DatePanel` is fixed on the way (#98): it asked for `:Event`, `:LogEntry`, `title` and
+`group`, none of which the graph has, so it now lists the Incidents and Operations of a date and badges each by kind.
+`list-pages.neo4j.test.ts` runs the new queries against the local graph. The slug resolver in `useEventsContext` still
+sends its own Cypher (#383, #384).
+
+### The start-up cache is kept per audience
+
+`useLocationCache` fetches the lists once and keeps them in IndexedDB. A named query gives an editor the drafts and a visitor
+none, so one stored list would carry an editor's drafts to a visitor on the same device. Therefore:
+
+- The key is `v20-audience:visitor` or `v20-audience:editor` (`audienceFor(role)` in `cacheFreshness.ts`: `editor` for
+  `editor` and `admin`, `visitor` for everyone else).
+- `init()` waits for `/auth/me` before it reads or writes anything. A list is never stored under an audience the server did not
+  fetch it for; if the role changes while the lists are on their way, they are dropped and fetched again.
+- Leaving editor mode (sign-out, an expired session) deletes the stored editor list and swaps the lists on screen for the
+  visitor's. Signing in loads the editor's.
+- The old key `v19-station-names` held one list for everyone, written by whoever opened the app. An editor's device may hold
+  drafts in it, so it is deleted on start, not read.
+
+Left: every other site (#383, #384), removing the free-form endpoint (#382), the `state` property and its backfill
 (#372), the buttons (#373), the sitemap and caches (#374).
 
 ---

@@ -2,6 +2,263 @@
  "path": "/station/raf-harrington",
  "queries": [
   {
+   "name": "role.all",
+   "params": {},
+   "rows": [
+    {
+     "key": "administrative",
+     "name": "administrativt",
+     "scopes": [
+      "part-of"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "air-gunner",
+     "name": "skytter",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "bomb-aimer",
+     "name": "bombesikter",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "co-pilot",
+     "name": "andrepilot",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "cook",
+     "name": "kokk",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "courier",
+     "name": "kurér",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "dispatcher",
+     "name": "dispatcher",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "engineer",
+     "name": "maskinist",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "flight-engineer",
+     "name": "flymekaniker",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "hiding",
+     "name": "i skjul",
+     "scopes": [
+      "stationed"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "host",
+     "name": "vert",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "imprisoned",
+     "name": "fange",
+     "scopes": [
+      "stationed"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "informant",
+     "name": "informant",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "mate",
+     "name": "styrmann",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "member",
+     "name": "medlem",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "navigator",
+     "name": "navigatør",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "operating",
+     "name": "operatør",
+     "scopes": [
+      "stationed"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "operational",
+     "name": "operativt",
+     "scopes": [
+      "part-of"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "operative",
+     "name": "operatør",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "parent",
+     "name": "overordnet",
+     "scopes": [
+      "part-of"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "passenger",
+     "name": "passasjer",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "pilot",
+     "name": "pilot",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "radiotelegraph",
+     "name": "radiotelegrafist",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "seaman",
+     "name": "matros",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "skipper",
+     "name": "skipper",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    }
+   ],
+   "truncatedFrom": 30
+  },
+  {
    "name": "station.bySlug",
    "params": {
     "slug": "raf-harrington"
@@ -815,263 +1072,6 @@
     "slug": "raf-harrington"
    },
    "rows": []
-  },
-  {
-   "query": "\n    MATCH (r:Role)\n    OPTIONAL MATCH (r)-[:HAS_CONTENT]->(d:Description)\n    OPTIONAL MATCH (d)-[:CITES|SOURCED_FROM]->(s:Source)\n    WITH r, d, collect(DISTINCT s.id) AS ids\n    ORDER BY coalesce(d.order, 1)\n    WITH r, [x IN collect(d.content) WHERE x IS NOT NULL] AS sections,\n         reduce(acc = [], l IN collect(ids) | acc + l) AS allIds\n    RETURN r.key AS key, r.name AS name, r.scopes AS scopes, r.attended AS attended, sections,\n           reduce(acc = [], i IN allIds | CASE WHEN i IN acc THEN acc ELSE acc + i END) AS sourceIds\n  ",
-   "params": {},
-   "rows": [
-    {
-     "key": "administrative",
-     "name": "administrativt",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "air-gunner",
-     "name": "skytter",
-     "scopes": [
-      "crew"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "bomb-aimer",
-     "name": "bombesikter",
-     "scopes": [
-      "crew"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "co-pilot",
-     "name": "andrepilot",
-     "scopes": [
-      "crew"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "cook",
-     "name": "kokk",
-     "scopes": [
-      "crew"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "courier",
-     "name": "kurér",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "dispatcher",
-     "name": "dispatcher",
-     "scopes": [
-      "crew"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "engineer",
-     "name": "maskinist",
-     "scopes": [
-      "crew"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "flight-engineer",
-     "name": "flymekaniker",
-     "scopes": [
-      "crew"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "hiding",
-     "name": "i skjul",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "host",
-     "name": "vert",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "imprisoned",
-     "name": "fange",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "informant",
-     "name": "informant",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "mate",
-     "name": "styrmann",
-     "scopes": [
-      "crew"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "member",
-     "name": "medlem",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "navigator",
-     "name": "navigatør",
-     "scopes": [
-      "crew"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "operating",
-     "name": "operatør",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "operational",
-     "name": "operativt",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "operative",
-     "name": "operatør",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "parent",
-     "name": "overordnet",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "passenger",
-     "name": "passasjer",
-     "scopes": [
-      "crew"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "pilot",
-     "name": "pilot",
-     "scopes": [
-      "crew"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "radiotelegraph",
-     "name": "radiotelegrafist",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "seaman",
-     "name": "matros",
-     "scopes": [
-      "crew"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "skipper",
-     "name": "skipper",
-     "scopes": [
-      "crew"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    }
-   ],
-   "truncatedFrom": 30
   }
  ]
 }

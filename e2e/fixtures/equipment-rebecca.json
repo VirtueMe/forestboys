@@ -39,24 +39,7 @@
    "rows": []
   },
   {
-   "query": "\n      MATCH (:EquipmentType {slug: $slug})-[:PAIRED_WITH]-(other:EquipmentType)\n      RETURN DISTINCT other.slug AS targetSlug, trim(other.canonicalName) AS targetName\n      ORDER BY targetName\n    ",
-   "params": {
-    "slug": "rebecca"
-   },
-   "rows": []
-  },
-  {
-   "query": "\n      MATCH (e:EquipmentType) WHERE e.slug IS NOT NULL\n      RETURN e.slug AS slug, trim(e.canonicalName) AS name\n      ORDER BY name\n    ",
-   "params": {},
-   "rows": [
-    {
-     "slug": "rebecca",
-     "name": "Rebecca"
-    }
-   ]
-  },
-  {
-   "query": "\n    MATCH (r:Role)\n    OPTIONAL MATCH (r)-[:HAS_CONTENT]->(d:Description)\n    OPTIONAL MATCH (d)-[:CITES|SOURCED_FROM]->(s:Source)\n    WITH r, d, collect(DISTINCT s.id) AS ids\n    ORDER BY coalesce(d.order, 1)\n    WITH r, [x IN collect(d.content) WHERE x IS NOT NULL] AS sections,\n         reduce(acc = [], l IN collect(ids) | acc + l) AS allIds\n    RETURN r.key AS key, r.name AS name, r.scopes AS scopes, r.attended AS attended, sections,\n           reduce(acc = [], i IN allIds | CASE WHEN i IN acc THEN acc ELSE acc + i END) AS sourceIds\n  ",
+   "name": "role.all",
    "params": {},
    "rows": [
     {
@@ -311,6 +294,23 @@
     }
    ],
    "truncatedFrom": 30
+  },
+  {
+   "query": "\n      MATCH (:EquipmentType {slug: $slug})-[:PAIRED_WITH]-(other:EquipmentType)\n      RETURN DISTINCT other.slug AS targetSlug, trim(other.canonicalName) AS targetName\n      ORDER BY targetName\n    ",
+   "params": {
+    "slug": "rebecca"
+   },
+   "rows": []
+  },
+  {
+   "query": "\n      MATCH (e:EquipmentType) WHERE e.slug IS NOT NULL\n      RETURN e.slug AS slug, trim(e.canonicalName) AS name\n      ORDER BY name\n    ",
+   "params": {},
+   "rows": [
+    {
+     "slug": "rebecca",
+     "name": "Rebecca"
+    }
+   ]
   }
  ]
 }

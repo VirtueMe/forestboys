@@ -26,7 +26,7 @@
    },
    "rows": [
     {
-     "url": "https://cdn.sanity.io/images/7r6kqtqy/production/0e5e9a8d9a91dbc71fa1b8fa70574fa6e467cd20-495x619.png",
+     "url": "/images/02a3ebb6919b87c7039b80525f8cb17c2474e7e4",
      "caption": null,
      "subjectName": "Bernt Balchen USAAF",
      "subjectSlug": "bernt-balchen",
@@ -34,7 +34,7 @@
      "sortKey": 0
     },
     {
-     "url": "https://cdn.sanity.io/images/7r6kqtqy/production/b75e68b328df660f6f5aedc2ce1c3bb25216536c-466x688.jpg",
+     "url": "/images/0e5e9a8d9a91dbc71fa1b8fa70574fa6e467cd20",
      "caption": null,
      "subjectName": "Bernt Balchen USAAF",
      "subjectSlug": "bernt-balchen",
@@ -42,7 +42,7 @@
      "sortKey": 0
     },
     {
-     "url": "https://cdn.sanity.io/images/7r6kqtqy/production/6c3415192c5298d25634dab180a22b1d2cc9feb4-1488x2048.png",
+     "url": "/images/b75e68b328df660f6f5aedc2ce1c3bb25216536c",
      "caption": null,
      "subjectName": "Bernt Balchen USAAF",
      "subjectSlug": "bernt-balchen",
@@ -50,7 +50,7 @@
      "sortKey": 0
     },
     {
-     "url": "https://cdn.sanity.io/images/7r6kqtqy/production/02a3ebb6919b87c7039b80525f8cb17c2474e7e4-2048x1536.png",
+     "url": "/images/6c3415192c5298d25634dab180a22b1d2cc9feb4",
      "caption": null,
      "subjectName": "Bernt Balchen USAAF",
      "subjectSlug": "bernt-balchen",
@@ -58,7 +58,7 @@
      "sortKey": 0
     },
     {
-     "url": "https://cdn.sanity.io/images/7r6kqtqy/production/7c4b448abf28942ff4a51c681c40235ac7de407c-1600x1160.png",
+     "url": "/images/8fe51b6da35db5cf95e8ec1e13bc57e173df4380",
      "caption": null,
      "subjectName": "AM 144 SOE Operation FETLOCK 1",
      "subjectSlug": "am-144",
@@ -66,7 +66,7 @@
      "sortKey": 2
     },
     {
-     "url": "https://cdn.sanity.io/images/7r6kqtqy/production/8fe51b6da35db5cf95e8ec1e13bc57e173df4380-350x350.png",
+     "url": "/images/7c4b448abf28942ff4a51c681c40235ac7de407c",
      "caption": null,
      "subjectName": "AM 144 SOE Operation FETLOCK 1",
      "subjectSlug": "am-144",
@@ -74,7 +74,7 @@
      "sortKey": 2
     },
     {
-     "url": "https://cdn.sanity.io/images/7r6kqtqy/production/ed7000f5be1c484c7714b3ca41ce8359e29d142c-1024x770.png",
+     "url": "/images/f6b6a317a1096dbae7779c94ed81c6216786386e",
      "caption": null,
      "subjectName": "AM 145 SOE Operation GROIN I Grebe Blue",
      "subjectSlug": "am-145",
@@ -82,7 +82,7 @@
      "sortKey": 2
     },
     {
-     "url": "https://cdn.sanity.io/images/7r6kqtqy/production/f6b6a317a1096dbae7779c94ed81c6216786386e-350x350.png",
+     "url": "/images/ed7000f5be1c484c7714b3ca41ce8359e29d142c",
      "caption": null,
      "subjectName": "AM 145 SOE Operation GROIN I Grebe Blue",
      "subjectSlug": "am-145",
@@ -98,7 +98,7 @@
    },
    "rows": [
     {
-     "url": "https://cdn.sanity.io/images/7r6kqtqy/production/b75e68b328df660f6f5aedc2ce1c3bb25216536c-466x688.jpg",
+     "url": "/images/b75e68b328df660f6f5aedc2ce1c3bb25216536c",
      "caption": null
     }
    ]
@@ -131,6 +131,11 @@
      "slug": "korporal",
      "name": "Korporal",
      "tier": 2
+    },
+    {
+     "slug": "fsgt",
+     "name": "F/Sergeant",
+     "tier": 3
     },
     {
      "slug": "pilot-officer",
@@ -282,19 +287,378 @@
    "rows": [
     {
      "order": 1,
-     "content": "[{\"_key\":\"5bb35c002561\",\"_type\":\"block\",\"children\":[{\"_key\":\"73a04c3fca72\",\"_type\":\"span\",\"marks\":[],\"text\":\"Norsk amerikansk flyger, med utrolige egenskaper.\"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"aa1a0f4e0600\",\"_type\":\"block\",\"children\":[{\"_key\":\"2e296a6d0f860\",\"_type\":\"span\",\"marks\":[],\"text\":\"BALCHEN Bernt, flyver, New York, f. 23. okt. 1899 i Tveit, \\nsønn av lege Lauritz B. (1869—1912) og Dagny Dietrichson.\\nGift 1930 Emmy Sørlie, f. 31. mai 1907, dtr. av bankopostbud i Oslo S.\"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"df736a64ca3b\",\"_type\":\"block\",\"children\":[{\"_key\":\"99e5dff7ed8f0\",\"_type\":\"span\",\"marks\":[],\"text\":\"Middelskoleeks. 1917, \\nOddernes Skogskole eks. 8/4-1918, \\nAtletklubben \\\"Sparta\\\" Boksing 1919\\nVerdandisternes Sportsklub Bryting 20/1-19\\nOddernesjaa Cykelløb 6/7-19\\nMarinens flyvesk. 1921, \\nTekn. skogs- og sågvårksskolan Härnösand 1923, \\nSkogsmann 1918—19, mekaniker og \\nVpl. flyver i Marinen 1919—25, \\nDeltok Marinens undsetn.eksp. Spitsbergen 1925, \\nChief testpilot Fokker fabr. U. S. A. 1926—28 og siden 1930.\\nChief pilot Byrds Svdpolseksp. 1928—30. \\nVicepresident League Internat. de Aviateurs, N. Y., ærespres. National Aeronautic Association, Brooklyn Branch m. v. Special congressional Medal 1930. \\nTekn. konsulent: Fokker, Northrop, Douglas-fabrikkene. Amer. borger 1931.\\nEllsworth forsøk på\"},{\"_key\":\"fe6a74622c0d\",\"_type\":\"span\",\"marks\":[\"36813eefc187\"],\"text\":\" Transatlantisk  flyging\"},{\"_key\":\"9dc2275a7be7\",\"_type\":\"span\",\"marks\":[],\"text\":\" 1933 Se \"},{\"_key\":\"ab9989805522\",\"_type\":\"span\",\"marks\":[\"f9ce9a0ca17a\"],\"text\":\"2 siste\"},{\"_key\":\"c9160178594a\",\"_type\":\"span\",\"marks\":[],\"text\":\" bilder \"},{\"_key\":\"bf4eed6047d1\",\"_type\":\"span\",\"marks\":[\"ef59effc5d88\"],\"text\":\"under\"},{\"_key\":\"e48f45da0ecc\",\"_type\":\"span\",\"marks\":[],\"text\":\"\\nMedl.: Advisory committee Aeronaulics New York Univ. og Academy of Air Law, USA.\"}],\"markDefs\":[{\"_key\":\"f9ce9a0ca17a\",\"_type\":\"link\",\"href\":\"https://cdn.sanity.io/images/7r6kqtqy/production/6c3415192c5298d25634dab180a22b1d2cc9feb4-1488x2048.png?bg=000000&w=1280&h=720&fit=fill\"},{\"_key\":\"ef59effc5d88\",\"_type\":\"link\",\"href\":\"https://cdn.sanity.io/images/7r6kqtqy/production/02a3ebb6919b87c7039b80525f8cb17c2474e7e4-2048x1536.png?bg=000000&w=1280&h=720&fit=fill\"},{\"_key\":\"36813eefc187\",\"_type\":\"link\",\"href\":\"https://www.nb.no/items/URN:NBN:no-nb_digibok_2007052502003?searchText=balchen&page=91\"}],\"style\":\"normal\"},{\"_key\":\"75dfb5b7ed3f\",\"_type\":\"block\",\"children\":[{\"_key\":\"e24a8d44134a0\",\"_type\":\"span\",\"marks\":[],\"text\":\"Veteran of:\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"21e689ebc73c\",\"_type\":\"block\",\"children\":[{\"_key\":\"900c0e9f5440\",\"_type\":\"span\",\"marks\":[],\"text\":\"French Foreign Legion 1917\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"c6847369f538\",\"_type\":\"block\",\"children\":[{\"_key\":\"eca737fc3f4f\",\"_type\":\"span\",\"marks\":[],\"text\":\"Finnish Army 1918\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"6dca97320247\",\"_type\":\"block\",\"children\":[{\"_key\":\"df2fd0fd427a\",\"_type\":\"span\",\"marks\":[],\"text\":\"Royal Norwegian Naval Air Service 1921-1926\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"666ddfa0933b\",\"_type\":\"block\",\"children\":[{\"_key\":\"5fd910c000be\",\"_type\":\"span\",\"marks\":[],\"text\":\"U.S. Army Air Forces 1941-1946\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"1df776800c71\",\"_type\":\"block\",\"children\":[{\"_key\":\"e53064216ad2\",\"_type\":\"span\",\"marks\":[],\"text\":\"U.S. Air Force 1948-1956\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"a42a6a2350a8\",\"_type\":\"block\",\"children\":[{\"_key\":\"e9aa4121fb2a\",\"_type\":\"span\",\"marks\":[],\"text\":\"World War I 1917-1918\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"03468f05bd66\",\"_type\":\"block\",\"children\":[{\"_key\":\"1c29490d0676\",\"_type\":\"span\",\"marks\":[],\"text\":\"Finnish Civil War 1918\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"4e9a027a5b7d\",\"_type\":\"block\",\"children\":[{\"_key\":\"27c4dd01b79d\",\"_type\":\"span\",\"marks\":[],\"text\":\"World War II 1939-1945\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"1f26c6d3eafe\",\"_type\":\"block\",\"children\":[{\"_key\":\"a37b25eac0fa\",\"_type\":\"span\",\"marks\":[],\"text\":\"Cold War 1945-1956\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"5c1d8ad1dff5\",\"_type\":\"block\",\"children\":[{\"_key\":\"2fe9eb1d66a6\",\"_type\":\"span\",\"marks\":[],\"text\":\"DNL Direktør 1946-48\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"15d3cb62a2dd\",\"_type\":\"block\",\"children\":[{\"_key\":\"3d0eb34e7ee1\",\"_type\":\"span\",\"marks\":[],\"text\":\"Lytt til radiointervju under: Bernt Balchen 9/4-1944 under.\"}],\"markDefs\":[],\"style\":\"normal\"}]",
+     "content": "[{\"_key\":\"5bb35c002561\",\"_type\":\"block\",\"children\":[{\"_key\":\"73a04c3fca72\",\"_type\":\"span\",\"marks\":[],\"text\":\"Norsk amerikansk flyger, med utrolige egenskaper.\"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"aa1a0f4e0600\",\"_type\":\"block\",\"children\":[{\"_key\":\"2e296a6d0f860\",\"_type\":\"span\",\"marks\":[],\"text\":\"BALCHEN Bernt, flyver, New York, f. 23. okt. 1899 i Tveit, \\nsønn av lege Lauritz B. (1869—1912) og Dagny Dietrichson.\\nGift 1930 Emmy Sørlie, f. 31. mai 1907, dtr. av bankopostbud i Oslo S.\"}],\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"df736a64ca3b\",\"_type\":\"block\",\"children\":[{\"_key\":\"99e5dff7ed8f0\",\"_type\":\"span\",\"marks\":[],\"text\":\"Middelskoleeks. 1917, \\nOddernes Skogskole eks. 8/4-1918, \\nAtletklubben \\\"Sparta\\\" Boksing 1919\\nVerdandisternes Sportsklub Bryting 20/1-19\\nOddernesjaa Cykelløb 6/7-19\\nMarinens flyvesk. 1921, \\nTekn. skogs- og sågvårksskolan Härnösand 1923, \\nSkogsmann 1918—19, mekaniker og \\nVpl. flyver i Marinen 1919—25, \\nDeltok Marinens undsetn.eksp. Spitsbergen 1925, \\nChief testpilot Fokker fabr. U. S. A. 1926—28 og siden 1930.\\nChief pilot Byrds Svdpolseksp. 1928—30. \\nVicepresident League Internat. de Aviateurs, N. Y., ærespres. National Aeronautic Association, Brooklyn Branch m. v. Special congressional Medal 1930. \\nTekn. konsulent: Fokker, Northrop, Douglas-fabrikkene. Amer. borger 1931.\\nEllsworth forsøk på\"},{\"_key\":\"fe6a74622c0d\",\"_type\":\"span\",\"marks\":[\"36813eefc187\"],\"text\":\" Transatlantisk  flyging\"},{\"_key\":\"9dc2275a7be7\",\"_type\":\"span\",\"marks\":[],\"text\":\" 1933 Se \"},{\"_key\":\"ab9989805522\",\"_type\":\"span\",\"marks\":[\"f9ce9a0ca17a\"],\"text\":\"2 siste\"},{\"_key\":\"c9160178594a\",\"_type\":\"span\",\"marks\":[],\"text\":\" bilder \"},{\"_key\":\"bf4eed6047d1\",\"_type\":\"span\",\"marks\":[\"ef59effc5d88\"],\"text\":\"under\"},{\"_key\":\"e48f45da0ecc\",\"_type\":\"span\",\"marks\":[],\"text\":\"\\nMedl.: Advisory committee Aeronaulics New York Univ. og Academy of Air Law, USA.\"}],\"markDefs\":[{\"_key\":\"f9ce9a0ca17a\",\"_type\":\"link\",\"href\":\"/images/6c3415192c5298d25634dab180a22b1d2cc9feb4?w=900\"},{\"_key\":\"ef59effc5d88\",\"_type\":\"link\",\"href\":\"/images/02a3ebb6919b87c7039b80525f8cb17c2474e7e4?w=900\"},{\"_key\":\"36813eefc187\",\"_type\":\"link\",\"href\":\"https://www.nb.no/items/URN:NBN:no-nb_digibok_2007052502003?searchText=balchen&page=91\"}],\"style\":\"normal\"},{\"_key\":\"75dfb5b7ed3f\",\"_type\":\"block\",\"children\":[{\"_key\":\"e24a8d44134a0\",\"_type\":\"span\",\"marks\":[],\"text\":\"Veteran of:\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"21e689ebc73c\",\"_type\":\"block\",\"children\":[{\"_key\":\"900c0e9f5440\",\"_type\":\"span\",\"marks\":[],\"text\":\"French Foreign Legion 1917\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"c6847369f538\",\"_type\":\"block\",\"children\":[{\"_key\":\"eca737fc3f4f\",\"_type\":\"span\",\"marks\":[],\"text\":\"Finnish Army 1918\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"6dca97320247\",\"_type\":\"block\",\"children\":[{\"_key\":\"df2fd0fd427a\",\"_type\":\"span\",\"marks\":[],\"text\":\"Royal Norwegian Naval Air Service 1921-1926\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"666ddfa0933b\",\"_type\":\"block\",\"children\":[{\"_key\":\"5fd910c000be\",\"_type\":\"span\",\"marks\":[],\"text\":\"U.S. Army Air Forces 1941-1946\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"1df776800c71\",\"_type\":\"block\",\"children\":[{\"_key\":\"e53064216ad2\",\"_type\":\"span\",\"marks\":[],\"text\":\"U.S. Air Force 1948-1956\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"a42a6a2350a8\",\"_type\":\"block\",\"children\":[{\"_key\":\"e9aa4121fb2a\",\"_type\":\"span\",\"marks\":[],\"text\":\"World War I 1917-1918\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"03468f05bd66\",\"_type\":\"block\",\"children\":[{\"_key\":\"1c29490d0676\",\"_type\":\"span\",\"marks\":[],\"text\":\"Finnish Civil War 1918\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"4e9a027a5b7d\",\"_type\":\"block\",\"children\":[{\"_key\":\"27c4dd01b79d\",\"_type\":\"span\",\"marks\":[],\"text\":\"World War II 1939-1945\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"1f26c6d3eafe\",\"_type\":\"block\",\"children\":[{\"_key\":\"a37b25eac0fa\",\"_type\":\"span\",\"marks\":[],\"text\":\"Cold War 1945-1956\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"5c1d8ad1dff5\",\"_type\":\"block\",\"children\":[{\"_key\":\"2fe9eb1d66a6\",\"_type\":\"span\",\"marks\":[],\"text\":\"DNL Direktør 1946-48\"}],\"level\":1,\"listItem\":\"bullet\",\"markDefs\":[],\"style\":\"normal\"},{\"_key\":\"15d3cb62a2dd\",\"_type\":\"block\",\"children\":[{\"_key\":\"3d0eb34e7ee1\",\"_type\":\"span\",\"marks\":[],\"text\":\"Lytt til radiointervju under: Bernt Balchen 9/4-1944 under.\"}],\"markDefs\":[],\"style\":\"normal\"}]",
      "citations": [],
      "sourcedFrom": null
     }
    ]
   },
   {
-   "query": "\n      MATCH (i:Incident)\n      RETURN i.slug AS slug,\n             i.title + CASE WHEN i.date IS NOT NULL THEN ' · ' + i.date ELSE '' END AS name\n      ORDER BY i.date DESC, i.title\n    ",
+   "name": "role.all",
    "params": {},
-   "rows": []
+   "rows": [
+    {
+     "key": "administrative",
+     "name": "administrativt",
+     "scopes": [
+      "part-of"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "air-gunner",
+     "name": "skytter",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "bomb-aimer",
+     "name": "bombesikter",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "co-pilot",
+     "name": "andrepilot",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "cook",
+     "name": "kokk",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "courier",
+     "name": "kurér",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "dispatcher",
+     "name": "dispatcher",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "engineer",
+     "name": "maskinist",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "flight-engineer",
+     "name": "flymekaniker",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "hiding",
+     "name": "i skjul",
+     "scopes": [
+      "stationed"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "host",
+     "name": "vert",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "imprisoned",
+     "name": "fange",
+     "scopes": [
+      "stationed"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "informant",
+     "name": "informant",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "mate",
+     "name": "styrmann",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "member",
+     "name": "medlem",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "navigator",
+     "name": "navigatør",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "operating",
+     "name": "operatør",
+     "scopes": [
+      "stationed"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "operational",
+     "name": "operativt",
+     "scopes": [
+      "part-of"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "operative",
+     "name": "operatør",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "parent",
+     "name": "overordnet",
+     "scopes": [
+      "part-of"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "passenger",
+     "name": "passasjer",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "pilot",
+     "name": "pilot",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "radiotelegraph",
+     "name": "radiotelegrafist",
+     "scopes": [
+      "membership"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "seaman",
+     "name": "matros",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    },
+    {
+     "key": "skipper",
+     "name": "skipper",
+     "scopes": [
+      "crew"
+     ],
+     "attended": false,
+     "sections": [],
+     "sourceIds": []
+    }
+   ],
+   "truncatedFrom": 30
   },
   {
-   "query": "MATCH (i:Incident|Operation)\n       OPTIONAL MATCH (i)-[:ORCHESTRATED_BY]->(org:Organization)\n       OPTIONAL MATCH (i)-[:IN_DISTRICT]->(dist:Unit)\n       RETURN i.sanityId AS _id, i.slug AS slug, coalesce(i.title, i.codeName) AS title, i.date AS date,\n              org.canonicalName AS organization, dist.canonicalName AS district\n       ORDER BY i.date",
+   "name": "sitecache.districtColors",
+   "params": {},
+   "rows": [
+    {
+     "district": "Holland",
+     "color": "#047485"
+    },
+    {
+     "district": "Norge",
+     "color": "#047485"
+    },
+    {
+     "district": "United Kingdom",
+     "color": "#047485"
+    },
+    {
+     "district": "01- SIS-XU",
+     "color": "#090288"
+    },
+    {
+     "district": "A/U Patrol",
+     "color": "#24a3e3"
+    },
+    {
+     "district": "ANGLO-NORWEGIAN COLLABORATION COMMITTEE",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D11",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D12",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D13",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D14.1",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D14.2",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D14.3",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D15",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D16.1",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D16.2",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D16.3",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D17",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D18",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D19",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D20.1",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D20.2",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D20.3",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D21",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D22",
+     "color": "#276a8b"
+    },
+    {
+     "district": "Milorg D23",
+     "color": "#276a8b"
+    }
+   ],
+   "truncatedFrom": 43
+  },
+  {
+   "name": "sitecache.events",
    "params": {},
    "rows": [
     {
@@ -412,7 +776,7 @@
     {
      "_id": "01806005-c420-4655-9927-77311c23d8d1",
      "slug": "wt-station-corsham",
-     "title": "WT Station CORSHAM",
+     "title": "WT Station CORSHAM KLADD",
      "date": "1945-01-28",
      "organization": "SOE",
      "district": "Milorg D22"
@@ -432,6 +796,14 @@
      "date": "1945-04-25",
      "organization": "SOE",
      "district": "Milorg D18"
+    },
+    {
+     "_id": "01a9ea97-1f36-4fcc-ba83-ff4966d991ed",
+     "slug": "mk-x93",
+     "title": "MK X93 MK Sjøblomsten SF-45-B",
+     "date": "1941-03-09",
+     "organization": "Flyktninger",
+     "district": "06 Skøyter ikke organisert"
     },
     {
      "_id": "01c7e8e2-649e-4379-acc4-5c62068ec1c0",
@@ -488,127 +860,12 @@
      "date": "1944-10-21",
      "organization": "SOE",
      "district": "Milorg D20.3"
-    },
-    {
-     "_id": "028a04ca-f46d-4120-9cbd-0afcf9a526c9",
-     "slug": "am-380-1",
-     "title": "AM 380 POMMEL XI 1 Pipit",
-     "date": "1945-02-20",
-     "organization": "SOE",
-     "district": "Milorg D13"
     }
    ],
-   "truncatedFrom": 2306
+   "truncatedFrom": 2412
   },
   {
-   "query": "MATCH (i:Incident|Operation)-[:IN_DISTRICT]->(d:Unit)\n       MATCH (i)-[:ORCHESTRATED_BY]->(o:Organization)\n       WHERE d.canonicalName IS NOT NULL AND o.color IS NOT NULL\n       WITH d.canonicalName AS district, o.color AS color, count(*) AS n\n       ORDER BY district, n DESC\n       RETURN district, head(collect(color)) AS color",
-   "params": {},
-   "rows": [
-    {
-     "district": "Holland",
-     "color": "#047485"
-    },
-    {
-     "district": "Norge",
-     "color": "#047485"
-    },
-    {
-     "district": "United Kingdom",
-     "color": "#047485"
-    },
-    {
-     "district": "01- SIS-XU",
-     "color": "#090288"
-    },
-    {
-     "district": "A/U Patrol",
-     "color": "#24a3e3"
-    },
-    {
-     "district": "ANGLO-NORWEGIAN COLLABORATION COMMITTEE",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D11",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D12",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D13",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D14.1",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D14.2",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D14.3",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D15",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D16.1",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D16.2",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D16.3",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D17",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D18",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D19",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D20.1",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D20.2",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D20.3",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D21",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D22",
-     "color": "#276a8b"
-    },
-    {
-     "district": "Milorg D23",
-     "color": "#276a8b"
-    }
-   ],
-   "truncatedFrom": 41
-  },
-  {
-   "query": "MATCH (l:Location)\n       OPTIONAL MATCH (l)<-[:FROM|TO]-(i:Incident|Operation)\n       OPTIONAL MATCH (i)-[:ORCHESTRATED_BY]->(org:Organization)\n       OPTIONAL MATCH (i)-[:IN_DISTRICT]->(dist:Unit)\n       WITH l,\n            collect(CASE WHEN i IS NOT NULL THEN\n              {_id: i.sanityId, slug: i.slug, title: coalesce(i.title, i.codeName), date: i.date,\n               organization: org.canonicalName, district: dist.canonicalName}\n            END) AS events\n       RETURN l.sanityId AS _id, l.slug AS slug, l.canonicalName AS title,\n              l.lat AS lat, l.lng AS lng,\n              [e IN events WHERE e IS NOT NULL] AS events",
+   "name": "sitecache.locations",
    "params": {},
    "rows": [
     {
@@ -694,18 +951,18 @@
        "district": "Milorg D12"
       },
       {
-       "date": "1945-02-23",
-       "_id": "688e8649-b662-4600-8808-7d6ee386dfa8",
-       "title": "AM 399 SOE Operation CROP XXi 2 Chiffchaff Red",
-       "slug": "am-399-2",
-       "organization": "SOE",
-       "district": "Milorg D12"
-      },
-      {
        "date": "1945-04-21",
        "_id": "618676b0-89d8-4d51-aa7f-dc5e94992aa4",
        "title": "AM 399 SOE Operation CROP XXi 3 Chiffchaff Red",
        "slug": "am-399-3",
+       "organization": "SOE",
+       "district": "Milorg D12"
+      },
+      {
+       "date": "1945-02-23",
+       "_id": "688e8649-b662-4600-8808-7d6ee386dfa8",
+       "title": "AM 399 SOE Operation CROP XXi 2 Chiffchaff Red",
+       "slug": "am-399-2",
        "organization": "SOE",
        "district": "Milorg D12"
       }
@@ -811,14 +1068,6 @@
        "district": "Milorg D18"
       },
       {
-       "date": "1945-04-02",
-       "_id": "29fa14d2-6f96-4b3b-8ee5-2870f04635e5",
-       "title": "AM 354 SOE Operation VET III 3 Varg",
-       "slug": "am-354-3",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      },
-      {
        "date": "1945-04-17",
        "_id": "19168f51-5a45-41f0-98e9-10dd286c6bea",
        "title": "AM 354 SOE Operation VET III 4 Varg",
@@ -835,18 +1084,10 @@
        "district": "Milorg D18"
       },
       {
-       "date": "1945-02-25",
-       "_id": "1b2b1368-1a0d-40f0-9562-f1d1c40152f0",
-       "title": "AM 345 SOE Operation STIRRUP VIII 2 A Swallow",
-       "slug": "am-345-2",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      },
-      {
-       "date": "1945-02-23",
-       "_id": "6c22451a-eab2-4987-ac54-f46d3d3de500",
-       "title": "AM 441 SOE Operation STIRRUP XIV I Swallow Yellow",
-       "slug": "am-441-1",
+       "date": "1945-04-02",
+       "_id": "29fa14d2-6f96-4b3b-8ee5-2870f04635e5",
+       "title": "AM 354 SOE Operation VET III 3 Varg",
+       "slug": "am-354-3",
        "organization": "SOE",
        "district": "Milorg D18"
       },
@@ -863,6 +1104,22 @@
        "_id": "3073b8a3-b396-417b-8950-4309628ab44c",
        "title": "AM 345 SOE Operation STIRRUP VIII 1 Swallow",
        "slug": "am-345-1",
+       "organization": "SOE",
+       "district": "Milorg D18"
+      },
+      {
+       "date": "1945-02-25",
+       "_id": "1b2b1368-1a0d-40f0-9562-f1d1c40152f0",
+       "title": "AM 345 SOE Operation STIRRUP VIII 2 A Swallow",
+       "slug": "am-345-2",
+       "organization": "SOE",
+       "district": "Milorg D18"
+      },
+      {
+       "date": "1945-02-23",
+       "_id": "6c22451a-eab2-4987-ac54-f46d3d3de500",
+       "title": "AM 441 SOE Operation STIRRUP XIV I Swallow Yellow",
+       "slug": "am-441-1",
        "organization": "SOE",
        "district": "Milorg D18"
       }
@@ -926,18 +1183,18 @@
      "lng": 11.75361111111111,
      "events": [
       {
-       "date": "1945-02-20",
-       "_id": "822d511e-02e5-476b-9a67-af860ed5d879",
-       "title": "AM 429 SOE Operation TAIL XV1 1 Tern Blue",
-       "slug": "am-429-1",
-       "organization": "SOE",
-       "district": "Milorg D11"
-      },
-      {
        "date": "1945-02-22",
        "_id": "7aaba129-d01d-415d-a88e-82c4fb56c23d",
        "title": "AM 429 SOE Operation TAIL XV1 2 Tern Blue",
        "slug": "am-429-2",
+       "organization": "SOE",
+       "district": "Milorg D11"
+      },
+      {
+       "date": "1945-02-20",
+       "_id": "822d511e-02e5-476b-9a67-af860ed5d879",
+       "title": "AM 429 SOE Operation TAIL XV1 1 Tern Blue",
+       "slug": "am-429-1",
        "organization": "SOE",
        "district": "Milorg D11"
       }
@@ -951,20 +1208,12 @@
      "lng": 4.959594996583165,
      "events": [
       {
-       "date": "1942-04-26",
-       "_id": "1200003a-f0d1-4438-8cdf-da5974864719",
-       "title": "Telavåg tragedien",
-       "slug": "telavag-tragedien",
-       "organization": "SOE",
-       "district": "Norge"
-      },
-      {
-       "date": "1942-04-17",
-       "_id": "79520960-d097-4ce4-bb09-5e218a200eec",
-       "title": "NNIU 052 R. KANKIN   SOE Operation  PENGUIN / ARCHER",
-       "slug": "nniu-052",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
+       "date": "1941-07-21",
+       "_id": "443d79ed-c30d-4a3c-aa27-efc2fff572ff",
+       "title": "MK X105 M/B INGEBORG H-6-S ",
+       "slug": "mk-x105",
+       "organization": "Flyktninger",
+       "district": "06 Skøyter ikke organisert"
       },
       {
        "date": "1942-02-21",
@@ -981,6 +1230,22 @@
        "slug": "mk-x39",
        "organization": "MK Skøyter",
        "district": "06 Skøyter ikke organisert"
+      },
+      {
+       "date": "1942-04-17",
+       "_id": "79520960-d097-4ce4-bb09-5e218a200eec",
+       "title": "NNIU 052 R. KANKIN   SOE Operation  PENGUIN / ARCHER",
+       "slug": "nniu-052",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-04-26",
+       "_id": "1200003a-f0d1-4438-8cdf-da5974864719",
+       "title": "Telavåg tragedien",
+       "slug": "telavag-tragedien",
+       "organization": "SOE",
+       "district": "Norge"
       }
      ]
     },
@@ -1045,11 +1310,19 @@
     },
     {
      "_id": "04809103-92bb-4ee9-a5fd-16e500c4732f",
-     "slug": "blythe",
-     "title": "Blythe",
-     "lat": 55.1357,
-     "lng": -1.51835,
+     "slug": "blyth-uk",
+     "title": "Blyth UK",
+     "lat": 55.119163212489994,
+     "lng": -1.496167043211919,
      "events": [
+      {
+       "date": "1940-06-18",
+       "_id": "802a28b0-a03b-472e-8481-dff00d6d14c3",
+       "title": "Blokade  Rochefort  12/5 to  21/6-1940 \"DS Jacob Christensen\"",
+       "slug": "rochefort-blokade",
+       "organization": "Homefleet",
+       "district": "United Kingdom"
+      },
       {
        "date": "1945-05-07",
        "_id": "325ba099-d6c3-46e6-802e-bc8b6ac4ed04",
@@ -1188,106 +1461,2514 @@
      ]
     }
    ],
-   "truncatedFrom": 1156
+   "truncatedFrom": 1177
   },
   {
-   "query": "MATCH (o:Organization) WHERE o.color IS NOT NULL\n       RETURN o.canonicalName AS name, o.color AS color",
+   "name": "sitecache.orgColors",
    "params": {},
    "rows": [
     {
-     "name": "SOE",
-     "color": "#276a8b"
-    },
-    {
-     "name": "Catalina trafikken",
-     "color": "#627202"
-    },
-    {
-     "name": "MSP Marinens skøyteavdeling Petershead",
-     "color": "#31789b"
-    },
-    {
-     "name": "Norge i United Kingdom",
-     "color": "#d6e324"
-    },
-    {
-     "name": "RAF/RCAF/RAAF/RNZAF",
-     "color": "#24a3e3"
-    },
-    {
-     "name": "Homefleet",
-     "color": "#e38924"
-    },
-    {
-     "name": "Nortraship",
-     "color": "#24a3e3"
-    },
-    {
-     "name": "MK Skøyter",
-     "color": "#747b7e"
-    },
-    {
-     "name": "Milorg",
-     "color": "#0aa50a"
-    },
-    {
-     "name": "NNIU - Norwegian Naval Independent Unit",
-     "color": "#7b080e"
-    },
-    {
-     "name": "Stockholm",
-     "color": "#277b14"
+     "name": "MTB flåten",
+     "color": "#047485"
     },
     {
      "name": "SIS",
      "color": "#090288"
     },
     {
-     "name": "Norge",
-     "color": "#e324ae"
+     "name": "Milorg",
+     "color": "#0aa50a"
+    },
+    {
+     "name": "Nortraship",
+     "color": "#24a3e3"
+    },
+    {
+     "name": "RAF/RCAF/RAAF/RNZAF",
+     "color": "#24a3e3"
+    },
+    {
+     "name": "RNAF 333 skvadron",
+     "color": "#24c4e3"
+    },
+    {
+     "name": "14 Naval Intelligence Dept.",
+     "color": "#24e3e2"
+    },
+    {
+     "name": "SOE",
+     "color": "#276a8b"
+    },
+    {
+     "name": "Stockholm",
+     "color": "#277b14"
     },
     {
      "name": "Ubåtene",
      "color": "#2f146e"
     },
     {
-     "name": "Flyktninger",
-     "color": "#a1166a"
+     "name": "Avd D. \"Mi IV\"",
+     "color": "#315e74"
     },
     {
-     "name": "USSR",
-     "color": "#e3245b"
+     "name": "MSP Marinens skøyteavdeling Petershead",
+     "color": "#31789b"
     },
     {
-     "name": "RNNSU  Royal Norwegian Naval Special Unit ",
-     "color": "#e324cc"
+     "name": "SAS",
+     "color": "#405e6d"
     },
     {
-     "name": "FO IV - MI 4",
-     "color": "#e9748b"
+     "name": "Catalina trafikken",
+     "color": "#627202"
     },
     {
      "name": "Grupper",
      "color": "#724a11"
     },
     {
+     "name": "MK Skøyter",
+     "color": "#747b7e"
+    },
+    {
+     "name": "NNIU - Norwegian Naval Independent Unit",
+     "color": "#7b080e"
+    },
+    {
+     "name": "Flyktninger",
+     "color": "#a1166a"
+    },
+    {
      "name": "BOAC/BALDER",
      "color": "#a2a00b"
     },
     {
-     "name": "MTB flåten",
-     "color": "#047485"
-    },
-    {
      "name": "Hærens Overkommando i London HOK",
      "color": "#ce3f06"
+    },
+    {
+     "name": "Norge i United Kingdom",
+     "color": "#d6e324"
+    },
+    {
+     "name": "2A",
+     "color": "#dce324"
+    },
+    {
+     "name": "USSR",
+     "color": "#e3245b"
+    },
+    {
+     "name": "COHQ",
+     "color": "#e32488"
+    },
+    {
+     "name": "Norske Legasjon Stockholm",
+     "color": "#e32494"
     }
-   ]
+   ],
+   "truncatedFrom": 29
+  },
+  {
+   "name": "sitecache.people",
+   "params": {},
+   "rows": [
+    {
+     "_id": "0013f95d-18ea-4c25-887b-23a403c54414",
+     "slug": "f-o-hardwick-d-b",
+     "name": "Hardwick D B",
+     "secretName": null,
+     "home": null,
+     "birthYear": null,
+     "events": [
+      {
+       "date": "1944-12-28",
+       "_id": "fcd626bf-295a-40a6-ae4d-7aff00390602",
+       "title": "AM 332 SOE Operation CRUPPER XXXIII 2 Firecrest - Golden Eagle",
+       "slug": "am-332-2",
+       "organization": "SOE",
+       "district": "Milorg D14.2"
+      }
+     ]
+    },
+    {
+     "_id": "001d0068-03eb-4b1d-8208-1db717a04f2f",
+     "slug": "lt-seacord-james-e",
+     "name": "Seacord James E",
+     "secretName": null,
+     "home": null,
+     "birthYear": null,
+     "events": [
+      {
+       "date": "1945-04-19",
+       "_id": "0913ceca-bdff-462a-bf33-9fa8efd36fb8",
+       "title": "AM 452 SOE Operation CRUPPER XXXXVII 6  Elg",
+       "slug": "am-452-6",
+       "organization": "SOE",
+       "district": "Milorg D14.1"
+      },
+      {
+       "date": "1945-04-17",
+       "_id": "1505161b-3a05-4750-b9c4-1b8a4915ec04",
+       "title": "AM 288 SOE Operation TAIL VIII 4 Tern Blue",
+       "slug": "am-288-4",
+       "organization": "SOE",
+       "district": "Milorg D11"
+      }
+     ]
+    },
+    {
+     "_id": "001ed620-3bb7-4189-8851-230fef685a42",
+     "slug": "oskar-netteland",
+     "name": "Oskar Netteland",
+     "secretName": null,
+     "home": null,
+     "birthYear": 1921,
+     "events": [
+      {
+       "date": "1943-04-12",
+       "_id": "8a68f79d-d037-4dc1-bac0-c17f13f29e3b",
+       "title": "MSP 34 SIS Operation POLLUX II",
+       "slug": "msp-34",
+       "organization": "MSP Marinens skøyteavdeling Petershead",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1943-04-27",
+       "_id": "ef01a071-e366-4514-8690-2d1785fad79f",
+       "title": "SIS Station POLLUX  II  S: 27/4-43 til  25/5-43",
+       "slug": "sis-station-pollux-ii",
+       "organization": "SIS",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1943-02-09",
+       "_id": "d04a85cd-78b6-4c31-83d5-41f7f993b7fd",
+       "title": "SIS Station POLLUX I   S: 9/2-43 til  5/3-43",
+       "slug": "sis-station-pollux-i",
+       "organization": "SIS",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1943-02-22",
+       "_id": "9e3aff6f-193b-4cd9-9d57-69ee9b477cf5",
+       "title": "MTB 015 Patrulje K  SIS operation POLLUX I   ",
+       "slug": "mtb-015",
+       "organization": "MTB flåten",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1942-11-02",
+       "_id": "389146ad-1446-4ab1-aad5-d2480c5009c4",
+       "title": "NNIU 064 R.-- SIS Operation POLLUX I",
+       "slug": "nniu-064",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      }
+     ]
+    },
+    {
+     "_id": "0033bf22-987d-468a-a8fe-e88546bfe2ea",
+     "slug": "arnfinn-igland",
+     "name": "Arnfinn Igland",
+     "secretName": null,
+     "home": "Bremanger",
+     "birthYear": 1920,
+     "events": [
+      {
+       "date": "1941-09-09",
+       "_id": "7d909dd9-8150-48a8-a68f-45dfa1999784",
+       "title": "MK X100 MK VETEN SF-26-B",
+       "slug": "mk-x100",
+       "organization": "Flyktninger",
+       "district": "06 Skøyter ikke organisert"
+      }
+     ]
+    },
+    {
+     "_id": "00699ce1-ea5c-4579-a635-40fc71ea2f97",
+     "slug": "trygve-wigeland-nilsen",
+     "name": "Trygve Wigeland Nilsen",
+     "secretName": null,
+     "home": null,
+     "birthYear": null,
+     "events": [
+      {
+       "date": "1942-05-09",
+       "_id": "8aa21b53-a8c0-4aa9-b670-3738659e6b10",
+       "title": "Sis Station VEGA S:  09/05-42 til 25/04-44",
+       "slug": "sis-station-vega",
+       "organization": "SIS",
+       "district": "01- SIS-XU"
+      }
+     ]
+    },
+    {
+     "_id": "006b105a-d1fe-40d5-b9e1-c6048e12072c",
+     "slug": "f-l-renaut",
+     "name": "F/L Renaut",
+     "secretName": null,
+     "home": null,
+     "birthYear": null,
+     "events": [
+      {
+       "date": "1942-04-28",
+       "_id": "d794da1d-7796-4b98-9df5-8f140f14c616",
+       "title": "Tirpitz 03.3 RAF 3",
+       "slug": "tirpitz-03-3",
+       "organization": "SOE",
+       "district": "RAF"
+      }
+     ]
+    },
+    {
+     "_id": "006e452f-3110-4070-8949-992d17795d5c",
+     "slug": "erling-johan-eide ",
+     "name": "Erling Johan Eide",
+     "secretName": "\"FA.3\",SN/C.044",
+     "home": "Solund",
+     "birthYear": 1919,
+     "events": [
+      {
+       "date": "1941-12-05",
+       "_id": "9bc9d6e1-de4e-44af-8786-98cc1f2296d0",
+       "title": "NNIU 033 R.-- SOE Operation ANTRUM",
+       "slug": "nniu-033",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      }
+     ]
+    },
+    {
+     "_id": "00906558-cc32-4794-814c-bad4af459641",
+     "slug": "s-lt-davis-jere-l",
+     "name": "Davis Jere L",
+     "secretName": null,
+     "home": null,
+     "birthYear": null,
+     "events": [
+      {
+       "date": "1945-04-25",
+       "_id": "rN5k0G3PFxDN75grCxE9lz",
+       "title": "AM 452 SOE Operation CRUPPER XXXXVII 7  Elg",
+       "slug": "am-452-7",
+       "organization": "SOE",
+       "district": "Milorg D14.1"
+      },
+      {
+       "date": "1945-04-17",
+       "_id": "y5olwUicsqiCNpEmZXUl7a",
+       "title": "AM 405 SOE Operation BIT XXXI 8 Goldcrest",
+       "slug": "am-405-8",
+       "organization": "SOE",
+       "district": "Milorg D14.1"
+      },
+      {
+       "date": "1945-04-22",
+       "_id": "c7b365aa-a0be-47ba-81c5-c1b1290bfd55",
+       "title": "AM 399 SOE Operation CROP XXi 4 Chiffchaff Red",
+       "slug": "am-399-4",
+       "organization": "SOE",
+       "district": "Milorg D12"
+      },
+      {
+       "date": "1945-04-19",
+       "_id": "864c3784-905d-4621-907e-cb313b54828d",
+       "title": "Am 166 SOE Operation BIT X 8  Goldcrest",
+       "slug": "am-166-8",
+       "organization": "SOE",
+       "district": "Milorg D14.1"
+      }
+     ]
+    },
+    {
+     "_id": "009f0532-2729-4ead-9fcd-78952c1815e1",
+     "slug": "kjaerulf-magnar-grimstad-lt",
+     "name": "Kjærulf Magnar Grimstad",
+     "secretName": "\"ZA.8\",\"Kjell Lorentzen\", \"Magnar Berg\",",
+     "home": "Evenskjær",
+     "birthYear": 1916,
+     "events": [
+      {
+       "date": "1945-01-15",
+       "_id": "e7b24169-5f39-4e45-bf31-6211a9e333bb",
+       "title": "SFHQ Operation SEPALS GORGON \"MARIT\"",
+       "slug": "sfhq-operation-sepals-gorgon",
+       "organization": "SOE",
+       "district": "Milorg D40"
+      },
+      {
+       "date": "1943-02-25",
+       "_id": "fcf74d8e-e712-41ea-85d4-c5aea576db48",
+       "title": "BOAC-267",
+       "slug": "boac-267",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      }
+     ]
+    },
+    {
+     "_id": "00a49c23-a746-44a2-bcc7-2fc8dff524cc",
+     "slug": "anders-evald-nyheim",
+     "name": "Anders Evald Nyheim",
+     "secretName": "\"Kjell Lyng\"",
+     "home": "Kjellmoen, Målselv",
+     "birthYear": 1920,
+     "events": [
+      {
+       "date": "1944-08-14",
+       "_id": "20efe471-7019-45f6-971f-be36819b2c1e",
+       "title": "SFHQ Operation SEPALS I \"MONS\"",
+       "slug": "sfhq-operation-sepals-i",
+       "organization": "SOE",
+       "district": "Milorg D40"
+      }
+     ]
+    },
+    {
+     "_id": "00ad3c95-5ef3-467e-809c-acc49c0c5ff3",
+     "slug": "finn-reidar-andersen",
+     "name": "Finn Reidar Andersen",
+     "secretName": "\"AS.6\", Frank Vale\"",
+     "home": null,
+     "birthYear": 1911,
+     "events": []
+    },
+    {
+     "_id": "00bc7943-8ce7-43d0-a01b-6f91eea35db3",
+     "slug": "olaf-hillersoy-nniu",
+     "name": "Olaf Hillersøy",
+     "secretName": null,
+     "home": null,
+     "birthYear": null,
+     "events": [
+      {
+       "date": "1943-02-03",
+       "_id": "db208308-a88b-43d7-a2c6-872a04b5fc5d",
+       "title": "NNIU 085   R. KABUL III Dump for Bergen",
+       "slug": "nniu-085",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      }
+     ]
+    },
+    {
+     "_id": "00d0c29b-ea23-40ff-9668-06db47f1ee8d",
+     "slug": "SN/L.3",
+     "name": "SN/L.3",
+     "secretName": "SN/L.3",
+     "home": null,
+     "birthYear": null,
+     "events": []
+    },
+    {
+     "_id": "00d43dae-79bf-4d6a-ade1-afe252ad0cd6",
+     "slug": "fredrik-brandt",
+     "name": "Fredrik Brandt",
+     "secretName": "\"S.6\"",
+     "home": null,
+     "birthYear": 1919,
+     "events": [
+      {
+       "date": "1944-03-15",
+       "_id": "0426003c-9326-42d8-bbce-bee45e1fe8c4",
+       "title": "NNIU 114 R. ORPHAN SOE Operation Vestige XII",
+       "slug": "nniu-114",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      }
+     ]
+    },
+    {
+     "_id": "00d54230-bf62-45e8-8136-2382baf737bc",
+     "slug": "nils-nilsen-rognli",
+     "name": "Nils Nilsen Rognli",
+     "secretName": "\"Karl Hanssen\"",
+     "home": "Kvesmenes",
+     "birthYear": 1916,
+     "events": [
+      {
+       "date": "1944-08-14",
+       "_id": "20efe471-7019-45f6-971f-be36819b2c1e",
+       "title": "SFHQ Operation SEPALS I \"MONS\"",
+       "slug": "sfhq-operation-sepals-i",
+       "organization": "SOE",
+       "district": "Milorg D40"
+      }
+     ]
+    },
+    {
+     "_id": "00e73583-fe1c-4e98-ae76-2e76b3ebfbbd",
+     "slug": "christian-stephansen-oftedal",
+     "name": "Christian Stephansen Oftedal",
+     "secretName": null,
+     "home": "Stavanger",
+     "birthYear": 1907,
+     "events": [
+      {
+       "date": "1940-06-10",
+       "_id": "68a493da-f4c3-44d7-aaf2-0933ee444f9e",
+       "title": "SIS Station HARDWARE  S: 10/6–40 til 7/8-40",
+       "slug": "sis-station-hardware",
+       "organization": "SIS",
+       "district": "01- SIS-XU"
+      }
+     ]
+    },
+    {
+     "_id": "00e7e48d-1e7e-456a-b71c-96f4089645c5",
+     "slug": "kjell-aubert",
+     "name": "Kjell Aubert",
+     "secretName": "\"ZA.2\"",
+     "home": null,
+     "birthYear": 1921,
+     "events": [
+      {
+       "date": "1943-03-05",
+       "_id": "a4ebf3f4-dade-4242-b0b0-69cbeab51076",
+       "title": "BOAC-282",
+       "slug": "boac-282",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1945-02-23",
+       "_id": "59cc1812-5eb5-478a-ab3e-3a6897007842",
+       "title": "AM 435 SOE Operation GROIN VIII/IX 1 Grebe Red",
+       "slug": "am-435-1",
+       "organization": "SOE",
+       "district": "Milorg D26"
+      }
+     ]
+    },
+    {
+     "_id": "00eccacc-f1d9-48dd-87da-1b519c6b7b54",
+     "slug": "skjalg-liljedal",
+     "name": "Skjalg Liljedal",
+     "secretName": null,
+     "home": "Harstad",
+     "birthYear": 1918,
+     "events": [
+      {
+       "date": "1941-01-18",
+       "_id": "d9726e91-790e-465a-ac36-bfde9cd2413d",
+       "title": "MX-X020 MK RYPA T-87-KF",
+       "slug": "mk-x020",
+       "organization": "Flyktninger",
+       "district": "06 Skøyter ikke organisert"
+      }
+     ]
+    },
+    {
+     "_id": "01262551-abb0-4cc4-a9cb-ed7b5b73d806",
+     "slug": "enok-endresen",
+     "name": "Enok Endresen",
+     "secretName": null,
+     "home": "Svolvær",
+     "birthYear": 1923,
+     "events": [
+      {
+       "date": "1942-10-07",
+       "_id": "6ac0aefe-87a5-4186-8fd5-15f7264f2e46",
+       "title": "I. Idrettskurs 7/10-42-2/1-43",
+       "slug": "i-kurs",
+       "organization": "Norske Legasjon Stockholm",
+       "district": "Sverige"
+      }
+     ]
+    },
+    {
+     "_id": "014f2c68-8331-46d8-b501-b24a79374fbe",
+     "slug": "capt-ashley-boac",
+     "name": "Capt Ashley BOAC",
+     "secretName": null,
+     "home": null,
+     "birthYear": null,
+     "events": [
+      {
+       "date": "1943-03-26",
+       "_id": "26e6633b-6a3d-4675-b8b7-8d3da41909db",
+       "title": "BOAC-317",
+       "slug": "boac-317",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1943-02-01",
+       "_id": "df3b8e10-91dd-42ec-9bda-3ddab3e9bb6b",
+       "title": "BOAC-238",
+       "slug": "boac-238",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1943-03-05",
+       "_id": "c2af9ec1-c626-4908-9f48-59c95cb75f7a",
+       "title": "BOAC-280",
+       "slug": "boac-280",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1942-12-29",
+       "_id": "454ebef9-bf06-4f48-98a8-4132fd560305",
+       "title": "BOAC-222",
+       "slug": "boac-222",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      }
+     ]
+    },
+    {
+     "_id": "01836bbe-8114-4a01-8d0f-6d172133d331",
+     "slug": "f-l-hudson",
+     "name": "F/L Hudson",
+     "secretName": null,
+     "home": null,
+     "birthYear": null,
+     "events": [
+      {
+       "date": "1945-04-21",
+       "_id": "c5c9cfae-267b-4d78-bb70-2b37910eea0e",
+       "title": "AM 564 SOE Operation BLINKERS V 2 Bjørn West BA III",
+       "slug": "am-564-2",
+       "organization": "SOE",
+       "district": "Milorg D20.2"
+      },
+      {
+       "date": "1944-12-23",
+       "_id": "7a472da0-700b-4a21-8fd6-1caab4af8cd9",
+       "title": "AM 089 SOE Operation THRUSH RED III 07 Tern",
+       "slug": "am-089-7",
+       "organization": "SOE",
+       "district": "Milorg D11"
+      }
+     ]
+    },
+    {
+     "_id": "0186ba1c-bac0-43c7-bd98-b2eaa54e303e",
+     "slug": "f-o-levy-f",
+     "name": "Levy F",
+     "secretName": null,
+     "home": null,
+     "birthYear": null,
+     "events": [
+      {
+       "date": "1944-09-15",
+       "_id": "ea2312c7-83ba-4292-b6dc-aff1f1fddc1c",
+       "title": "Tirpitz 14 SOE Operation Paravane",
+       "slug": "tirpitz-14",
+       "organization": "SOE",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1944-09-17",
+       "_id": "d966af5e-a95c-400f-b271-181bb039ccae",
+       "title": "Avro Lancaster III Styrtet grunnet motorfeil, ",
+       "slug": "avro-iii-pb416",
+       "organization": "SOE",
+       "district": "02-SOE"
+      }
+     ]
+    },
+    {
+     "_id": "0199649b-00e6-4f03-8f10-a0d94f3a6838",
+     "slug": "kyrre-danielsen",
+     "name": "Kyrre Danielsen",
+     "secretName": null,
+     "home": "Ålesund",
+     "birthYear": null,
+     "events": [
+      {
+       "date": "1940-12-06",
+       "_id": "2f9a7c95-31f5-4734-a32c-1a81c84991e7",
+       "title": "MK X44 \"Torsvik\" 9 MK ULF M-381-A",
+       "slug": "mk-x44",
+       "organization": "Grupper",
+       "district": "Norge"
+      }
+     ]
+    },
+    {
+     "_id": "019e4b65-1b59-47a0-b3b2-a921d44ae853",
+     "slug": "f-o-monahan-william-j",
+     "name": "Monahan William J",
+     "secretName": null,
+     "home": null,
+     "birthYear": null,
+     "events": [
+      {
+       "date": "1945-04-17",
+       "_id": "rN5k0G3PFxDN75grCwtIaT",
+       "title": "Am 165 SOE Operation BIT VIII 6 Goldcrest",
+       "slug": "am-165-6",
+       "organization": "SOE",
+       "district": "Milorg D14.1"
+      },
+      {
+       "date": "1945-04-18",
+       "_id": "ed6a2b20-35ca-4355-83bc-fff6fdc8c4ba",
+       "title": "AM 571 SOE Operation SADDLE XXI 2 Sanderling",
+       "slug": "am-571-2",
+       "organization": "SOE",
+       "district": "Milorg D18"
+      },
+      {
+       "date": "1945-04-19",
+       "_id": "9fd19ead-d86e-418a-ae81-ab76601fb5d2",
+       "title": "AM 404 SOE Operation BIT XXX 3 Goldcrest",
+       "slug": "am-404-3",
+       "organization": "SOE",
+       "district": "Milorg D14.1"
+      },
+      {
+       "date": "1945-03-24",
+       "_id": "5aa7a7f8-a039-41a2-a270-e6079a4fcc30",
+       "title": "AM 472 SOE Operation BLINKERS X Bjørn East",
+       "slug": "am-472",
+       "organization": "SOE",
+       "district": "Milorg D20.3"
+      }
+     ]
+    },
+    {
+     "_id": "01b3958e-9daa-4187-8892-8854a98bd60f",
+     "slug": "hakon-arnold-horg",
+     "name": "Håkon Arnold Horg",
+     "secretName": null,
+     "home": null,
+     "birthYear": null,
+     "events": [
+      {
+       "date": "1941-05-05",
+       "_id": "fecbec40-3d38-46e1-8b69-979c9bcab26c",
+       "title": "MK X03 MK AKSEL Til Shetland ",
+       "slug": "mk-x03",
+       "organization": "MK Skøyter",
+       "district": "Flukt"
+      }
+     ]
+    },
+    {
+     "_id": "4e81d624-3fc5-4d93-9b13-2071a2508fc8",
+     "slug": "bernt-balchen",
+     "name": "Bernt Balchen USAAF",
+     "secretName": null,
+     "home": "Tveit, Kristiansand",
+     "birthYear": 1899,
+     "events": [
+      {
+       "date": "1944-07-18",
+       "_id": "9bdaeb02-2f65-426f-91e9-152aed86fe74",
+       "title": "AM 145 SOE Operation GROIN I Grebe Blue",
+       "slug": "am-145",
+       "organization": "SOE",
+       "district": "Milorg D24"
+      },
+      {
+       "date": "1944-07-16",
+       "_id": "4f8d2dec-62e6-44c6-9e75-2d06b8153f85",
+       "title": "AM 144 SOE Operation FETLOCK 1",
+       "slug": "am-144",
+       "organization": "SOE",
+       "district": "Milorg D21"
+      }
+     ]
+    }
+   ],
+   "truncatedFrom": 4314
+  },
+  {
+   "name": "sitecache.stations",
+   "params": {},
+   "rows": [
+    {
+     "_id": "01cfe31d-18c3-4af0-9176-93b94e42c7ae",
+     "slug": "raf-bassingbourn",
+     "title": "RAF Bassingbourn",
+     "type": "Airfield",
+     "lat": 52.096667,
+     "lng": -0.053056,
+     "names": [],
+     "events": [
+      {
+       "date": "1944-03-07",
+       "_id": "4182d1ba-dc89-47ff-9496-a75750c19c39",
+       "title": "AM 107 SOE Operation GOLDFINCH 6  Turban/Chaffinch Red",
+       "slug": "am-107",
+       "organization": "SOE",
+       "district": "Milorg D15"
+      }
+     ]
+    },
+    {
+     "_id": "02850df5-63b2-48fc-9074-5b4c6fee24d6",
+     "slug": "sis-hendon-physical-training-school",
+     "title": "SIS Hendon Physical Training School",
+     "type": "SIS Training School",
+     "lat": 51.601,
+     "lng": -0.245,
+     "names": [],
+     "events": []
+    },
+    {
+     "_id": "039170da-7723-4552-b772-cc6e3a00cd7e",
+     "slug": "raf-peterhead",
+     "title": "RAF Peterhead",
+     "type": "Airfield",
+     "lat": 57.517,
+     "lng": -1.875,
+     "names": [],
+     "events": [
+      {
+       "date": "1942-09-12",
+       "_id": "ef156730-30a2-4083-83da-11b7edc6ef99",
+       "title": "AM 033 SOE Operation GROUSE II  1",
+       "slug": "am-033-1",
+       "organization": "SOE",
+       "district": "Milorg D17"
+      },
+      {
+       "date": "1942-10-18",
+       "_id": "3c92e74a-1485-49bc-a24f-2c1a7dd78948",
+       "title": "AM 033 SOE Operation GROUSE II 2",
+       "slug": "am-033-2",
+       "organization": "SOE",
+       "district": "Milorg D17"
+      },
+      {
+       "date": "1944-12-31",
+       "_id": "b5248336-af1c-4516-a191-267ac2a6fc42",
+       "title": "AM 260 SOE Operation HOCH I 2 Vestige IV",
+       "slug": "am-260-2",
+       "organization": "SOE",
+       "district": "Milorg D19"
+      },
+      {
+       "date": "1945-03-24",
+       "_id": "949a9559-273e-474a-9e66-2cad30a692e4",
+       "title": "AM 358 SOE Operation WITHERS V 3 Woodpecker",
+       "slug": "am-358-3",
+       "organization": "SOE",
+       "district": "Milorg D22"
+      },
+      {
+       "date": "1945-03-24",
+       "_id": "5da8c1a8-7c5f-4cad-ac54-1d600fa2c513",
+       "title": "AM 484 SOE Operation BRIDLE XVIII Cramlington",
+       "slug": "am-484",
+       "organization": "SOE",
+       "district": "Milorg D22"
+      }
+     ]
+    },
+    {
+     "_id": "06b730eb-19f6-4fee-9c87-0effdf1a6a9e",
+     "slug": "buckie",
+     "title": "Buckie",
+     "type": "Buckie Shipwarf",
+     "lat": 57.67976162169913,
+     "lng": -2.952174226584742,
+     "names": [],
+     "events": [
+      {
+       "date": "1940-07-06",
+       "_id": "b0bfd6f5-378d-4a34-88f5-2473d2433a3e",
+       "title": "MSP-NID03 SIS Operation HARDWARE ",
+       "slug": "msp-nid03",
+       "organization": "MSP Marinens skøyteavdeling Petershead",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1940-08-14",
+       "_id": "f286d90b-97b1-4a57-9f60-125d5d73b1fc",
+       "title": "MSP-SOK05 Organisering nettverk",
+       "slug": "msp-sok05",
+       "organization": "MSP Marinens skøyteavdeling Petershead",
+       "district": "Grupper"
+      },
+      {
+       "date": "1940-06-04",
+       "_id": "04c31903-1621-4661-ace0-b1350bb59514",
+       "title": "MSP-NID02 SIS Operation HARDWARE",
+       "slug": "msp-nid02",
+       "organization": "MSP Marinens skøyteavdeling Petershead",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1940-05-17",
+       "_id": "2e0eea65-2da6-4462-8076-976e004cb148",
+       "title": "MSP-NID01 SIS Operation HARDWARE",
+       "slug": "msp-nid01",
+       "organization": "MSP Marinens skøyteavdeling Petershead",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1940-11-10",
+       "_id": "5c0b2e1c-d6d6-4aa8-8ed1-fcdada21b4b1",
+       "title": "NNIU 001 Landsetting agenter",
+       "slug": "nniu-001",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "Norge"
+      },
+      {
+       "date": "1940-08-07",
+       "_id": "6ebd2551-1ef4-47b4-ab7a-f392ac0948de",
+       "title": "MSP-NID04 SIS Operation HARDWARE ",
+       "slug": "msp-nid04",
+       "organization": "MSP Marinens skøyteavdeling Petershead",
+       "district": "01- SIS-XU"
+      }
+     ]
+    },
+    {
+     "_id": "0871fff4-560f-43f8-950f-320e30920674",
+     "slug": "n-f-odden",
+     "title": "N.F. Odden \"Skebergslägeret\"",
+     "type": "Utdanningsted i Sverige",
+     "lat": 0.633333,
+     "lng": 14.866389,
+     "names": [],
+     "events": []
+    },
+    {
+     "_id": "0c3aafc1-e4ef-41d8-99df-a37870df8a02",
+     "slug": "n-f-aehlby-gard",
+     "title": "N.F. Ählby Gård Ekerø",
+     "type": "Utdanningsted i Sverige",
+     "lat": 59.28052807361824,
+     "lng": 17.71290453869824,
+     "names": [],
+     "events": []
+    },
+    {
+     "_id": "0e221b59-e1e8-4bbe-952e-2b1b28c927ba",
+     "slug": "sis-radio-school-brompton-square",
+     "title": "SIS Radio School Brompton Square",
+     "type": "SIS Training School",
+     "lat": 51.497831587412115,
+     "lng": -0.1688611984202811,
+     "names": [],
+     "events": []
+    },
+    {
+     "_id": "0e4eaf83-a600-445f-a8fe-e1c976322fdd",
+     "slug": "raf-tain",
+     "title": "RAF TAIN",
+     "type": "Airfield",
+     "lat": 57.80929554761544,
+     "lng": -3.9761301779517724,
+     "names": [],
+     "events": [
+      {
+       "date": "1944-07-24",
+       "_id": "20d5b713-6a11-4552-bfd2-169df47f8108",
+       "title": "AM 146 SOE Operation LEATHER I 1 Lapwing I A",
+       "slug": "am-146-1",
+       "organization": "SOE",
+       "district": "Milorg D22"
+      },
+      {
+       "date": "1944-10-16",
+       "_id": "e9e18f59-7ff8-4fc8-bb43-ca3c12d78d38",
+       "title": "AM 241 SOE Operation (SFHQ/SHAEF) QUAVER  Daylight",
+       "slug": "am-241",
+       "organization": "SOE",
+       "district": "Milorg D40"
+      }
+     ]
+    },
+    {
+     "_id": "0ebdb754-9b8a-4671-baf6-311c367ce89f",
+     "slug": "hartlepool",
+     "title": "West Hartlepool",
+     "type": "Town",
+     "lat": 54.69009800411239,
+     "lng": -1.2060277354360491,
+     "names": [],
+     "events": [
+      {
+       "date": "1943-03-13",
+       "_id": "6fc652c2-14c8-4c35-bc23-a55943121e23",
+       "title": "MK  X22- Flukten fra Flekkefjord   England  Etter Carhampton",
+       "slug": "mk-x22",
+       "organization": "SOE",
+       "district": "02-SOE"
+      }
+     ]
+    },
+    {
+     "_id": "0ec44032-1e5e-4114-b607-3b33e374118c",
+     "slug": "raf-waterbeach",
+     "title": "RAF Waterbeach",
+     "type": "Airfield",
+     "lat": 52.27779530225657,
+     "lng": 0.1857621412462472,
+     "names": [],
+     "events": [
+      {
+       "date": "1942-11-25",
+       "_id": "0fc9c30b-1039-43cf-8b66-bf78c73d89a9",
+       "title": "AX 45 SOE Operation THRUSH 2",
+       "slug": "ax-45-2",
+       "organization": "SOE",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-11-25",
+       "_id": "8e2d0487-48a3-4233-9f94-f715fb468502",
+       "title": "AX 04 SIS Operation Orion I 3",
+       "slug": "ax-04-3",
+       "organization": "SIS",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1944-11-01",
+       "_id": "1df70b45-71ba-47d3-ac84-f646ad04947c",
+       "title": "AM 237 SOE Operation SADDLE X Sandpiper",
+       "slug": "am-237",
+       "organization": "SOE",
+       "district": "Milorg D18"
+      },
+      {
+       "date": "1944-11-01",
+       "_id": "5a8ab88c-db62-449b-b1c7-296ce6301b87",
+       "title": "AM 265 SOE Operation BIT XVII 1 Chaffinch Blue",
+       "slug": "am-265-1",
+       "organization": "SOE",
+       "district": "Milorg D17"
+      },
+      {
+       "date": "1944-12-30",
+       "_id": "225ce3df-118b-478c-9410-b2692ec9fc8d",
+       "title": "AM 303 SOE Operation Crupper XXX 2 Golden Eagle",
+       "slug": "am-303-2",
+       "organization": "SOE",
+       "district": "Milorg D14.2"
+      }
+     ]
+    },
+    {
+     "_id": "0ed536dd-5cb9-432b-b543-a127db9abdcf",
+     "slug": "lunna-voe",
+     "title": "Lunna Voe SHGJ",
+     "type": "Fiskeskøytebase 41-42",
+     "lat": 60.406514969888406,
+     "lng": -1.127389616767259,
+     "names": [],
+     "events": [
+      {
+       "date": "1942-05-07",
+       "_id": "9ca25429-db59-4b8f-8b2f-83db6b739704",
+       "title": "NNIU 056 SIS Operation LEPORIS",
+       "slug": "nniu-056",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1942-02-25",
+       "_id": "e4bf5c32-0159-4784-bb30-b5d8b56cf934",
+       "title": "MK X16  MK HELAND flyktninger til Shetland",
+       "slug": "mk-x16",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-03-12",
+       "_id": "05ebee64-9118-4792-b654-092f5f684cbf",
+       "title": "NNIU 043   R. IMPREST   SOE operation ANVIL",
+       "slug": "nniu-043",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-03-12",
+       "_id": "d17ece62-8783-47d4-a929-ea2c4d1ade37",
+       "title": "NNIU 044 R. KOBIE SOE Operation LARK NC",
+       "slug": "nniu-044",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-01-28",
+       "_id": "b029463a-5dc7-4a76-96b4-b3bbfc97803b",
+       "title": "NNIU 036 R. DEMOBILYSE SOE Operation Antrum",
+       "slug": "nniu-036",
+       "organization": "SOE",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-03-26",
+       "_id": "5af592e6-3d66-44c8-a7ff-dd8fa254a593",
+       "title": "NNIU 045 SIS Operation LERKEN NC",
+       "slug": "nniu-045",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1942-02-21",
+       "_id": "675d6a24-486d-4606-a1b2-c2286a96bb96",
+       "title": "NNIU 041 R.HABIT SOE Operation ANCHOR",
+       "slug": "nniu-041",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-02-04",
+       "_id": "dbc5562d-d007-420e-9bf7-c1ea0fb82604",
+       "title": "NNIU 037 R.-- SOE Operation CHEESE",
+       "slug": "nniu-037",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-02-05",
+       "_id": "0a44d716-9953-43e7-aa3f-9061d714cbea",
+       "title": "NNIU 040 R. ECHELON SOE Operation CROW",
+       "slug": "nniu-040",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-04-07",
+       "_id": "e4d4ed51-db31-4045-b8f8-4059bc6ad350",
+       "title": "NNIU 048 SOE R. ADVOCAT  Operation RAVEN",
+       "slug": "nniu-048",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-03-05",
+       "_id": "2e18a472-d8a3-40ed-a386-b83f9b87cd42",
+       "title": "NNIU 042  R. GIBRALTAR SOE Operation HERON I",
+       "slug": "nniu-042",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1941-10-14",
+       "_id": "c02d6d7e-f61d-4179-a29d-bc195a88902d",
+       "title": "NNIU 026 Land SOE ARQUEBUS party",
+       "slug": "nniu-026",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1941-11-09",
+       "_id": "f75bcde2-8ddf-482b-905f-b34f56add7b1",
+       "title": "NNIU 030 R.-- SIS / SOE Operation GAMMA / ARQUEBUS",
+       "slug": "nniu-030",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1941-05-14",
+       "_id": "04ad5c97-6e96-428d-9805-7d90d0a4d5e4",
+       "title": "MSP-SOK09 SIS Operation OLDELL (resume)",
+       "slug": "msp-sok09",
+       "organization": "MSP Marinens skøyteavdeling Petershead",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1942-04-16",
+       "_id": "3a6a87cc-00d1-495a-b0b4-1918d7318474",
+       "title": "NNIU 051 R. SHEIK SOE Operation ARCHER / HERON ",
+       "slug": "nniu-051",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-01-23",
+       "_id": "c6a03805-a5e8-4cf6-b487-fcbe0d915968",
+       "title": "NNIU 035 R.-- SIS Operation LERKEN",
+       "slug": "nniu-035",
+       "organization": "SIS",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1942-04-09",
+       "_id": "be70c36d-8e18-409b-afca-043682d2f4c9",
+       "title": "NNIU 050 SIS Operation LERKEN",
+       "slug": "nniu-050",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1941-11-04",
+       "_id": "0c62324c-6888-4e89-878a-746ba2a3333d",
+       "title": "MK X15  MK HELAND Roald til Shetland og tilbake",
+       "slug": "mk-x15",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1941-09-22",
+       "_id": "1d0cea26-c357-4f11-9a74-76dbfed15a62",
+       "title": "NNIU 022  Pick up Trondheim party (Sørli gang)",
+       "slug": "nniu-022",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-04-17",
+       "_id": "79520960-d097-4ce4-bb09-5e218a200eec",
+       "title": "NNIU 052 R. KANKIN   SOE Operation  PENGUIN / ARCHER",
+       "slug": "nniu-052",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1941-08-30",
+       "_id": "3ca5e96d-dba7-44eb-952c-f5dbfbe90bce",
+       "title": "NNIU 015 Land Messenger Ospa",
+       "slug": "nniu-015",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-04-18",
+       "_id": "cfabaf27-3f76-48af-a28c-3753a8aa79a4",
+       "title": "NNIU 054 R. KOHIE SOE Operation LARK",
+       "slug": "nniu-054",
+       "organization": "SOE",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-08-22",
+       "_id": "5e583b94-5a83-4e87-bbee-7571da468f40",
+       "title": "NNIU 057 R.XX  SOE Operation CYGNET ",
+       "slug": "nniu-057",
+       "organization": "SOE",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-03-07",
+       "_id": "2dc49310-eef8-4da7-9dfe-bb8a014c5a7f",
+       "title": "ANCC meeting nr 03.2 Inspection Shetland Base 7-12/3-1941",
+       "slug": "ancc-03-2",
+       "organization": "SOE",
+       "district": "ANGLO-NORWEGIAN COLLABORATION COMMITTEE"
+      },
+      {
+       "date": "1942-04-07",
+       "_id": "80eab400-5bab-4a00-accb-4091b2e368cf",
+       "title": "NNIU 047 R. OCEAN SOE Operation MALLARD",
+       "slug": "nniu-047",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1941-09-18",
+       "_id": "fc5bf23c-5212-4247-a2bd-e875a75645ec",
+       "title": "NNIU 021  Land SIS party  GAMMA ",
+       "slug": "nniu-021",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1942-04-08",
+       "_id": "1d873d25-e6dc-45cd-8052-5f465bb28921",
+       "title": "NNIU 049 SOE R. LIMBERED SOE Operation HERON",
+       "slug": "nniu-049",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-04-18",
+       "_id": "54a3e1fc-d2fa-49f7-8f46-1dfb9589d0e7",
+       "title": "NNIU 055 R. BREVET SOE Operation LARK",
+       "slug": "nniu-055",
+       "organization": "SOE",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1941-09-22",
+       "_id": "fbf749e5-a3bc-40fc-b681-94064869712b",
+       "title": "NNIU 020  SIS Operation SKYLARK B / Trondheim party",
+       "slug": "nniu-020",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1942-04-17",
+       "_id": "e182f71c-56d5-4094-bde5-e9d0ac31a05d",
+       "title": "NNIU 053 R.--SOE Operation REDSHANK",
+       "slug": "nniu-053",
+       "organization": "SOE",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-03-27",
+       "_id": "c6786e39-e9c6-47d6-9aae-ef58ab56cb4a",
+       "title": "NNIU 046 R. IMPEST/JAMAICA   SOE Operation ANVIL / CROW ",
+       "slug": "nniu-046",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-10-18",
+       "_id": "7a0e8ad8-682c-435a-ab5d-36b38afe4fb4",
+       "title": "NNIU 061 SOE Operation MARSHFIELD",
+       "slug": "nniu-061",
+       "organization": "SOE",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-02-08",
+       "_id": "6b9d04bb-70a6-4c2b-8da4-6ce2478f4d45",
+       "title": "NNIU 039 R.-- SIS/SOE Lerken  / LARK",
+       "slug": "nniu-039",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-02-05",
+       "_id": "36a9820d-b65a-44ea-8e10-934ee151031a",
+       "title": "NNIU 038 R. FEDERAL SOE Operation ANVIL",
+       "slug": "nniu-038",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1942-04-10",
+       "_id": "6189cd70-54ca-42d8-a2af-7a1d7f439070",
+       "title": "SOE Operation MALLARD",
+       "slug": "soe-operation-mallard",
+       "organization": "SOE",
+       "district": "Norge"
+      },
+      {
+       "date": "1941-05-11",
+       "_id": "a1b04fb3-035b-4c7a-a940-411218c81d83",
+       "title": "NNIU 012     PU of Sørlie gang",
+       "slug": "nniu-012",
+       "organization": "NNIU - Norwegian Naval Independent Unit",
+       "district": "02-SOE"
+      }
+     ]
+    },
+    {
+     "_id": "0f40a7ac-1d17-4787-b0e0-d95fc1f2aeaf",
+     "slug": "hatfield-house",
+     "title": "Hatfield House",
+     "type": "SIS Training School",
+     "lat": 51.76119,
+     "lng": -0.2107,
+     "names": [],
+     "events": []
+    },
+    {
+     "_id": "11a6213f-ab98-4c3b-8950-21fe6e1f2555",
+     "slug": "mtb-712-condemned",
+     "title": "MTB 712 Condemned ✝",
+     "type": "Scrapped",
+     "lat": 60.205028,
+     "lng": -1.162491,
+     "names": [],
+     "events": [
+      {
+       "date": "1945-01-26",
+       "_id": "9912be0b-adb9-470e-99e8-22102151541e",
+       "title": "MTB X29 Condemned  MTB 712",
+       "slug": "mtb-x29",
+       "organization": "MTB flåten",
+       "district": "United Kingdom"
+      }
+     ]
+    },
+    {
+     "_id": "11ebdf70-ed9a-434c-838f-e80b5e3e62d0",
+     "slug": "larne",
+     "title": "Larne Nord Irland",
+     "type": "MTB base",
+     "lat": 54.849392797406615,
+     "lng": -5.813294487193074,
+     "names": [],
+     "events": [
+      {
+       "date": "1944-03-15",
+       "_id": "c6225fd0-08e0-491b-b571-a655249d7ee4",
+       "title": "MTB X15 Forflytning til Larne i Nord Irland",
+       "slug": "mtb-x15",
+       "organization": "MTB flåten",
+       "district": "United Kingdom"
+      }
+     ]
+    },
+    {
+     "_id": "124addce-89b5-4a3b-b445-6d2aa93d4414",
+     "slug": "raf-banff",
+     "title": "RAF Banff",
+     "type": "Airfield",
+     "lat": 57.666667,
+     "lng": -2.64,
+     "names": [],
+     "events": [
+      {
+       "date": "1944-12-27",
+       "_id": "f323992b-9518-43da-b39a-23b411d10548",
+       "title": "REC. 27/12-44  SHIPPING ",
+       "slug": "rec-27-12-44",
+       "organization": "RNAF 333 skvadron",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1945-04-22",
+       "_id": "8f197190-75dc-420e-b360-b9b2a7e02733",
+       "title": "AM 364  Soe Operation CRUPPER XXXX 3 Greenfinch",
+       "slug": "am-364-3",
+       "organization": "SOE",
+       "district": "Milorg D14.2"
+      },
+      {
+       "date": "1944-09-19",
+       "_id": "35155b8f-e234-4412-8e94-87288aed7c33",
+       "title": "AM 185 SOE Operation CRUPPER 9 Golden Eagle 1",
+       "slug": "am-185-1",
+       "organization": "SOE",
+       "district": "Milorg D14.2"
+      }
+     ]
+    },
+    {
+     "_id": "129eea16-d440-4ed6-9ff6-d5a3be0c8f40",
+     "slug": "sts-43",
+     "title": "STS 43 Group C Audley End House",
+     "type": "SOE Training School",
+     "lat": 52.020813,
+     "lng": 0.220572,
+     "names": [],
+     "events": []
+    },
+    {
+     "_id": "1661d329-7f18-42c8-95c9-f6bebc958160",
+     "slug": "dyce-airfied",
+     "title": "Dyce Airfied",
+     "type": "Airfield",
+     "lat": 57.198995,
+     "lng": -2.20419,
+     "names": [],
+     "events": [
+      {
+       "date": "1944-02-25",
+       "_id": "986eb0b2-9b30-44d9-a27c-e05c43ba1a84",
+       "title": "AM 296 SOE Operation REINS VII 4 Rosy Bullfinch Red",
+       "slug": "am-296-4",
+       "organization": "SOE",
+       "district": "Milorg D15"
+      }
+     ]
+    },
+    {
+     "_id": "16f6aae3-5c03-4792-87dc-819b35aaabfc",
+     "slug": "sts-22b",
+     "title": "STS 22b Group A Glasnacardoch Lodge, Mallaig, Inverness-shire",
+     "type": "SOE Training School",
+     "lat": 56.995359,
+     "lng": -5.801294,
+     "names": [],
+     "events": []
+    },
+    {
+     "_id": "19abbd4a-b8e7-476b-8118-4517b23abfe2",
+     "slug": "n-f-11-skalmyra",
+     "title": "N.F.11 Skålmyra",
+     "type": "Utdanningsted i Sverige",
+     "lat": 60.99369309974158,
+     "lng": 15.351720239517496,
+     "names": [],
+     "events": []
+    },
+    {
+     "_id": "1dc37841-e3b9-48ae-ac90-13e5663798dc",
+     "slug": "sts-45",
+     "title": "STS 45 Group C Hatherop Castle",
+     "type": "SOE Training School",
+     "lat": 51.744645,
+     "lng": -1.779603,
+     "names": [],
+     "events": []
+    },
+    {
+     "_id": "1e1709a3-670b-4889-9247-d3fd8e67afa6",
+     "slug": "specialskole-odden",
+     "title": "Specialskole Odden",
+     "type": "Skole",
+     "lat": 60.63566,
+     "lng": 14.876159,
+     "names": [],
+     "events": []
+    },
+    {
+     "_id": "1ecdb758-7525-4b23-959a-8c8d2493c306",
+     "slug": "raf-bungay",
+     "title": "RAF Bungay",
+     "type": "Airfield",
+     "lat": 52.431667,
+     "lng": 1.411389,
+     "names": [],
+     "events": [
+      {
+       "date": "1945-04-17",
+       "_id": "1598867b-9a63-4f08-a41b-a947b04c7b10",
+       "title": "AM 138 SOE Operation BIT VII 8  Hawfinch Red",
+       "slug": "am-138-8",
+       "organization": "SOE",
+       "district": "Milorg D16.3"
+      },
+      {
+       "date": "1944-12-31",
+       "_id": "5e92451b-bb33-4370-8df0-c5258baf3ca6",
+       "title": "AM 138 SOE Operation BIT VII 6  Hawfinch Red",
+       "slug": "am-138-6",
+       "organization": "SOE",
+       "district": "Milorg D16.3"
+      }
+     ]
+    },
+    {
+     "_id": "1fc7bafe-03ab-4cbd-9d27-446fe6bb1b3b",
+     "slug": "raf-croft",
+     "title": "RAF Croft",
+     "type": "Airfield",
+     "lat": 54.4525,
+     "lng": -1.553056,
+     "names": [],
+     "events": [
+      {
+       "date": "1942-10-01",
+       "_id": "1e6a0d71-d5e3-48d8-807c-b47977c9a9c2",
+       "title": "AM 038 SOE Operation BITTERN 2",
+       "slug": "am-038-2",
+       "organization": "SOE",
+       "district": "Milorg D13"
+      }
+     ]
+    },
+    {
+     "_id": "20ab5c1c-3fff-4f28-ad0d-40fcde68b9d8",
+     "slug": "sts-31",
+     "title": "STS 31 Group B \"The Rings\"",
+     "type": "SOE Training School",
+     "lat": 50.838229,
+     "lng": -1.442258,
+     "names": [],
+     "events": []
+    },
+    {
+     "_id": "20adef45-b0c5-42ca-a43e-2decf86fdfb3",
+     "slug": "raf-polebrook",
+     "title": "RAF Polebrook",
+     "type": "Airfield",
+     "lat": 52.468889,
+     "lng": -0.390278,
+     "names": [],
+     "events": [
+      {
+       "date": "1945-02-20",
+       "_id": "e3ed3a67-6f6f-4a6f-8671-8ad097b43eaf",
+       "title": "AM 269 SOE Operation POMMEL VII 4 Pipit",
+       "slug": "am-269-4",
+       "organization": "SOE",
+       "district": "Milorg D13"
+      }
+     ]
+    }
+   ],
+   "truncatedFrom": 180
+  },
+  {
+   "name": "sitecache.transport",
+   "params": {},
+   "rows": [
+    {
+     "_id": "0051904c-88e9-48b5-85d2-7f07be608f2c",
+     "slug": "handley-page-halifax-iii-na314-9u-r",
+     "name": "Handley Page Halifax III NA314 9U-R ✬",
+     "type": "Four-engined heavy bomber",
+     "unit": "RAF 644",
+     "regser": "NA314 9U-R",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1945-04-21",
+       "_id": "01c7e8e2-649e-4379-acc4-5c62068ec1c0",
+       "title": "AM 516 SOE Operation COLT IX 2 Condor",
+       "slug": "am-516-2",
+       "organization": "SOE",
+       "district": "Milorg D25"
+      }
+     ]
+    },
+    {
+     "_id": "008bf3cd-714c-453c-82e8-280a538ee433",
+     "slug": "short-stirling-iv-ma-y",
+     "name": "Short Stirling IV XXXXX MA-Y",
+     "type": "Stirling IV",
+     "unit": "RAF 161",
+     "regser": "MA-Y",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1944-11-26",
+       "_id": "c6d4d4f9-1d06-4e93-9a30-e87d52786409",
+       "title": "AX 38 SIS Operation BETA V / THOR III",
+       "slug": "ax-38",
+       "organization": "SIS",
+       "district": "01- SIS-XU"
+      }
+     ]
+    },
+    {
+     "_id": "009c74df-6023-4739-a009-063633a009eb",
+     "slug": "douglas-c-47-dl-nc38939",
+     "name": "Douglas C-47 DL NC38939",
+     "type": null,
+     "unit": null,
+     "regser": "41-18493",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1944-08-15",
+       "_id": "d05e643f-7593-4e00-ac32-55cd4d7438c8",
+       "title": "BALDER No.137",
+       "slug": "balder-no-137",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige"
+      }
+     ]
+    },
+    {
+     "_id": "00ed4a95-3c34-4afa-a20e-9a062bf72a18",
+     "slug": "consolidated-catalina-iv-b-pb2b-1-211-jx582-viking-ii",
+     "name": "Consolidated Catalina IV B PB2B-1 211 JX582 KK-A \"Viking II\"",
+     "type": "Flying boat Catalina Mk IVA",
+     "unit": "RNOAF333",
+     "regser": "08222 JX582 KK-A",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1945-05-09",
+       "_id": "e4863234-7053-469f-83d8-c81641960dad",
+       "title": "Catalina 041  Special duty Woodhaven - Lofoten - Woodhaven",
+       "slug": "catalina-041",
+       "organization": "Catalina trafikken",
+       "district": "Den norske regjering"
+      },
+      {
+       "date": "1945-05-09",
+       "_id": "e8d052cb-08bc-4010-a717-d55fa038b9cb",
+       "title": "Catalina 039  Special duty Oslo - Stavanger",
+       "slug": "catalina-039",
+       "organization": "Catalina trafikken",
+       "district": "Den norske regjering"
+      },
+      {
+       "date": "1945-05-08",
+       "_id": "f82d8fd7-ed4d-493a-b013-6702cdb25ea0",
+       "title": "Catalina 038  Special duty Woodhaven - Oslo",
+       "slug": "catalina-038",
+       "organization": "Catalina trafikken",
+       "district": "Den norske regjering"
+      },
+      {
+       "date": "1945-05-12",
+       "_id": "e7f4b28c-c03c-4c25-aafc-7f9994b21e52",
+       "title": "Catalina 047  Special duty Tromsø - Kirkenes",
+       "slug": "catalina-047",
+       "organization": "Catalina trafikken",
+       "district": "Den norske regjering"
+      },
+      {
+       "date": "1945-05-10",
+       "_id": "6cf2cd7a-4137-4f8a-81aa-2e4be48e1d1a",
+       "title": "Catalina 040  Special duty   Stavanger - Woodhaven",
+       "slug": "catalina-040",
+       "organization": "Catalina trafikken",
+       "district": "Den norske regjering"
+      },
+      {
+       "date": "1945-02-06",
+       "_id": "6209a95e-549d-4a5a-8f31-fb41f232a06e",
+       "title": "Catalina 033 Forberedelse bergingsekspedisjon Sørøya",
+       "slug": "catalina-033",
+       "organization": "Catalina trafikken",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1945-04-26",
+       "_id": "c1e04bb5-a70a-45af-8fe5-2eb25cd08ed6",
+       "title": "Catalina 036 Sørøya/Kirkenes  SIS Operation BEDSPREAD",
+       "slug": "catalina-036",
+       "organization": "Catalina trafikken",
+       "district": "01- SIS-XU"
+      },
+      {
+       "date": "1945-05-10",
+       "_id": "ab9d1c45-4eb3-4194-a82c-ed9cf684a4a5",
+       "title": "Catalina 042  Special duty Woodhaven - Tromsø",
+       "slug": "catalina-042",
+       "organization": "Catalina trafikken",
+       "district": "Den norske regjering"
+      },
+      {
+       "date": "1945-05-08",
+       "_id": "833ce74f-df15-4cc0-bf24-73cb362d1078",
+       "title": "Catalina 037 Oslo - Fredskommisjonen",
+       "slug": "catalina-037",
+       "organization": "Catalina trafikken",
+       "district": "Den norske regjering"
+      },
+      {
+       "date": "1945-05-16",
+       "_id": "7c50e462-ccbf-43ec-b373-253238c7c9ca",
+       "title": "Catalina 048  Special duty Kirkenes Tromsø ",
+       "slug": "catalina-048",
+       "organization": "Catalina trafikken",
+       "district": "Den norske regjering"
+      },
+      {
+       "date": "1945-05-11",
+       "_id": "67b3dd41-f4a8-4ca1-9846-a2274b0c4455",
+       "title": "Catalina 043  Special duty Tromsø - Kirkenes",
+       "slug": "catalina-043",
+       "organization": "Catalina trafikken",
+       "district": "Den norske regjering"
+      },
+      {
+       "date": "1945-03-20",
+       "_id": "4bcae0de-9491-4e79-a7e8-6f0b5981ed62",
+       "title": "Catalina 034 Julenissetur til påske Helgeland/Dønna-Nesøy-Myken-Træna",
+       "slug": "catalina-034",
+       "organization": "Catalina trafikken",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1945-05-17",
+       "_id": "6d97bafc-5ce1-4f80-a95d-2048853aca76",
+       "title": "Catalina 049  Special duty Tromsø- Bodø - Woodhaven ",
+       "slug": "catalina-049",
+       "organization": "Catalina trafikken",
+       "district": "Den norske regjering"
+      },
+      {
+       "date": "1944-12-06",
+       "_id": "6fdfa4a2-f84c-481d-a87c-1a0054e8ed58",
+       "title": "Catalina 032 Kirkenes med medisin",
+       "slug": "catalina-032",
+       "organization": "Catalina trafikken",
+       "district": "02-SOE"
+      }
+     ]
+    },
+    {
+     "_id": "00f501bc-2436-4150-ba83-18fb147165ed",
+     "slug": "handley-page-halifax-iii-na666-9u-a",
+     "name": "Handley Page Halifax III NA666 9U-A ✬",
+     "type": "Four-engined heavy bomber",
+     "unit": "644 RAF",
+     "regser": "NA666 9U-A",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1945-04-21",
+       "_id": "f4e4dbc7-2741-4ac5-a435-15bb9f843ca8",
+       "title": "AM 565 SOE Operation SADDLE XX 2 Varg",
+       "slug": "am-565-2",
+       "organization": "SOE",
+       "district": "Milorg D18"
+      },
+      {
+       "date": "1945-02-20",
+       "_id": "abf2b571-3db5-40de-a25d-bcd9cca83f3c",
+       "title": "AM 319 SOE Operation PELHAM VIII 2 Pheasant",
+       "slug": "am-319-2",
+       "organization": "SOE",
+       "district": "Milorg D14.3"
+      },
+      {
+       "date": "1945-03-02",
+       "_id": "3e5ce071-e4ec-4cbb-a0cd-df3e0b317c2d",
+       "title": "AM 350 SOE Operation CROP XVIII Chiffchaff Red",
+       "slug": "am-350",
+       "organization": "SOE",
+       "district": "Milorg D12"
+      },
+      {
+       "date": "1945-02-22",
+       "_id": "72502647-73c5-4224-8cb1-645ee4c0265b",
+       "title": "AM 190 SOE Operation CURB I 4 Cormorant",
+       "slug": "am-190-4",
+       "organization": "SOE",
+       "district": "Milorg D14.3"
+      }
+     ]
+    },
+    {
+     "_id": "00fe1e40-d44f-4586-8699-9e5f09131eb1",
+     "slug": "handley-page-halifax-v-dg252-nf-b",
+     "name": "Handley Page Halifax V DG252 NF-B ✬ ✝",
+     "type": "Four-engined heavy bomber",
+     "unit": null,
+     "regser": "NF-B / DG252",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1943-01-28",
+       "_id": "fe61024f-cbbc-4cef-bc54-da0996269935",
+       "title": "AM 050 SOE Operation CARHAMPTON 1",
+       "slug": "am-050-1",
+       "organization": "SOE",
+       "district": "Milorg D18"
+      }
+     ]
+    },
+    {
+     "_id": "015bcabc-20f9-4383-8dc4-56ba7223d112",
+     "slug": "handley-page-halifax-iii-na338-pu-d",
+     "name": "Handley Page Halifax III NA338 pU-D ✬",
+     "type": "Four-engined heavy bomber",
+     "unit": "644 RAF",
+     "regser": "NA338 pU-D",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1945-04-21",
+       "_id": "2b72ba13-bf08-4e02-8058-1ea1208db416",
+       "title": "AM 583 SOE Operation CROP XXXIII 1 Chiffchaff Red",
+       "slug": "am-583",
+       "organization": "SOE",
+       "district": "Milorg D12"
+      }
+     ]
+    },
+    {
+     "_id": "0179788d-904d-494d-b634-16840b0fa2b9",
+     "slug": "short-stirling-iv-lj826-l9-j",
+     "name": "Short Stirling IV LJ826 L9-J ✬",
+     "type": "Bomber",
+     "unit": "RAF 190",
+     "regser": "LJ826 L9-J",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1945-02-22",
+       "_id": "b421ad13-7a99-4fcd-b3f5-f9d12944a80d",
+       "title": "AM 381 POMMEL XII Pipit",
+       "slug": "am-381",
+       "organization": "SOE",
+       "district": "Milorg D13"
+      },
+      {
+       "date": "1945-02-21",
+       "_id": "92d378f3-a21a-4bea-a4f9-1a2296218375",
+       "title": "AM 361 SOE Operation CRUPPER XXXIX 1 Elg",
+       "slug": "am-361-1",
+       "organization": "SOE",
+       "district": "Milorg D14.2"
+      },
+      {
+       "date": "1945-04-02",
+       "_id": "18cb51a1-0f73-4e22-b47a-9aea1bc298be",
+       "title": "AM 332 SOE Operation CRUPPER XXXIII 5 Firecrest - Golden Eagle",
+       "slug": "am-332-5",
+       "organization": "SOE",
+       "district": "Milorg D14.2"
+      },
+      {
+       "date": "1944-11-27",
+       "_id": "2b7c4a53-f1ef-41b9-9db7-e520c36be553",
+       "title": "AM 258 SOE Operation CRUPPER XXV 2 Golden Eagle",
+       "slug": "am-258-2",
+       "organization": "SOE",
+       "district": "Milorg D14.2"
+      }
+     ]
+    },
+    {
+     "_id": "01e910d9-e03e-47a4-8924-3a44994df32b",
+     "slug": "mk-streif-h-261-b",
+     "name": "MK STREIF H-261-B ✝",
+     "type": null,
+     "unit": null,
+     "regser": "H-261-B",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1941-10-12",
+       "_id": "76580b1a-4532-459a-b363-b0f9bd6c10a7",
+       "title": "MSP 07 SIS Operation BETA / KOPPA ",
+       "slug": "msp-07",
+       "organization": "MSP Marinens skøyteavdeling Petershead",
+       "district": "01- SIS-XU"
+      }
+     ]
+    },
+    {
+     "_id": "023c13a3-0c3b-49e0-b9d3-a5b3c4ba203c",
+     "slug": "short-stirling-iv-lk236-ma-y",
+     "name": "Short Stirling IV LK236 MA-Y ✬ ✝",
+     "type": "Bomber",
+     "unit": "RAF 138/161",
+     "regser": "LK236 MA-Y",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1944-12-28",
+       "_id": "y5olwUicsqiCNpEmZXQ7ju",
+       "title": "Am 165 SOE Operation BIT VIII 4 Goldcrest",
+       "slug": "am-165-4",
+       "organization": "SOE",
+       "district": "Milorg D14.1"
+      },
+      {
+       "date": "1944-10-04",
+       "_id": "3d4109d4-cdc6-4021-82c4-7a0e8710f36d",
+       "title": "AM 064 SOE Operation WITHERS I - WOODPECKER (Ex LINNET)",
+       "slug": "am-064",
+       "organization": "SOE",
+       "district": "Milorg D22"
+      },
+      {
+       "date": "1944-11-08",
+       "_id": "63a522bf-091b-4232-a9d4-2298b8a8aa00",
+       "title": "AM 269 SOE Operation POMMEL VII 1 Pipit",
+       "slug": "am-269-1",
+       "organization": "SOE",
+       "district": "Milorg D13"
+      },
+      {
+       "date": "1944-12-30",
+       "_id": "576e0309-e22b-4768-b17c-8f7de4242dc3",
+       "title": "AM 256 SOE Operation CRUPPER XXIV 3 Greenfinch",
+       "slug": "am-256-3",
+       "organization": "SOE",
+       "district": "Milorg D14.2"
+      },
+      {
+       "date": "1944-08-30",
+       "_id": "ada7281b-a246-44a2-8ccc-c797d83ade09",
+       "title": "AM 155 SOE Operation SADDLE V 3",
+       "slug": "am-155-3",
+       "organization": "SOE",
+       "district": "Milorg D18"
+      },
+      {
+       "date": "1945-02-01",
+       "_id": "ce08180d-f67d-4b6e-8b53-3ad951ca7085",
+       "title": "AM 377 SOE Operation SPUR II Siskin",
+       "slug": "am-377",
+       "organization": "SOE",
+       "district": "Milorg D20.3"
+      },
+      {
+       "date": "1944-12-31",
+       "_id": "5d9458dd-6e23-408b-b08b-2eb63c76869c",
+       "title": "AM 235 SOE Operation SNAFFLE IV 1 Starlight",
+       "slug": "am-235-1",
+       "organization": "SOE",
+       "district": "Milorg D16.1"
+      },
+      {
+       "date": "1944-10-04",
+       "_id": "951d5ac7-f748-425c-bb9d-a062bbc1ad98",
+       "title": "WT Station WOODPECKER S: 12/10-44 - 31/5-45",
+       "slug": "wt-station-woodpecker",
+       "organization": "SOE",
+       "district": "Milorg D22"
+      }
+     ]
+    },
+    {
+     "_id": "0273f8ea-1348-48be-b6c2-cbf58e08f173",
+     "slug": "tb-hedvig",
+     "name": "TB «Hedvig»",
+     "type": "Slepebåt",
+     "unit": null,
+     "regser": null,
+     "reserve": null,
+     "events": [
+      {
+       "date": "1945-02-07",
+       "_id": "af256e8b-e264-468d-87f0-2939c1781a96",
+       "title": "SOE 015 SOE Operation POLAR BEAR VI East",
+       "slug": "soe-015",
+       "organization": "SOE",
+       "district": "02-SOE"
+      }
+     ]
+    },
+    {
+     "_id": "0283ac48-df83-4ba8-8471-b02c40757069",
+     "slug": "short-stirling-iv-lj935-qs-p",
+     "name": "Short Stirling IV LJ935 QS-P ✬",
+     "type": "Bomber",
+     "unit": "RAF 620",
+     "regser": "LJ935 QS-P",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1945-04-14",
+       "_id": "febe8060-9ed6-4183-a88c-ac4dcf5c0e22",
+       "title": "AM 239 SOE Operation Blinkers II 4 Bjørn BA III \"HLD\"",
+       "slug": "am-239-4",
+       "organization": "SOE",
+       "district": "Milorg D20.2"
+      },
+      {
+       "date": "1944-12-31",
+       "_id": "8162685c-a4ea-4f22-a903-59359de3cc66",
+       "title": "AM 303 SOE Operation Crupper XXX 3 Golden Eagle",
+       "slug": "am-303-3",
+       "organization": "SOE",
+       "district": "Milorg D14.2"
+      },
+      {
+       "date": "1945-03-30",
+       "_id": "cc10ad2f-6795-40bb-9efb-fcae2027fec6",
+       "title": "AM 254 SOE Operation CRUPPER XXIII 5",
+       "slug": "am-254-5",
+       "organization": "SOE",
+       "district": "Milorg D14.2"
+      },
+      {
+       "date": "1945-02-22",
+       "_id": "07f88ccd-4466-4e0e-8032-5b724adc2951",
+       "title": "AM 450 POMMEL XX Pipit",
+       "slug": "am-450",
+       "organization": "SOE",
+       "district": "Milorg D13"
+      }
+     ]
+    },
+    {
+     "_id": "02d23af0-bfd6-4cd9-9756-689df1cf4a31",
+     "slug": "armstrong-whitworth-aw38-whitley-mk-v-g-agck",
+     "name": "Armstrong Whitworth AW38 Whitley MK V G-AGCK",
+     "type": "British passenger plane",
+     "unit": "BOAC",
+     "regser": "G-AGCK C/N 2718",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1942-08-23",
+       "_id": "acb46572-e14c-4f12-8e64-3bd6e09687be",
+       "title": "BOAC 146",
+       "slug": "boac-146",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1942-10-08",
+       "_id": "37a78c06-bb33-42ea-902a-fb07fe8aa70c",
+       "title": "BOAC-183",
+       "slug": "boac-183",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1943-09-10",
+       "_id": "8e657df9-dc99-40ee-93ed-1d6c0e504e1f",
+       "title": "BOAC-185",
+       "slug": "boac-185",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      }
+     ]
+    },
+    {
+     "_id": "02e67045-46ce-453f-90ee-300feb00e906",
+     "slug": "short-stirling-iv-lj937-zo-k-5g-d",
+     "name": "Short Stirling IV LJ937 ZO-K/5G-D ✬",
+     "type": "Bomber",
+     "unit": "RAF 295/RAF 190",
+     "regser": "LJ937 ZO-K/5G-D",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1944-11-27",
+       "_id": "39989b95-36c2-4b7c-8240-1733fb26a849",
+       "title": "Am 264 SOE Operation SNAFFLE I 3 Starlight",
+       "slug": "am-264-3",
+       "organization": "SOE",
+       "district": "Milorg D16.1"
+      }
+     ]
+    },
+    {
+     "_id": "02e7f603-05e9-49d3-b36e-40e536f181cc",
+     "slug": "short-stirling-iv-ef309-7t-p-zo-a",
+     "name": "Short Stirling IV EF309 7T-P∕ZO-A ✬",
+     "type": "Bomber",
+     "unit": "RAF 196",
+     "regser": "7T-P∕ZO-A",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1945-04-13",
+       "_id": "e0c6501b-3d8b-4712-aeb3-32b1d2929464",
+       "title": "AM 390 SOE Operation MANE V 2 Auk BA I \"HLD\"",
+       "slug": "am-390-2",
+       "organization": "SOE",
+       "district": "Milorg D20.1"
+      },
+      {
+       "date": "1945-04-14",
+       "_id": "95399816-1df7-4860-b1be-ac5b9590f4c0",
+       "title": "AM 564 SOE Operation BLINKERS V 1 Bjørn West BA III \"HLD\"",
+       "slug": "am-564-1",
+       "organization": "SOE",
+       "district": "Milorg D20.2"
+      }
+     ]
+    },
+    {
+     "_id": "030f7c20-23b2-4556-9d8e-42ebcf27db2e",
+     "slug": "short-stirling-iv-lk554-qs-n",
+     "name": "Short Stirling IV LK554 QS-N ✬",
+     "type": "Four-engined heavy bomber",
+     "unit": "RAF 620",
+     "regser": "LK554 QS-N",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1945-02-23",
+       "_id": "8ed5c7ed-dbca-4758-a796-9c93c62428e2",
+       "title": "AM 412 SOE Operation CRUPPER XXXXIV 1 Golden eagle",
+       "slug": "am-412-1",
+       "organization": "SOE",
+       "district": "Milorg D14.2"
+      },
+      {
+       "date": "1945-04-02",
+       "_id": "b3b6ac3e-0e8c-4ffe-ae87-dd1866db55ba",
+       "title": "AM 532 SOE Operation STIRRUP XVI 1 Swallow Grey",
+       "slug": "am-532-1",
+       "organization": "SOE",
+       "district": "Milorg D18"
+      },
+      {
+       "date": "1945-04-17",
+       "_id": "96fa2d19-679f-48af-a0b2-6f5eea9d0720",
+       "title": "AM 355 SOE Operation CRUPPER XXXVII 4 Elg",
+       "slug": "am-355-4",
+       "organization": "SOE",
+       "district": "Milorg D14.2"
+      }
+     ]
+    },
+    {
+     "_id": "03145dc7-318d-4b5a-ac49-e82fcd210eae",
+     "slug": "lancaster-i-pa172-ws-g",
+     "name": "Lancaster I PA172 WS-G ✬",
+     "type": "Avro Lancaster long range heavy bomber",
+     "unit": "RAF 9",
+     "regser": "PA172 WS-G",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1944-10-29",
+       "_id": "49ef4f3f-dbf2-4aab-bd4b-0f8eb724ffeb",
+       "title": "Tirpitz 15 SOE Operation OBVIATE",
+       "slug": "tirpitz-15",
+       "organization": "SOE",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1944-11-12",
+       "_id": "aaa59027-192d-455a-8d0c-91f6263dcfd4",
+       "title": "Tirpitz 16 SOE Operation Catechism",
+       "slug": "tirpitz-16",
+       "organization": "SOE",
+       "district": "02-SOE"
+      }
+     ]
+    },
+    {
+     "_id": "035c40a8-71c3-4d15-b750-7d84250ec18e",
+     "slug": "mk-olai",
+     "name": "MK OLAI",
+     "type": null,
+     "unit": null,
+     "regser": null,
+     "reserve": null,
+     "events": [
+      {
+       "date": "1945-04-16",
+       "_id": "404a9229-9c50-48c1-bbed-0a1d745e7686",
+       "title": "MSP-SOK10  Convoy JW 66",
+       "slug": "msp-sok10",
+       "organization": "MSP Marinens skøyteavdeling Petershead",
+       "district": "Norge"
+      }
+     ]
+    },
+    {
+     "_id": "03dce935-9f2a-4675-86fa-026052ee70ca",
+     "slug": "short-stirling-iv-lk312-ma-w",
+     "name": "Short Stirling IV LK312 MA-W ✬ ✝",
+     "type": "Bomber",
+     "unit": "RAF 138/161",
+     "regser": "LK236 MA-Y",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1945-03-03",
+       "_id": "fc983b4e-bec8-4c8a-9b59-a2029b089589",
+       "title": "AM 435 SOE Operation GROIN VIII/IX 3 Grebe Red",
+       "slug": "am-435-3",
+       "organization": "SOE",
+       "district": "Milorg D26"
+      },
+      {
+       "date": "1944-11-08",
+       "_id": "f6c313cb-69db-42c7-8e72-cbe93f1a079e",
+       "title": "AM 233  SOE Operation CURB IV 1 Cormorant",
+       "slug": "am-233-1",
+       "organization": "SOE",
+       "district": "Milorg D14.3"
+      },
+      {
+       "date": "1944-10-04",
+       "_id": "e8b5b5c8-d058-4519-83cb-9bbfbdee8c1b",
+       "title": "AM 178 SOE operation SADDLE VII",
+       "slug": "am-178",
+       "organization": "SOE",
+       "district": "Milorg D18"
+      },
+      {
+       "date": "1945-02-25",
+       "_id": "888b9793-69ad-4e24-ae65-d3232817f874",
+       "title": "AM 198 SOE Operation CRUPPER X 4 Golden Eagle",
+       "slug": "am-198-4",
+       "organization": "SOE",
+       "district": "Milorg D14.2"
+      },
+      {
+       "date": "1945-02-23",
+       "_id": "a342ee89-296e-4b0f-b715-5188fc680006",
+       "title": "AM 227  SOE Operation CROP IX 2  Chiffchaff red",
+       "slug": "am-227-2",
+       "organization": "SOE",
+       "district": "Milorg D12"
+      },
+      {
+       "date": "1945-02-01",
+       "_id": "c7dcbc61-0800-4540-bc30-cf3b4d46e932",
+       "title": "AM 393 SOE Operation VET VI 1 Swallow Yellow",
+       "slug": "am-393-1",
+       "organization": "SOE",
+       "district": "Milorg D18"
+      },
+      {
+       "date": "1944-09-30",
+       "_id": "4e5abba1-5e1c-4481-9a87-ae5386e7395f",
+       "title": "AM 095 SOE Operation THRUSH RED II 03 Tern",
+       "slug": "am-095-3",
+       "organization": "SOE",
+       "district": "Milorg D11"
+      },
+      {
+       "date": "1945-03-02",
+       "_id": "673ee277-9f72-403e-bb36-e9397e67b918",
+       "title": "AM 259 SOE Operation TAIL VI 3  Tern Blue",
+       "slug": "am-259-3",
+       "organization": "SOE",
+       "district": "Milorg D11"
+      },
+      {
+       "date": "1944-12-30",
+       "_id": "225ce3df-118b-478c-9410-b2692ec9fc8d",
+       "title": "AM 303 SOE Operation Crupper XXX 2 Golden Eagle",
+       "slug": "am-303-2",
+       "organization": "SOE",
+       "district": "Milorg D14.2"
+      },
+      {
+       "date": "1944-11-01",
+       "_id": "21edd805-7be6-4f45-b4a8-1992d3cc137c",
+       "title": "AM 261 SOE Operation BIT XVI Chaffinch",
+       "slug": "am-261",
+       "organization": "SOE",
+       "district": "Milorg D17"
+      }
+     ]
+    },
+    {
+     "_id": "041096c4-e95a-495d-a82e-d8e11af88732",
+     "slug": "lockheed-414-hudson-i-g-agdc",
+     "name": "Lockheed 414 Hudson I G-AGDC Loch Lomond",
+     "type": "Light bomber and coastal reconnaissance aircraft",
+     "unit": "BOAC",
+     "regser": "G-AGDC C/N 2585",
+     "reserve": " ",
+     "events": [
+      {
+       "date": "1943-03-09",
+       "_id": "f0c12dfe-d236-49a1-81c0-a9c405c2fa05",
+       "title": "BOAC-291",
+       "slug": "boac-291",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1942-12-28",
+       "_id": "cc81149d-f617-4060-96fc-11a045fd4259",
+       "title": "BOAC-217",
+       "slug": "boac-217",
+       "organization": "BOAC/BALDER",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1943-03-27",
+       "_id": "bb3bd3f2-ef5c-47d7-898d-23c95bca8e1e",
+       "title": "BOAC-322",
+       "slug": "boac-322",
+       "organization": "BOAC/BALDER",
+       "district": "Norge"
+      },
+      {
+       "date": "1943-03-05",
+       "_id": "c2af9ec1-c626-4908-9f48-59c95cb75f7a",
+       "title": "BOAC-280",
+       "slug": "boac-280",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1943-02-21",
+       "_id": "d5f6a00b-d93b-454a-b7ef-d16f04ad03de",
+       "title": "BOAC-263",
+       "slug": "boac-263",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1942-04-17",
+       "_id": "b87c9fb9-c59d-40ce-913e-10692276e3da",
+       "title": "BOAC-092",
+       "slug": "boac-092",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1942-03-22",
+       "_id": "63dc23ea-3ac4-400d-9a58-42e7fb519202",
+       "title": "BOAC-072",
+       "slug": "boac-072",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1943-06-03",
+       "_id": "705b0b7f-dc10-44d8-9824-1ef14a57ccec",
+       "title": "BOAC-387",
+       "slug": "boac-387",
+       "organization": "BOAC/BALDER",
+       "district": "Norge"
+      },
+      {
+       "date": "1943-07-15",
+       "_id": "c38feff1-4841-4c94-aef4-5be86711f6f9",
+       "title": "BOAC-426",
+       "slug": "boac-426",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1942-03-23",
+       "_id": "4a7c8046-38d2-46b7-83b2-9dfc7d962ad0",
+       "title": "BOAC-073",
+       "slug": "boac-073",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1942-05-08",
+       "_id": "3cb13aeb-f471-4348-a35e-2591eaca9915",
+       "title": "BOAC-111",
+       "slug": "boac-111",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1942-04-23",
+       "_id": "495baddf-f820-4665-af83-ce4f761c429a",
+       "title": "BOAC-097",
+       "slug": "boac-097",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1941-08-19",
+       "_id": "51c6caca-155a-4866-a7e3-ea1cb3f1f7eb",
+       "title": "BOAC-012",
+       "slug": "boac-012",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1943-02-21",
+       "_id": "60b88b76-be75-406c-9d38-f1c533d92b7c",
+       "title": "BOAC-258",
+       "slug": "boac-258",
+       "organization": "BOAC/BALDER",
+       "district": "Norge"
+      },
+      {
+       "date": "1942-12-02",
+       "_id": "309fcf89-89bd-4240-8942-46905d4104a6",
+       "title": "BOAC-204",
+       "slug": "boac-204",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1942-08-14",
+       "_id": "28facf37-280a-493d-873d-8c283a98cb57",
+       "title": "BOAC 141",
+       "slug": "boac-141",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1942-01-31",
+       "_id": "21d41aae-e592-4f87-aeb3-a229c8564613",
+       "title": "BOAC-059",
+       "slug": "boac-059",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      },
+      {
+       "date": "1943-03-12",
+       "_id": "b89e5a1e-4094-4936-8349-607352626284",
+       "title": "BOAC-295",
+       "slug": "boac-295",
+       "organization": "BOAC/BALDER",
+       "district": "Sverige-Air"
+      }
+     ]
+    },
+    {
+     "_id": "04531278-7314-4509-962c-f2e3ef2745b9",
+     "slug": "handley-page-halifax-ii-w7656-tl-p",
+     "name": "Handley Page Halifax II W7656 TL-P ✬ ✝",
+     "type": "Four-engined heavy bomber",
+     "unit": "35 Sqdn",
+     "regser": "W7656 TL-P",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1942-04-28",
+       "_id": "d794da1d-7796-4b98-9df5-8f140f14c616",
+       "title": "Tirpitz 03.3 RAF 3",
+       "slug": "tirpitz-03-3",
+       "organization": "SOE",
+       "district": "RAF"
+      }
+     ]
+    },
+    {
+     "_id": "04b952cd-d223-4bec-8e9c-bcb92e84255c",
+     "slug": "sub-britisk-ubat-ukjent-navn",
+     "name": "SUB-Britisk ubåt - ukjent navn",
+     "type": "Submarine",
+     "unit": null,
+     "regser": null,
+     "reserve": null,
+     "events": [
+      {
+       "date": "1941-01-23",
+       "_id": "3d808556-2520-4f6e-a318-08257d563246",
+       "title": "SUB010 SOE Operation CHEESE I",
+       "slug": "sub010",
+       "organization": "Ubåtene",
+       "district": "Norge"
+      }
+     ]
+    },
+    {
+     "_id": "04ed02de-8a4d-4c05-ac32-c9db712b8f2d",
+     "slug": "lancaster-i-nf929-ws-p",
+     "name": "Lancaster I NF929 WS-P ✬",
+     "type": "Avro Lancaster long range heavy bomber",
+     "unit": "RAF 9",
+     "regser": "NF929 WS-P",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1944-10-29",
+       "_id": "49ef4f3f-dbf2-4aab-bd4b-0f8eb724ffeb",
+       "title": "Tirpitz 15 SOE Operation OBVIATE",
+       "slug": "tirpitz-15",
+       "organization": "SOE",
+       "district": "02-SOE"
+      },
+      {
+       "date": "1944-11-12",
+       "_id": "aaa59027-192d-455a-8d0c-91f6263dcfd4",
+       "title": "Tirpitz 16 SOE Operation Catechism",
+       "slug": "tirpitz-16",
+       "organization": "SOE",
+       "district": "02-SOE"
+      }
+     ]
+    },
+    {
+     "_id": "04f4314a-69ff-4242-a2f0-fe37e4211928",
+     "slug": "mk-stanley-sf-242-b",
+     "name": "MK STANLEY SF-242-B",
+     "type": "Fiskefartøy",
+     "unit": null,
+     "regser": "SF-242-B",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1941-09-23",
+       "_id": "2f898527-cd26-475c-a439-85e07ed9f7de",
+       "title": "MK X78 MK STANLEY til Wick",
+       "slug": "mk-x78",
+       "organization": "Flyktninger",
+       "district": "Flukt"
+      }
+     ]
+    },
+    {
+     "_id": "04feae84-4488-4326-b5b6-159ef4c0237b",
+     "slug": "mk-veslemoy-h-53-b",
+     "name": "MK VESLEMØY H-53-B",
+     "type": "Fiskefartøy",
+     "unit": null,
+     "regser": "H-53-B Bremnes",
+     "reserve": null,
+     "events": [
+      {
+       "date": "1941-03-14",
+       "_id": "8abda323-4d31-4616-b1cb-2a691c53031f",
+       "title": "MK X014 \"Bremnes\" 5 MK VESLEMØY H-53-B",
+       "slug": "mk-x014",
+       "organization": "MK Skøyter",
+       "district": "Norge"
+      }
+     ]
+    }
+   ],
+   "truncatedFrom": 1127
+  },
+  {
+   "query": "\n      MATCH (i:Incident)\n      RETURN i.slug AS slug,\n             i.title + CASE WHEN i.date IS NOT NULL THEN ' · ' + i.date ELSE '' END AS name\n      ORDER BY i.date DESC, i.title\n    ",
+   "params": {},
+   "rows": []
   },
   {
    "query": "\n      MATCH (op:Operation)\n      RETURN op.slug AS slug, op.codeName AS name\n      ORDER BY op.codeName\n    ",
    "params": {},
    "rows": [
+    {
+     "slug": "2a-inspeksjon-hele-norge",
+     "name": "2A inspeksjon hele Norge 30/7-24/11-42"
+    },
     {
      "slug": "aba-141142",
      "name": "ABA 141142"
@@ -1383,13 +4064,9 @@
     {
      "slug": "am-048",
      "name": "AM 048 SOE Operation GANNET I Anvil"
-    },
-    {
-     "slug": "am-050-1",
-     "name": "AM 050 SOE Operation CARHAMPTON 1"
     }
    ],
-   "truncatedFrom": 2306
+   "truncatedFrom": 2412
   },
   {
    "query": "\n      MATCH (p:Person {slug: $slug})-[:INVOLVED_IN]->(i:Incident)\n      OPTIONAL MATCH (p)-[:HAS_INCIDENT_NOTE]->(d:Description)-[:ABOUT_INCIDENT]->(i)\n      OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)\n      WITH p, i, d, from\n      OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)\n      WITH p, i, d, from,\n           collect(CASE WHEN src IS NULL THEN NULL ELSE {\n             inline:       coalesce(cites.inline, false),\n             sourceId:     src.id,\n             sourceTitle:  src.title,\n             sourceUrl:    src.url,\n             sourceAuthor: src.authorFreeText\n           } END) AS rawCites\n      WITH i, d, from,\n           CASE WHEN d IS NULL THEN NULL ELSE {\n             order:     coalesce(d.order, 1),\n             content:   d.content,\n             citations: [x IN rawCites WHERE x IS NOT NULL],\n             sourcedFrom: CASE WHEN from IS NULL THEN NULL ELSE {\n               id:             from.id,\n               title:          from.title,\n               url:             from.url,\n               authorFreeText: from.authorFreeText,\n               license:        from.license,\n               attribution:    from.attribution\n             } END\n           } END AS section\n      WITH i, collect(section) AS rawSections\n      RETURN i.slug AS targetSlug,\n             i.title AS targetName,\n             i.date AS startDate,\n             NULL AS endDate,\n             [x IN rawSections WHERE x IS NOT NULL] AS sections\n      ORDER BY startDate IS NULL, startDate, targetName\n    ",
@@ -1449,719 +4126,9 @@
    "rows": []
   },
   {
-   "query": "MATCH (p:Person)\n       OPTIONAL MATCH (p)-[:INVOLVED_IN|PARTICIPATED_IN]->(i:Incident|Operation)\n       OPTIONAL MATCH (i)-[:ORCHESTRATED_BY]->(org:Organization)\n       OPTIONAL MATCH (i)-[:IN_DISTRICT]->(dist:Unit)\n       WITH p,\n            collect(CASE WHEN i IS NOT NULL THEN\n              {_id: i.sanityId, slug: i.slug, title: coalesce(i.title, i.codeName), date: i.date,\n               organization: org.canonicalName, district: dist.canonicalName}\n            END) AS events\n       RETURN p.sanityId AS _id, p.slug AS slug, p.canonicalName AS name,\n              p.secretName AS secretName, p.home AS home, p.birthYear AS birthYear,\n              [e IN events WHERE e IS NOT NULL] AS events",
-   "params": {},
-   "rows": [
-    {
-     "_id": "0013f95d-18ea-4c25-887b-23a403c54414",
-     "slug": "f-o-hardwick-d-b",
-     "name": "Hardwick D B",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1944-12-28",
-       "_id": "fcd626bf-295a-40a6-ae4d-7aff00390602",
-       "title": "AM 332 SOE Operation CRUPPER XXXIII 2 Firecrest - Golden Eagle",
-       "slug": "am-332-2",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      }
-     ]
-    },
-    {
-     "_id": "001d0068-03eb-4b1d-8208-1db717a04f2f",
-     "slug": "lt-seacord-james-e",
-     "name": "Seacord James E",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1945-04-19",
-       "_id": "0913ceca-bdff-462a-bf33-9fa8efd36fb8",
-       "title": "AM 452 SOE Operation CRUPPER XXXXVII 6  Elg",
-       "slug": "am-452-6",
-       "organization": "SOE",
-       "district": "Milorg D14.1"
-      },
-      {
-       "date": "1945-04-17",
-       "_id": "1505161b-3a05-4750-b9c4-1b8a4915ec04",
-       "title": "AM 288 SOE Operation TAIL VIII 4 Tern Blue",
-       "slug": "am-288-4",
-       "organization": "SOE",
-       "district": "Milorg D11"
-      }
-     ]
-    },
-    {
-     "_id": "001ed620-3bb7-4189-8851-230fef685a42",
-     "slug": "oskar-netteland",
-     "name": "Oskar Netteland",
-     "secretName": null,
-     "home": null,
-     "birthYear": 1921,
-     "events": [
-      {
-       "date": "1943-04-27",
-       "_id": "ef01a071-e366-4514-8690-2d1785fad79f",
-       "title": "SIS Station POLLUX  II  S: 27/4-43 til  25/5-43",
-       "slug": "sis-station-pollux-ii",
-       "organization": "SIS",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1943-02-09",
-       "_id": "d04a85cd-78b6-4c31-83d5-41f7f993b7fd",
-       "title": "SIS Station POLLUX I   S: 9/2-43 til  5/3-43",
-       "slug": "sis-station-pollux-i",
-       "organization": "SIS",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1943-02-22",
-       "_id": "9e3aff6f-193b-4cd9-9d57-69ee9b477cf5",
-       "title": "MTB 015 Patrulje K  SIS operation POLLUX I   ",
-       "slug": "mtb-015",
-       "organization": "MTB flåten",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1942-11-02",
-       "_id": "389146ad-1446-4ab1-aad5-d2480c5009c4",
-       "title": "NNIU 064 R.-- SIS Operation POLLUX I",
-       "slug": "nniu-064",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      }
-     ]
-    },
-    {
-     "_id": "00699ce1-ea5c-4579-a635-40fc71ea2f97",
-     "slug": "trygve-wigeland-nilsen",
-     "name": "Trygve Wigeland Nilsen",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1942-05-09",
-       "_id": "8aa21b53-a8c0-4aa9-b670-3738659e6b10",
-       "title": "Sis Station VEGA S:  09/05-42 til 25/04-44",
-       "slug": "sis-station-vega",
-       "organization": "SIS",
-       "district": "01- SIS-XU"
-      }
-     ]
-    },
-    {
-     "_id": "006b105a-d1fe-40d5-b9e1-c6048e12072c",
-     "slug": "f-l-renaut",
-     "name": "F/L Renaut",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1942-04-28",
-       "_id": "d794da1d-7796-4b98-9df5-8f140f14c616",
-       "title": "Tirpitz 03.3 RAF 3",
-       "slug": "tirpitz-03-3",
-       "organization": "SOE",
-       "district": "RAF"
-      }
-     ]
-    },
-    {
-     "_id": "006e452f-3110-4070-8949-992d17795d5c",
-     "slug": "erling-johan-eide ",
-     "name": "Erling Johan Eide",
-     "secretName": null,
-     "home": null,
-     "birthYear": 1918,
-     "events": [
-      {
-       "date": "1941-12-05",
-       "_id": "9bc9d6e1-de4e-44af-8786-98cc1f2296d0",
-       "title": "NNIU 033 R.-- SOE Operation ANTRUM",
-       "slug": "nniu-033",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      }
-     ]
-    },
-    {
-     "_id": "00906558-cc32-4794-814c-bad4af459641",
-     "slug": "s-lt-davis-jere-l",
-     "name": "Davis Jere L",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1945-04-17",
-       "_id": "y5olwUicsqiCNpEmZXUl7a",
-       "title": "AM 405 SOE Operation BIT XXXI 8 Goldcrest",
-       "slug": "am-405-8",
-       "organization": "SOE",
-       "district": "Milorg D14.1"
-      },
-      {
-       "date": "1945-04-25",
-       "_id": "rN5k0G3PFxDN75grCxE9lz",
-       "title": "AM 452 SOE Operation CRUPPER XXXXVII 7  Elg",
-       "slug": "am-452-7",
-       "organization": "SOE",
-       "district": "Milorg D14.1"
-      },
-      {
-       "date": "1945-04-22",
-       "_id": "c7b365aa-a0be-47ba-81c5-c1b1290bfd55",
-       "title": "AM 399 SOE Operation CROP XXi 4 Chiffchaff Red",
-       "slug": "am-399-4",
-       "organization": "SOE",
-       "district": "Milorg D12"
-      },
-      {
-       "date": "1945-04-19",
-       "_id": "864c3784-905d-4621-907e-cb313b54828d",
-       "title": "Am 166 SOE Operation BIT X 8  Goldcrest",
-       "slug": "am-166-8",
-       "organization": "SOE",
-       "district": "Milorg D14.1"
-      }
-     ]
-    },
-    {
-     "_id": "009f0532-2729-4ead-9fcd-78952c1815e1",
-     "slug": "kjaerulf-magnar-berg-grimstad",
-     "name": "Kjærulf Magnar Berg Grimstad",
-     "secretName": "\"ZA.8\",\"Kjell Lorentzen\", \"Magnar Berg\",",
-     "home": "Evenskjær",
-     "birthYear": 1916,
-     "events": [
-      {
-       "date": "1943-02-25",
-       "_id": "fcf74d8e-e712-41ea-85d4-c5aea576db48",
-       "title": "BOAC-267",
-       "slug": "boac-267",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1945-01-15",
-       "_id": "e7b24169-5f39-4e45-bf31-6211a9e333bb",
-       "title": "SFHQ Operation SEPALS GORGON \"MARIT\"",
-       "slug": "sfhq-operation-sepals-gorgon",
-       "organization": "SOE",
-       "district": "Milorg D40"
-      }
-     ]
-    },
-    {
-     "_id": "00bc7943-8ce7-43d0-a01b-6f91eea35db3",
-     "slug": "olaf-hillersoy-nniu",
-     "name": "Olaf Hillersøy",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1943-02-03",
-       "_id": "db208308-a88b-43d7-a2c6-872a04b5fc5d",
-       "title": "NNIU 085   R. KABUL III Dump for Bergen",
-       "slug": "nniu-085",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      }
-     ]
-    },
-    {
-     "_id": "00d43dae-79bf-4d6a-ade1-afe252ad0cd6",
-     "slug": "fredrik-brandt",
-     "name": "Fredrik Brandt",
-     "secretName": "\"S.6\"",
-     "home": null,
-     "birthYear": 1919,
-     "events": [
-      {
-       "date": "1944-03-15",
-       "_id": "0426003c-9326-42d8-bbce-bee45e1fe8c4",
-       "title": "NNIU 114 R. ORPHAN SOE Operation Vestige XII",
-       "slug": "nniu-114",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      }
-     ]
-    },
-    {
-     "_id": "00e73583-fe1c-4e98-ae76-2e76b3ebfbbd",
-     "slug": "christian-stephansen-oftedal",
-     "name": "Christian Stephansen Oftedal",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1940-06-10",
-       "_id": "68a493da-f4c3-44d7-aaf2-0933ee444f9e",
-       "title": "SIS Station HARDWARE  S: 10/6–40 til 7/8-40",
-       "slug": "sis-station-hardware",
-       "organization": "SIS",
-       "district": "01- SIS-XU"
-      }
-     ]
-    },
-    {
-     "_id": "00e7e48d-1e7e-456a-b71c-96f4089645c5",
-     "slug": "kjell-aubert",
-     "name": "Kjell Aubert",
-     "secretName": "\"ZA.2\"",
-     "home": null,
-     "birthYear": 1921,
-     "events": [
-      {
-       "date": "1943-03-05",
-       "_id": "a4ebf3f4-dade-4242-b0b0-69cbeab51076",
-       "title": "BOAC-282",
-       "slug": "boac-282",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1945-02-23",
-       "_id": "59cc1812-5eb5-478a-ab3e-3a6897007842",
-       "title": "AM 435 SOE Operation GROIN VIII/IX 1 Grebe Red",
-       "slug": "am-435-1",
-       "organization": "SOE",
-       "district": "Milorg D26"
-      }
-     ]
-    },
-    {
-     "_id": "00eccacc-f1d9-48dd-87da-1b519c6b7b54",
-     "slug": "skjalg-liljedal",
-     "name": "Skjalg Liljedal",
-     "secretName": null,
-     "home": "Harstad",
-     "birthYear": 1918,
-     "events": [
-      {
-       "date": "1941-01-18",
-       "_id": "d9726e91-790e-465a-ac36-bfde9cd2413d",
-       "title": "MX-X020 MK RYPA T-87-KF",
-       "slug": "mk-x020",
-       "organization": "Flyktninger",
-       "district": "06 Skøyter ikke organisert"
-      }
-     ]
-    },
-    {
-     "_id": "014f2c68-8331-46d8-b501-b24a79374fbe",
-     "slug": "capt-ashley-boac",
-     "name": "Capt Ashley BOAC",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1943-03-05",
-       "_id": "c2af9ec1-c626-4908-9f48-59c95cb75f7a",
-       "title": "BOAC-280",
-       "slug": "boac-280",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1942-12-29",
-       "_id": "454ebef9-bf06-4f48-98a8-4132fd560305",
-       "title": "BOAC-222",
-       "slug": "boac-222",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      }
-     ]
-    },
-    {
-     "_id": "01836bbe-8114-4a01-8d0f-6d172133d331",
-     "slug": "f-l-hudson",
-     "name": "F/L Hudson",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1945-04-21",
-       "_id": "c5c9cfae-267b-4d78-bb70-2b37910eea0e",
-       "title": "AM 564 SOE Operation BLINKERS V 2 Bjørn West BA III",
-       "slug": "am-564-2",
-       "organization": "SOE",
-       "district": "Milorg D20.2"
-      },
-      {
-       "date": "1944-12-23",
-       "_id": "7a472da0-700b-4a21-8fd6-1caab4af8cd9",
-       "title": "AM 089 SOE Operation THRUSH RED III 07 Tern",
-       "slug": "am-089-7",
-       "organization": "SOE",
-       "district": "Milorg D11"
-      }
-     ]
-    },
-    {
-     "_id": "0186ba1c-bac0-43c7-bd98-b2eaa54e303e",
-     "slug": "f-o-levy-f",
-     "name": "Levy F",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1944-09-15",
-       "_id": "ea2312c7-83ba-4292-b6dc-aff1f1fddc1c",
-       "title": "Tirpitz 14 SOE Operation Paravane",
-       "slug": "tirpitz-14",
-       "organization": "SOE",
-       "district": "02-SOE"
-      }
-     ]
-    },
-    {
-     "_id": "0199649b-00e6-4f03-8f10-a0d94f3a6838",
-     "slug": "kyrre-danielsen",
-     "name": "Kyrre Danielsen",
-     "secretName": null,
-     "home": "Ålesund",
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1940-12-06",
-       "_id": "2f9a7c95-31f5-4734-a32c-1a81c84991e7",
-       "title": "MK X44 \"Torsvik\" 9 MK ULF M-381-A",
-       "slug": "mk-x44",
-       "organization": "Grupper",
-       "district": "Norge"
-      }
-     ]
-    },
-    {
-     "_id": "019e4b65-1b59-47a0-b3b2-a921d44ae853",
-     "slug": "f-o-monahan-william-j",
-     "name": "Monahan William J",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1945-04-17",
-       "_id": "rN5k0G3PFxDN75grCwtIaT",
-       "title": "Am 165 SOE Operation BIT VIII 6 Goldcrest",
-       "slug": "am-165-6",
-       "organization": "SOE",
-       "district": "Milorg D14.1"
-      },
-      {
-       "date": "1945-04-18",
-       "_id": "ed6a2b20-35ca-4355-83bc-fff6fdc8c4ba",
-       "title": "AM 571 SOE Operation SADDLE XXI 2 Sanderling",
-       "slug": "am-571-2",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      },
-      {
-       "date": "1945-04-19",
-       "_id": "9fd19ead-d86e-418a-ae81-ab76601fb5d2",
-       "title": "AM 404 SOE Operation BIT XXX 3 Goldcrest",
-       "slug": "am-404-3",
-       "organization": "SOE",
-       "district": "Milorg D14.1"
-      },
-      {
-       "date": "1945-03-24",
-       "_id": "5aa7a7f8-a039-41a2-a270-e6079a4fcc30",
-       "title": "AM 472 SOE Operation BLINKERS X Bjørn East",
-       "slug": "am-472",
-       "organization": "SOE",
-       "district": "Milorg D20.3"
-      }
-     ]
-    },
-    {
-     "_id": "01b3958e-9daa-4187-8892-8854a98bd60f",
-     "slug": "hakon-arnold-horg",
-     "name": "Håkon Arnold Horg",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1941-05-05",
-       "_id": "fecbec40-3d38-46e1-8b69-979c9bcab26c",
-       "title": "MK X03 MK AKSEL Til Shetland ",
-       "slug": "mk-x03",
-       "organization": "MK Skøyter",
-       "district": "Flukt"
-      }
-     ]
-    },
-    {
-     "_id": "01d0b34a-f526-47c1-a97d-abae35d93723",
-     "slug": "f-lt-collis-frank-clarence",
-     "name": "Collis Frank Clarence",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1945-03-24",
-       "_id": "f6ecfc41-d0ae-4d95-b6d7-474bba917d4e",
-       "title": "AM 339 SOE Operation VET II 2 Varg /SIS Operation SABOR II",
-       "slug": "am-339-2",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      },
-      {
-       "date": "1944-11-08",
-       "_id": "f6c313cb-69db-42c7-8e72-cbe93f1a079e",
-       "title": "AM 233  SOE Operation CURB IV 1 Cormorant",
-       "slug": "am-233-1",
-       "organization": "SOE",
-       "district": "Milorg D14.3"
-      },
-      {
-       "date": "1945-02-01",
-       "_id": "c7dcbc61-0800-4540-bc30-cf3b4d46e932",
-       "title": "AM 393 SOE Operation VET VI 1 Swallow Yellow",
-       "slug": "am-393-1",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      },
-      {
-       "date": "1945-02-26",
-       "_id": "ad6cec14-402b-4cc5-bc54-9c945eaf4291",
-       "title": "AM 444 SOE Operation TAIL XVII 3 Tern Blue",
-       "slug": "am-444-3",
-       "organization": "SOE",
-       "district": "Milorg D11"
-      },
-      {
-       "date": "1945-02-23",
-       "_id": "a342ee89-296e-4b0f-b715-5188fc680006",
-       "title": "AM 227  SOE Operation CROP IX 2  Chiffchaff red",
-       "slug": "am-227-2",
-       "organization": "SOE",
-       "district": "Milorg D12"
-      },
-      {
-       "date": "1945-04-22",
-       "_id": "b00e6e43-4e8c-47a0-9b7e-fde8bd8854c9",
-       "title": "AM 498 SOE Operation VET XII 4 Tomtit",
-       "slug": "am-498-4",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      },
-      {
-       "date": "1945-04-25",
-       "_id": "8eb759fd-f634-4647-bbe1-a0f2aea179f4",
-       "title": "AM 567 SOE Operation BLINKERS XII Bjørn Red",
-       "slug": "am-567",
-       "organization": "SOE",
-       "district": "Milorg D20.2"
-      },
-      {
-       "date": "1945-03-02",
-       "_id": "673ee277-9f72-403e-bb36-e9397e67b918",
-       "title": "AM 259 SOE Operation TAIL VI 3  Tern Blue",
-       "slug": "am-259-3",
-       "organization": "SOE",
-       "district": "Milorg D11"
-      },
-      {
-       "date": "1944-11-01",
-       "_id": "21edd805-7be6-4f45-b4a8-1992d3cc137c",
-       "title": "AM 261 SOE Operation BIT XVI Chaffinch",
-       "slug": "am-261",
-       "organization": "SOE",
-       "district": "Milorg D17"
-      },
-      {
-       "date": "1945-04-02",
-       "_id": "29fa14d2-6f96-4b3b-8ee5-2870f04635e5",
-       "title": "AM 354 SOE Operation VET III 3 Varg",
-       "slug": "am-354-3",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      },
-      {
-       "date": "1945-04-11",
-       "_id": "3602b62f-d4e9-4955-9193-4d7c8d2ec36c",
-       "title": "AM 498 SOE Operation VET XII 2 Tomtit \"HLD\"",
-       "slug": "am-498-2",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      },
-      {
-       "date": "1944-12-30",
-       "_id": "225ce3df-118b-478c-9410-b2692ec9fc8d",
-       "title": "AM 303 SOE Operation Crupper XXX 2 Golden Eagle",
-       "slug": "am-303-2",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      },
-      {
-       "date": "1945-03-23",
-       "_id": "11ef20f2-3c4e-4bdd-b373-09e39b6b6dea",
-       "title": "AM 265 SOE Operation BIT XVII 4 Chaffinch Blue",
-       "slug": "am-265-4",
-       "organization": "SOE",
-       "district": "Milorg D17"
-      },
-      {
-       "date": "1944-11-19",
-       "_id": "05fc2eff-dc21-4d5d-85ba-8b6ba56a9666",
-       "title": "AM 274 SOE Operation POMMEL VIII 1 Pipit",
-       "slug": "am-274-1",
-       "organization": "SOE",
-       "district": "Milorg D13"
-      }
-     ]
-    },
-    {
-     "_id": "01d6c8f6-5647-4291-81ed-3ec81ad1c7c6",
-     "slug": "aasmund-bitustol",
-     "name": "Aasmund Bitustøl",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": []
-    },
-    {
-     "_id": "01f7c20e-3f48-4687-af30-ce5176a25c34",
-     "slug": "arvid-fossum",
-     "name": "Arvid Fossum",
-     "secretName": "\"Arnold Lunde\",",
-     "home": "Asker",
-     "birthYear": 1911,
-     "events": [
-      {
-       "date": "1945-02-25",
-       "_id": "fe1ab80b-18fa-4980-94bc-81a5e272e0e5",
-       "title": "Spesialkurs broer MI4",
-       "slug": "course-antipodes-se",
-       "organization": "FO IV - MI 4",
-       "district": "Norge"
-      },
-      {
-       "date": "1944-08-14",
-       "_id": "b22365d7-50b2-4f0b-92c0-c6292b577093",
-       "title": "SFHQ Operation SEPALS II \"ANNA\"",
-       "slug": "sfhq-operation-sepals-ii",
-       "organization": "SOE",
-       "district": "Milorg D40"
-      },
-      {
-       "date": "1945-05-08",
-       "_id": "258ddcd1-8812-4bb3-9781-b893a8771386",
-       "title": "SOE Operation SEPALS II/ANTIPODES",
-       "slug": "soe-operation-sepals-ii-antipodes",
-       "organization": "SOE",
-       "district": "Milorg D40"
-      }
-     ]
-    },
-    {
-     "_id": "020f57ca-5523-4f0b-bbb5-a52656bd4bf8",
-     "slug": "kare-kalsas",
-     "name": "Kåre Kalsås",
-     "secretName": null,
-     "home": "Skåre",
-     "birthYear": 1919,
-     "events": [
-      {
-       "date": "1942-11-02",
-       "_id": "ef985a2f-67be-4bec-a847-507bac479dc0",
-       "title": "Krigsskolen i London 1942-43",
-       "slug": "ks-london",
-       "organization": "Hærens Overkommando i London HOK",
-       "district": "Norge"
-      },
-      {
-       "date": "1941-03-15",
-       "_id": "03f29f6c-db6a-426a-aeec-748cdb03b2de",
-       "title": "MK X0010 \"Årstad\" 9 MK BLIA H-197-S",
-       "slug": "mk-x0010",
-       "organization": "Grupper",
-       "district": "Grupper"
-      }
-     ]
-    },
-    {
-     "_id": "02397e7d-a0e0-48d5-9224-53856e4319b2",
-     "slug": "thor-schoveroe-strom",
-     "name": "Thor Schoverøe Strøm",
-     "secretName": "\"DD.15\",",
-     "home": null,
-     "birthYear": 1916,
-     "events": []
-    },
-    {
-     "_id": "02779103-1f87-4246-b061-be4e0273be57",
-     "slug": "frans-bogdanoff",
-     "name": "Frans Bogdanoff",
-     "secretName": null,
-     "home": null,
-     "birthYear": null,
-     "events": [
-      {
-       "date": "1940-05-10",
-       "_id": "55d6cdbd-35d2-4d2c-bd48-df11f6c6209c",
-       "title": "MK X23 MK Reidar til Lerwick",
-       "slug": "mk-x23",
-       "organization": "MK Skøyter",
-       "district": "Norge"
-      }
-     ]
-    },
-    {
-     "_id": "4e81d624-3fc5-4d93-9b13-2071a2508fc8",
-     "slug": "bernt-balchen",
-     "name": "Bernt Balchen USAAF",
-     "secretName": null,
-     "home": "Tveit, Kristiansand",
-     "birthYear": 1899,
-     "events": [
-      {
-       "date": "1944-07-18",
-       "_id": "9bdaeb02-2f65-426f-91e9-152aed86fe74",
-       "title": "AM 145 SOE Operation GROIN I Grebe Blue",
-       "slug": "am-145",
-       "organization": "SOE",
-       "district": "Milorg D24"
-      },
-      {
-       "date": "1944-07-16",
-       "_id": "4f8d2dec-62e6-44c6-9e75-2d06b8153f85",
-       "title": "AM 144 SOE Operation FETLOCK 1",
-       "slug": "am-144",
-       "organization": "SOE",
-       "district": "Milorg D21"
-      }
-     ]
-    }
-   ],
-   "truncatedFrom": 3957
-  },
-  {
    "query": "\n      MATCH (pl) WHERE pl:Location OR pl:Station\n      RETURN CASE WHEN pl:Station THEN 'station:' ELSE 'location:' END + pl.slug AS slug,\n             coalesce(pl.canonicalName, pl.title)\n               + CASE WHEN pl:Station THEN ' (stasjon)' ELSE '' END AS name,\n             [(pl)-[:HAS_NAME]->(n:Name) | n.value] AS aliases\n      ORDER BY name\n    ",
    "params": {},
    "rows": [
-    {
-     "slug": "location:finneru ",
-     "name": " Mærratjern",
-     "aliases": []
-    },
     {
      "slug": "location:1-fjellbu",
      "name": "1 Fjellbu",
@@ -2281,1986 +4248,14 @@
      "slug": "location:29-cella",
      "name": "29 Cella",
      "aliases": []
+    },
+    {
+     "slug": "location:3-godly",
+     "name": "3 Godly",
+     "aliases": []
     }
    ],
-   "truncatedFrom": 1303
-  },
-  {
-   "query": "\n    MATCH (r:Role)\n    OPTIONAL MATCH (r)-[:HAS_CONTENT]->(d:Description)\n    OPTIONAL MATCH (d)-[:CITES|SOURCED_FROM]->(s:Source)\n    WITH r, d, collect(DISTINCT s.id) AS ids\n    ORDER BY coalesce(d.order, 1)\n    WITH r, [x IN collect(d.content) WHERE x IS NOT NULL] AS sections,\n         reduce(acc = [], l IN collect(ids) | acc + l) AS allIds\n    RETURN r.key AS key, r.name AS name, r.scopes AS scopes, r.attended AS attended, sections,\n           reduce(acc = [], i IN allIds | CASE WHEN i IN acc THEN acc ELSE acc + i END) AS sourceIds\n  ",
-   "params": {},
-   "rows": [
-    {
-     "key": "operative",
-     "name": "operatør",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "courier",
-     "name": "kurér",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "radiotelegraph",
-     "name": "radiotelegrafist",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "host",
-     "name": "vert",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "informant",
-     "name": "informant",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "member",
-     "name": "medlem",
-     "scopes": [
-      "membership"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "administrative",
-     "name": "administrativt",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "operational",
-     "name": "operativt",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "sponsor",
-     "name": "sponsor",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "parent",
-     "name": "overordnet",
-     "scopes": [
-      "part-of"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "stationed",
-     "name": "stasjonert",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "hiding",
-     "name": "i skjul",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "imprisoned",
-     "name": "fange",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "training",
-     "name": "opplæring",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": true,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "operating",
-     "name": "operatør",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": false,
-     "sections": [],
-     "sourceIds": []
-    },
-    {
-     "key": "instructor",
-     "name": "instruktør",
-     "scopes": [
-      "stationed"
-     ],
-     "attended": true,
-     "sections": [],
-     "sourceIds": []
-    }
-   ]
-  },
-  {
-   "query": "MATCH (s:Station)\n       OPTIONAL MATCH (s)<-[:FROM_STATION|TO_STATION]-(i:Incident|Operation)\n       OPTIONAL MATCH (i)-[:ORCHESTRATED_BY]->(org:Organization)\n       OPTIONAL MATCH (i)-[:IN_DISTRICT]->(dist:Unit)\n       WITH s,\n            collect(CASE WHEN i IS NOT NULL THEN\n              {_id: i.sanityId, slug: i.slug, title: coalesce(i.title, i.codeName), date: i.date,\n               organization: org.canonicalName, district: dist.canonicalName}\n            END) AS events\n       RETURN s.sanityId AS _id, s.slug AS slug, s.canonicalName AS title,\n              s.type AS type, s.lat AS lat, s.lng AS lng,\n              [(s)-[:HAS_NAME]->(n:Name) | n.value] AS names,\n              [e IN events WHERE e IS NOT NULL] AS events",
-   "params": {},
-   "rows": [
-    {
-     "_id": "01cfe31d-18c3-4af0-9176-93b94e42c7ae",
-     "slug": "raf-bassingbourn",
-     "title": "RAF Bassingbourn",
-     "type": "Airfield",
-     "lat": 52.096667,
-     "lng": -0.053056,
-     "names": [],
-     "events": [
-      {
-       "date": "1944-03-07",
-       "_id": "4182d1ba-dc89-47ff-9496-a75750c19c39",
-       "title": "AM 107 SOE Operation GOLDFINCH VI",
-       "slug": "am-107",
-       "organization": "SOE",
-       "district": "Milorg D15"
-      }
-     ]
-    },
-    {
-     "_id": "02850df5-63b2-48fc-9074-5b4c6fee24d6",
-     "slug": "sis-hendon-physical-training-school",
-     "title": "SIS Hendon Physical Training School",
-     "type": "SIS Training School",
-     "lat": 51.601,
-     "lng": -0.245,
-     "names": [],
-     "events": []
-    },
-    {
-     "_id": "039170da-7723-4552-b772-cc6e3a00cd7e",
-     "slug": "raf-peterhead",
-     "title": "RAF Peterhead",
-     "type": "Airfield",
-     "lat": 57.517,
-     "lng": -1.875,
-     "names": [],
-     "events": [
-      {
-       "date": "1942-09-12",
-       "_id": "ef156730-30a2-4083-83da-11b7edc6ef99",
-       "title": "AM 033 SOE Operation GROUSE II  1",
-       "slug": "am-033-1",
-       "organization": "SOE",
-       "district": "Milorg D17"
-      },
-      {
-       "date": "1944-12-31",
-       "_id": "b5248336-af1c-4516-a191-267ac2a6fc42",
-       "title": "AM 260 SOE Operation HOCH I 2 Vestige IV",
-       "slug": "am-260-2",
-       "organization": "SOE",
-       "district": "Milorg D19"
-      },
-      {
-       "date": "1942-10-18",
-       "_id": "3c92e74a-1485-49bc-a24f-2c1a7dd78948",
-       "title": "AM 033 SOE Operation GROUSE II 2",
-       "slug": "am-033-2",
-       "organization": "SOE",
-       "district": "Milorg D17"
-      },
-      {
-       "date": "1945-03-24",
-       "_id": "949a9559-273e-474a-9e66-2cad30a692e4",
-       "title": "AM 358 SOE Operation WITHERS V 3 Woodpecker",
-       "slug": "am-358-3",
-       "organization": "SOE",
-       "district": "Milorg D22"
-      },
-      {
-       "date": "1945-03-24",
-       "_id": "5da8c1a8-7c5f-4cad-ac54-1d600fa2c513",
-       "title": "AM 484 SOE Operation BRIDLE XVIII Cramlington",
-       "slug": "am-484",
-       "organization": "SOE",
-       "district": "Milorg D22"
-      }
-     ]
-    },
-    {
-     "_id": "06b730eb-19f6-4fee-9c87-0effdf1a6a9e",
-     "slug": "buckie",
-     "title": "Buckie",
-     "type": "Buckie Shipwarf ",
-     "lat": 57.67976162169913,
-     "lng": -2.952174226584742,
-     "names": [],
-     "events": [
-      {
-       "date": "1940-07-06",
-       "_id": "b0bfd6f5-378d-4a34-88f5-2473d2433a3e",
-       "title": "MSP-NID03 SIS Operation HARDWARE ",
-       "slug": "msp-nid03",
-       "organization": "MSP Marinens skøyteavdeling Petershead",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1940-11-10",
-       "_id": "5c0b2e1c-d6d6-4aa8-8ed1-fcdada21b4b1",
-       "title": "NNIU 001 Landsetting agenter",
-       "slug": "nniu-001",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "Norge"
-      },
-      {
-       "date": "1940-08-07",
-       "_id": "6ebd2551-1ef4-47b4-ab7a-f392ac0948de",
-       "title": "MSP-NID04 SIS Operation HARDWARE ",
-       "slug": "msp-nid04",
-       "organization": "MSP Marinens skøyteavdeling Petershead",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1940-08-14",
-       "_id": "f286d90b-97b1-4a57-9f60-125d5d73b1fc",
-       "title": "MSP-SOK05 Organisering nettverk",
-       "slug": "msp-sok05",
-       "organization": "MSP Marinens skøyteavdeling Petershead",
-       "district": "Grupper"
-      },
-      {
-       "date": "1940-05-17",
-       "_id": "2e0eea65-2da6-4462-8076-976e004cb148",
-       "title": "MSP-NID01 SIS Operation HARDWARE ( gitt navn senere)",
-       "slug": "msp-nid01",
-       "organization": "MSP Marinens skøyteavdeling Petershead",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1940-06-04",
-       "_id": "04c31903-1621-4661-ace0-b1350bb59514",
-       "title": "MSP-NID02 SIS Operation HARDWARE",
-       "slug": "msp-nid02",
-       "organization": "MSP Marinens skøyteavdeling Petershead",
-       "district": "01- SIS-XU"
-      }
-     ]
-    },
-    {
-     "_id": "0c3aafc1-e4ef-41d8-99df-a37870df8a02",
-     "slug": "specialskole-aehlby-gard-ekero",
-     "title": "Specialskole Ählby Gård Ekerø",
-     "type": "Skole",
-     "lat": 59.28052807361824,
-     "lng": 17.71290453869824,
-     "names": [],
-     "events": []
-    },
-    {
-     "_id": "0e221b59-e1e8-4bbe-952e-2b1b28c927ba",
-     "slug": "sis-radio-school-brompton-square",
-     "title": "SIS Radio School Brompton Square",
-     "type": "SIS Training School",
-     "lat": 51.497831587412115,
-     "lng": -0.1688611984202811,
-     "names": [],
-     "events": []
-    },
-    {
-     "_id": "0e4eaf83-a600-445f-a8fe-e1c976322fdd",
-     "slug": "raf-tain",
-     "title": "RAF TAIN",
-     "type": "Airfiel",
-     "lat": 57.80929554761544,
-     "lng": -3.9761301779517724,
-     "names": [],
-     "events": [
-      {
-       "date": "1944-07-24",
-       "_id": "20d5b713-6a11-4552-bfd2-169df47f8108",
-       "title": "AM 146 SOE Operation LEATHER I 1 Lapwing I A",
-       "slug": "am-146-1",
-       "organization": "SOE",
-       "district": "Milorg D22"
-      },
-      {
-       "date": "1944-10-16",
-       "_id": "e9e18f59-7ff8-4fc8-bb43-ca3c12d78d38",
-       "title": "AM 241 SOE Operation (SFHQ/SHAEF) QUAVER  Daylight",
-       "slug": "am-241",
-       "organization": "SOE",
-       "district": "Milorg D40"
-      }
-     ]
-    },
-    {
-     "_id": "0ebdb754-9b8a-4671-baf6-311c367ce89f",
-     "slug": "hartlepool",
-     "title": "West Hartlepool",
-     "type": "Town",
-     "lat": 54.69009800411239,
-     "lng": -1.2060277354360491,
-     "names": [],
-     "events": [
-      {
-       "date": "1943-03-13",
-       "_id": "6fc652c2-14c8-4c35-bc23-a55943121e23",
-       "title": "MK  X22- Flukten fra Flekkefjord   England  Etter Carhampton",
-       "slug": "mk-x22",
-       "organization": "SOE",
-       "district": "02-SOE"
-      }
-     ]
-    },
-    {
-     "_id": "0ec44032-1e5e-4114-b607-3b33e374118c",
-     "slug": "raf-waterbeach",
-     "title": "RAF Waterbeach",
-     "type": "Airfield",
-     "lat": 52.27779530225657,
-     "lng": 0.1857621412462472,
-     "names": [],
-     "events": [
-      {
-       "date": "1944-11-01",
-       "_id": "5a8ab88c-db62-449b-b1c7-296ce6301b87",
-       "title": "AM 265 SOE Operation BIT XVII 1 Chaffinch Blue",
-       "slug": "am-265-1",
-       "organization": "SOE",
-       "district": "Milorg D17"
-      },
-      {
-       "date": "1944-11-01",
-       "_id": "1df70b45-71ba-47d3-ac84-f646ad04947c",
-       "title": "AM 237 SOE Operation SADDLE X Sandpiper",
-       "slug": "am-237",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      },
-      {
-       "date": "1942-11-25",
-       "_id": "8e2d0487-48a3-4233-9f94-f715fb468502",
-       "title": "AX 04 SIS Operation Orion I 3",
-       "slug": "ax-04-3",
-       "organization": "SIS",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1942-11-25",
-       "_id": "0fc9c30b-1039-43cf-8b66-bf78c73d89a9",
-       "title": "AX 45 SOE Operation THRUSH 2",
-       "slug": "ax-45-2",
-       "organization": "SOE",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1944-12-30",
-       "_id": "225ce3df-118b-478c-9410-b2692ec9fc8d",
-       "title": "AM 303 SOE Operation Crupper XXX 2 Golden Eagle",
-       "slug": "am-303-2",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      }
-     ]
-    },
-    {
-     "_id": "0ed536dd-5cb9-432b-b543-a127db9abdcf",
-     "slug": "lunna-voe",
-     "title": "Lunna Voe  SHGJ",
-     "type": "Fiskeskøytebase 41-42",
-     "lat": 60.406514969888406,
-     "lng": -1.127389616767259,
-     "names": [],
-     "events": [
-      {
-       "date": "1942-05-07",
-       "_id": "9ca25429-db59-4b8f-8b2f-83db6b739704",
-       "title": "NNIU 056 SIS Operation LEPORIS",
-       "slug": "nniu-056",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1942-04-10",
-       "_id": "6189cd70-54ca-42d8-a2af-7a1d7f439070",
-       "title": "SOE Operation MALLARD",
-       "slug": "soe-operation-mallard",
-       "organization": "SOE",
-       "district": "Norge"
-      },
-      {
-       "date": "1942-03-26",
-       "_id": "5af592e6-3d66-44c8-a7ff-dd8fa254a593",
-       "title": "NNIU 045 SIS Operation LERKEN NC",
-       "slug": "nniu-045",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1942-04-07",
-       "_id": "80eab400-5bab-4a00-accb-4091b2e368cf",
-       "title": "NNIU 047 R. OCEAN SOE Operation MALLARD",
-       "slug": "nniu-047",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-02-08",
-       "_id": "6b9d04bb-70a6-4c2b-8da4-6ce2478f4d45",
-       "title": "NNIU 039 R.-- SIS/SOE Lerken  / LARK",
-       "slug": "nniu-039",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-10-18",
-       "_id": "7a0e8ad8-682c-435a-ab5d-36b38afe4fb4",
-       "title": "NNIU 061 SOE Operation MARSHFIELD",
-       "slug": "nniu-061",
-       "organization": "SOE",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-02-21",
-       "_id": "675d6a24-486d-4606-a1b2-c2286a96bb96",
-       "title": "NNIU 041 R.HABIT SOE Operation ANCHOR",
-       "slug": "nniu-041",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-04-17",
-       "_id": "79520960-d097-4ce4-bb09-5e218a200eec",
-       "title": "NNIU 052 R. KANKIN   SOE Operation  PENGUIN / ARCHER",
-       "slug": "nniu-052",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-04-18",
-       "_id": "54a3e1fc-d2fa-49f7-8f46-1dfb9589d0e7",
-       "title": "NNIU 055 R. BREVET SOE Operation LARK",
-       "slug": "nniu-055",
-       "organization": "SOE",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-08-22",
-       "_id": "5e583b94-5a83-4e87-bbee-7571da468f40",
-       "title": "NNIU 057 R.XX  SOE Operation CYGNET ",
-       "slug": "nniu-057",
-       "organization": "SOE",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1941-08-30",
-       "_id": "3ca5e96d-dba7-44eb-952c-f5dbfbe90bce",
-       "title": "NNIU 015 Land Messenger Ospa",
-       "slug": "nniu-015",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-02-04",
-       "_id": "dbc5562d-d007-420e-9bf7-c1ea0fb82604",
-       "title": "NNIU 037 R.-- SOE Operation CHEESE",
-       "slug": "nniu-037",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-03-05",
-       "_id": "2e18a472-d8a3-40ed-a386-b83f9b87cd42",
-       "title": "NNIU 042  R. GIBRALTAR SOE Operation HERON I",
-       "slug": "nniu-042",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-04-09",
-       "_id": "be70c36d-8e18-409b-afca-043682d2f4c9",
-       "title": "NNIU 050 SIS Operation LERKEN",
-       "slug": "nniu-050",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-03-12",
-       "_id": "05ebee64-9118-4792-b654-092f5f684cbf",
-       "title": "NNIU 043   R. IMPREST   SOE operation ANVIL NC",
-       "slug": "nniu-043",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1941-05-14",
-       "_id": "04ad5c97-6e96-428d-9805-7d90d0a4d5e4",
-       "title": "MSP-SOK09 SIS Operation OLDELL (resume)",
-       "slug": "msp-sok09",
-       "organization": "MSP Marinens skøyteavdeling Petershead",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1941-10-14",
-       "_id": "c02d6d7e-f61d-4179-a29d-bc195a88902d",
-       "title": "NNIU 026 Land SOE ARQUEBUS party",
-       "slug": "nniu-026",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1941-09-18",
-       "_id": "fc5bf23c-5212-4247-a2bd-e875a75645ec",
-       "title": "NNIU 021  Land SIS party  GAMMA ",
-       "slug": "nniu-021",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1942-03-07",
-       "_id": "2dc49310-eef8-4da7-9dfe-bb8a014c5a7f",
-       "title": "ANCC meeting nr 03.2 Inspection Shetland Base 7-12/3-1941",
-       "slug": "ancc-03-2",
-       "organization": "SOE",
-       "district": "ANGLO-NORWEGIAN COLLABORATION COMMITTEE"
-      },
-      {
-       "date": "1942-02-25",
-       "_id": "e4bf5c32-0159-4784-bb30-b5d8b56cf934",
-       "title": "MK X16  MK HELAND flyktninger til Shetland",
-       "slug": "mk-x16",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-03-12",
-       "_id": "d17ece62-8783-47d4-a929-ea2c4d1ade37",
-       "title": "NNIU 044 R. KOBIE SOE Operation LARK NC",
-       "slug": "nniu-044",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-01-23",
-       "_id": "c6a03805-a5e8-4cf6-b487-fcbe0d915968",
-       "title": "NNIU 035 R.-- SIS Operation LERKEN",
-       "slug": "nniu-035",
-       "organization": "SIS",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1941-09-22",
-       "_id": "1d0cea26-c357-4f11-9a74-76dbfed15a62",
-       "title": "NNIU 022  Pick up Trondheim party (Sørli gang)",
-       "slug": "nniu-022",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-04-18",
-       "_id": "cfabaf27-3f76-48af-a28c-3753a8aa79a4",
-       "title": "NNIU 054 R. KOHIE SOE Operation LARK",
-       "slug": "nniu-054",
-       "organization": "SOE",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1941-09-22",
-       "_id": "fbf749e5-a3bc-40fc-b681-94064869712b",
-       "title": "NNIU 020  SIS Operation SKYLARK B / Trondheim party",
-       "slug": "nniu-020",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1941-11-04",
-       "_id": "0c62324c-6888-4e89-878a-746ba2a3333d",
-       "title": "MK X15  MK HELAND Roald til Shetland og tilbake",
-       "slug": "mk-x15",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-02-05",
-       "_id": "0a44d716-9953-43e7-aa3f-9061d714cbea",
-       "title": "NNIU 040 R. ECHELON SOE Operation CROW",
-       "slug": "nniu-040",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-04-08",
-       "_id": "1d873d25-e6dc-45cd-8052-5f465bb28921",
-       "title": "NNIU 049 SOE R. LIMBERED SOE Operation HERON",
-       "slug": "nniu-049",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-04-07",
-       "_id": "e4d4ed51-db31-4045-b8f8-4059bc6ad350",
-       "title": "NNIU 048 SOE R. ADVOCAT  Operation RAVEN",
-       "slug": "nniu-048",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1941-11-09",
-       "_id": "f75bcde2-8ddf-482b-905f-b34f56add7b1",
-       "title": "NNIU 030 R.-- SIS / SOE Operation GAMMA / ARQUEBUS",
-       "slug": "nniu-030",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1942-04-16",
-       "_id": "3a6a87cc-00d1-495a-b0b4-1918d7318474",
-       "title": "NNIU 051 R. SHEIK SOE Operation ARCHER / HERON ",
-       "slug": "nniu-051",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-01-28",
-       "_id": "b029463a-5dc7-4a76-96b4-b3bbfc97803b",
-       "title": "NNIU 036 R. DEMOBILYSE SOE Operation Antrum",
-       "slug": "nniu-036",
-       "organization": "SOE",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-02-05",
-       "_id": "36a9820d-b65a-44ea-8e10-934ee151031a",
-       "title": "NNIU 038 R. FEDERAL SOE Operation ANVIL",
-       "slug": "nniu-038",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-03-27",
-       "_id": "c6786e39-e9c6-47d6-9aae-ef58ab56cb4a",
-       "title": "NNIU 046 R. IMPEST/JAMAICA   SOE Operation ANVIL / CROW ",
-       "slug": "nniu-046",
-       "organization": "NNIU - Norwegian Naval Independent Unit",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1942-04-17",
-       "_id": "e182f71c-56d5-4094-bde5-e9d0ac31a05d",
-       "title": "NNIU 053 R.--SOE Operation REDSHANK",
-       "slug": "nniu-053",
-       "organization": "SOE",
-       "district": "02-SOE"
-      }
-     ]
-    },
-    {
-     "_id": "0f40a7ac-1d17-4787-b0e0-d95fc1f2aeaf",
-     "slug": "hatfield-house",
-     "title": "Hatfield House",
-     "type": "SIS Training School",
-     "lat": 51.76119,
-     "lng": -0.2107,
-     "names": [],
-     "events": []
-    },
-    {
-     "_id": "11a6213f-ab98-4c3b-8950-21fe6e1f2555",
-     "slug": "mtb-712-condemned",
-     "title": "MTB 712 Condemned ✝",
-     "type": "Scrapped",
-     "lat": 60.205028,
-     "lng": -1.162491,
-     "names": [],
-     "events": [
-      {
-       "date": "1945-01-26",
-       "_id": "9912be0b-adb9-470e-99e8-22102151541e",
-       "title": "MTB X29 Condemned  MTB 712",
-       "slug": "mtb-x29",
-       "organization": "MTB flåten",
-       "district": "United Kingdom"
-      }
-     ]
-    },
-    {
-     "_id": "11ebdf70-ed9a-434c-838f-e80b5e3e62d0",
-     "slug": "larne",
-     "title": "Larne Nord Irland",
-     "type": "MTB base",
-     "lat": 54.849392797406615,
-     "lng": -5.813294487193074,
-     "names": [],
-     "events": [
-      {
-       "date": "1944-03-15",
-       "_id": "c6225fd0-08e0-491b-b571-a655249d7ee4",
-       "title": "MTB X15 Forlytning til Larne i Nord Irland",
-       "slug": "mtb-x15",
-       "organization": "MTB flåten",
-       "district": "United Kingdom"
-      }
-     ]
-    },
-    {
-     "_id": "124addce-89b5-4a3b-b445-6d2aa93d4414",
-     "slug": "raf-banff",
-     "title": "RAF Banff",
-     "type": "Airfield",
-     "lat": 57.666667,
-     "lng": -2.64,
-     "names": [],
-     "events": [
-      {
-       "date": "1944-09-19",
-       "_id": "35155b8f-e234-4412-8e94-87288aed7c33",
-       "title": "AM 185 SOE Operation CRUPPER 9 Golden Eagle 1",
-       "slug": "am-185-1",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      },
-      {
-       "date": "1945-04-22",
-       "_id": "8f197190-75dc-420e-b360-b9b2a7e02733",
-       "title": "AM 364  Soe Operation CRUPPER XXXX 3 Greenfinch",
-       "slug": "am-364-3",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      }
-     ]
-    },
-    {
-     "_id": "129eea16-d440-4ed6-9ff6-d5a3be0c8f40",
-     "slug": "sts-43",
-     "title": "STS 43 Group C Audley End House",
-     "type": "SOE Training School",
-     "lat": 52.020813,
-     "lng": 0.220572,
-     "names": [],
-     "events": []
-    },
-    {
-     "_id": "1661d329-7f18-42c8-95c9-f6bebc958160",
-     "slug": "dyce-airfied",
-     "title": "Dyce Airfied",
-     "type": "Airfield",
-     "lat": 57.198995,
-     "lng": -2.20419,
-     "names": [],
-     "events": [
-      {
-       "date": "1944-02-25",
-       "_id": "986eb0b2-9b30-44d9-a27c-e05c43ba1a84",
-       "title": "AM 296 SOE Operation REINS VII 4 Rosy Bullfinch Red",
-       "slug": "am-296-4",
-       "organization": "SOE",
-       "district": "Milorg D15"
-      }
-     ]
-    },
-    {
-     "_id": "16f6aae3-5c03-4792-87dc-819b35aaabfc",
-     "slug": "sts-22-b",
-     "title": "STS 22-B Group A Glasnacardoch Lodge, Mallaig, Inverness-shire",
-     "type": "SOE Training School",
-     "lat": 56.995359,
-     "lng": -5.801294,
-     "names": [],
-     "events": []
-    },
-    {
-     "_id": "1dc37841-e3b9-48ae-ac90-13e5663798dc",
-     "slug": "sts-45",
-     "title": "STS 45 Group C Hatherop Castle",
-     "type": "SOE Training School",
-     "lat": 51.744645,
-     "lng": -1.779603,
-     "names": [],
-     "events": []
-    },
-    {
-     "_id": "1ecdb758-7525-4b23-959a-8c8d2493c306",
-     "slug": "raf-bungay",
-     "title": "RAF Bungay",
-     "type": "Airfield",
-     "lat": 52.431667,
-     "lng": 1.411389,
-     "names": [],
-     "events": [
-      {
-       "date": "1944-12-31",
-       "_id": "5e92451b-bb33-4370-8df0-c5258baf3ca6",
-       "title": "AM 138 SOE Operation BIT VII 6  Lamplight / Goldfinch",
-       "slug": "am-138-6",
-       "organization": "SOE",
-       "district": "Milorg D16.3"
-      },
-      {
-       "date": "1945-04-17",
-       "_id": "1598867b-9a63-4f08-a41b-a947b04c7b10",
-       "title": "AM 138 SOE Operation BIT VII 8  Lamplight / Goldfinch",
-       "slug": "am-138-8",
-       "organization": "SOE",
-       "district": "Milorg D16.3"
-      }
-     ]
-    },
-    {
-     "_id": "1fc7bafe-03ab-4cbd-9d27-446fe6bb1b3b",
-     "slug": "raf-croft",
-     "title": "RAF Croft",
-     "type": "Airfield",
-     "lat": 54.4525,
-     "lng": -1.553056,
-     "names": [],
-     "events": [
-      {
-       "date": "1942-10-01",
-       "_id": "1e6a0d71-d5e3-48d8-807c-b47977c9a9c2",
-       "title": "AM 038 SOE Operation BITTERN 2",
-       "slug": "am-038-2",
-       "organization": "SOE",
-       "district": "Milorg D13"
-      }
-     ]
-    },
-    {
-     "_id": "20ab5c1c-3fff-4f28-ad0d-40fcde68b9d8",
-     "slug": "sts-31",
-     "title": "STS 31 Group B \"The Rings\"",
-     "type": "SOE Training School",
-     "lat": 50.838229,
-     "lng": -1.442258,
-     "names": [],
-     "events": []
-    },
-    {
-     "_id": "20adef45-b0c5-42ca-a43e-2decf86fdfb3",
-     "slug": "raf-polebrook",
-     "title": "RAF Polebrook",
-     "type": "Airfield",
-     "lat": 52.468889,
-     "lng": -0.390278,
-     "names": [],
-     "events": [
-      {
-       "date": "1945-02-20",
-       "_id": "e3ed3a67-6f6f-4a6f-8671-8ad097b43eaf",
-       "title": "AM 269 SOE Operation POMMEL VII 4 Pipit",
-       "slug": "am-269-4",
-       "organization": "SOE",
-       "district": "Milorg D13"
-      }
-     ]
-    },
-    {
-     "_id": "20d0dd0a-eb56-4a57-8710-317390c5760e",
-     "slug": "rosyth",
-     "title": "Rosyth",
-     "type": "Submarine station",
-     "lat": 56.02292078121109,
-     "lng": -3.444216477492558,
-     "names": [],
-     "events": [
-      {
-       "date": "1940-07-09",
-       "_id": "ac6d3785-940a-4f1d-886b-8ba26f295239",
-       "title": "SUB002 12th war patrol -  SIS Operation OLDELL TWART",
-       "slug": "sub002",
-       "organization": "Ubåtene",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1940-07-04",
-       "_id": "95070fec-c7ee-48bc-a0bd-c1e0cb94b797",
-       "title": "SUB001 12th war patrol -  SIS Operation TWART / OLDELL",
-       "slug": "sub001",
-       "organization": "Ubåtene",
-       "district": "01- SIS-XU"
-      }
-     ]
-    },
-    {
-     "_id": "2113e804-3049-490d-bda0-a8721ce3ca75",
-     "slug": "trondheim-sjoflyhavn-valsethbukta",
-     "title": "Trondheim Sjøflyhavn Valsethbukta",
-     "type": "Sjøflyhavn",
-     "lat": 63.3908,
-     "lng": 10.5531,
-     "names": [],
-     "events": []
-    },
-    {
-     "_id": "23b87456-4f76-49fe-9f39-5718bb46e79f",
-     "slug": "raf-milltown",
-     "title": "RAF Milltown",
-     "type": "Airfield",
-     "lat": 57.67,
-     "lng": -3.234444444444444,
-     "names": [],
-     "events": [
-      {
-       "date": "1945-02-22",
-       "_id": "72502647-73c5-4224-8cb1-645ee4c0265b",
-       "title": "AM 190 SOE Operation CURB I 4 Cormorant",
-       "slug": "am-190-4",
-       "organization": "SOE",
-       "district": "Milorg D14.3"
-      },
-      {
-       "date": "1945-02-22",
-       "_id": "06cd2ff2-41e3-4f43-9f1a-a728f26530a9",
-       "title": "AM 306 SOE Operation CROP XIV 3 Chiffchaff Red",
-       "slug": "am-306-3",
-       "organization": "SOE",
-       "district": "Milorg D12"
-      },
-      {
-       "date": "1945-02-22",
-       "_id": "2cead893-b320-4c0f-8753-59f1ba4eae07",
-       "title": "AM 366 SOE Operation CROP XIX 2 Chiffchaff Red",
-       "slug": "am-366-2",
-       "organization": "SOE",
-       "district": "Milorg D12"
-      },
-      {
-       "date": "1945-04-23",
-       "_id": "8732077a-47d3-483a-b58c-05323702d018",
-       "title": "AM 391 SOE Operation CROP XX Chiffchaff Red",
-       "slug": "am-391",
-       "organization": "SOE",
-       "district": "Milorg D12"
-      },
-      {
-       "date": "1945-02-22",
-       "_id": "0661247f-cbe5-473d-a236-c0c73346e35d",
-       "title": "AM 301 SOE Operation CROP XIII 2 Chiffchaff Red ",
-       "slug": "am-301-2",
-       "organization": "SOE",
-       "district": "Milorg D12"
-      },
-      {
-       "date": "1945-02-22",
-       "_id": "6db2f20f-69ad-4b3f-8208-8fb1a00d524d",
-       "title": "AM 220 SOE Operation CURB III 3 Cormorant",
-       "slug": "am-220-3",
-       "organization": "SOE",
-       "district": "Milorg D14.3"
-      },
-      {
-       "date": "1945-02-22",
-       "_id": "2b7a1106-cbc2-42c0-9569-9bd3090d0180",
-       "title": "AM 328 SOE Operation CROP XVII 2 Chiffchaff Red",
-       "slug": "am-328-2",
-       "organization": "SOE",
-       "district": "Milorg D12"
-      },
-      {
-       "date": "1945-02-22",
-       "_id": "9898ed0b-2381-4026-8b8b-4a1275067f25",
-       "title": "AM 400 SOE Operation CROP XXII Chiffchaff Red",
-       "slug": "am-400",
-       "organization": "SOE",
-       "district": "Milorg D12"
-      },
-      {
-       "date": "1945-02-22",
-       "_id": "3c40732a-817d-4be2-8f83-81a6680b5e4a",
-       "title": "AM 410 SOE Operation CROP XXIII Chiffchaff Red",
-       "slug": "am-410",
-       "organization": "SOE",
-       "district": "Milorg D12"
-      }
-     ]
-    }
-   ],
-   "truncatedFrom": 147
-  },
-  {
-   "query": "MATCH (t:Transport)\n       OPTIONAL MATCH (t)<-[:USED]-(i:Incident|Operation)\n       OPTIONAL MATCH (i)-[:ORCHESTRATED_BY]->(org:Organization)\n       OPTIONAL MATCH (i)-[:IN_DISTRICT]->(dist:Unit)\n       WITH t,\n            collect(CASE WHEN i IS NOT NULL THEN\n              {_id: i.sanityId, slug: i.slug, title: coalesce(i.title, i.codeName), date: i.date,\n               organization: org.canonicalName, district: dist.canonicalName}\n            END) AS events\n       RETURN t.sanityId AS _id, t.slug AS slug, t.canonicalName AS name,\n              t.type AS type, coalesce(t.unit, t.rawUnit) AS unit, t.regser AS regser, t.reserve AS reserve,\n              [e IN events WHERE e IS NOT NULL] AS events",
-   "params": {},
-   "rows": [
-    {
-     "_id": "0051904c-88e9-48b5-85d2-7f07be608f2c",
-     "slug": "handley-page-halifax-iii-na314-9u-r",
-     "name": "Handley Page Halifax III NA314 9U-R ✬",
-     "type": "Four-engined heavy bomber",
-     "unit": "RAF 644",
-     "regser": "NA314 9U-R",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1945-04-21",
-       "_id": "01c7e8e2-649e-4379-acc4-5c62068ec1c0",
-       "title": "AM 516 SOE Operation COLT IX 2 Condor",
-       "slug": "am-516-2",
-       "organization": "SOE",
-       "district": "Milorg D25"
-      }
-     ]
-    },
-    {
-     "_id": "008bf3cd-714c-453c-82e8-280a538ee433",
-     "slug": "short-stirling-iv-ma-y",
-     "name": "Short Stirling IV XXXXX MA-Y",
-     "type": "Stirling IV",
-     "unit": "RAF 161",
-     "regser": "MA-Y",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1944-11-26",
-       "_id": "c6d4d4f9-1d06-4e93-9a30-e87d52786409",
-       "title": "AX 38 SIS Operation BETA V / THOR III",
-       "slug": "ax-38",
-       "organization": "SIS",
-       "district": "01- SIS-XU"
-      }
-     ]
-    },
-    {
-     "_id": "00ed4a95-3c34-4afa-a20e-9a062bf72a18",
-     "slug": "consolidated-catalina-iv-b-pb2b-1-211-jx582-viking-ii",
-     "name": "Consolidated Catalina IV B PB2B-1 211 JX582 KK-A \"Viking II\"",
-     "type": "Flying boat Catalina Mk IVA",
-     "unit": "RNOAF333",
-     "regser": "08222 JX582 KK-A",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1945-05-09",
-       "_id": "e4863234-7053-469f-83d8-c81641960dad",
-       "title": "Catalina 041  Special duty Woodhaven - Lofoten - Woodhaven",
-       "slug": "catalina-041",
-       "organization": "Catalina trafikken",
-       "district": "Den norske regjering"
-      },
-      {
-       "date": "1945-04-26",
-       "_id": "c1e04bb5-a70a-45af-8fe5-2eb25cd08ed6",
-       "title": "Catalina 036 Sørøya/Kirkenes  SIS Operation BEDSPREAD",
-       "slug": "catalina-036",
-       "organization": "Catalina trafikken",
-       "district": "01- SIS-XU"
-      },
-      {
-       "date": "1945-05-09",
-       "_id": "e8d052cb-08bc-4010-a717-d55fa038b9cb",
-       "title": "Catalina 039  Special duty Oslo - Stavanger",
-       "slug": "catalina-039",
-       "organization": "Catalina trafikken",
-       "district": "Den norske regjering"
-      },
-      {
-       "date": "1945-05-08",
-       "_id": "f82d8fd7-ed4d-493a-b013-6702cdb25ea0",
-       "title": "Catalina 038  Special duty Woodhaven - Oslo",
-       "slug": "catalina-038",
-       "organization": "Catalina trafikken",
-       "district": "Den norske regjering"
-      },
-      {
-       "date": "1945-05-12",
-       "_id": "e7f4b28c-c03c-4c25-aafc-7f9994b21e52",
-       "title": "Catalina 047  Special duty Tromsø - Kirkenes",
-       "slug": "catalina-047",
-       "organization": "Catalina trafikken",
-       "district": "Den norske regjering"
-      },
-      {
-       "date": "1945-05-16",
-       "_id": "7c50e462-ccbf-43ec-b373-253238c7c9ca",
-       "title": "Catalina 048  Special duty Kirkenes Tromsø ",
-       "slug": "catalina-048",
-       "organization": "Catalina trafikken",
-       "district": "Den norske regjering"
-      },
-      {
-       "date": "1945-05-17",
-       "_id": "6d97bafc-5ce1-4f80-a95d-2048853aca76",
-       "title": "Catalina 049  Special duty Tromsø- Bodø - Woodhaven ",
-       "slug": "catalina-049",
-       "organization": "Catalina trafikken",
-       "district": "Den norske regjering"
-      },
-      {
-       "date": "1945-02-06",
-       "_id": "6209a95e-549d-4a5a-8f31-fb41f232a06e",
-       "title": "Catalina 033 Forberedelse bergingsekspedisjon Sørøya",
-       "slug": "catalina-033",
-       "organization": "Catalina trafikken",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1945-05-08",
-       "_id": "833ce74f-df15-4cc0-bf24-73cb362d1078",
-       "title": "Catalina 037 Oslo - Fredskommisjonen",
-       "slug": "catalina-037",
-       "organization": "Catalina trafikken",
-       "district": "Den norske regjering"
-      },
-      {
-       "date": "1945-05-11",
-       "_id": "67b3dd41-f4a8-4ca1-9846-a2274b0c4455",
-       "title": "Catalina 043  Special duty Tromsø - Kirkenes",
-       "slug": "catalina-043",
-       "organization": "Catalina trafikken",
-       "district": "Den norske regjering"
-      },
-      {
-       "date": "1945-05-10",
-       "_id": "ab9d1c45-4eb3-4194-a82c-ed9cf684a4a5",
-       "title": "Catalina 042  Special duty Woodhaven - Tromsø",
-       "slug": "catalina-042",
-       "organization": "Catalina trafikken",
-       "district": "Den norske regjering"
-      },
-      {
-       "date": "1945-05-10",
-       "_id": "6cf2cd7a-4137-4f8a-81aa-2e4be48e1d1a",
-       "title": "Catalina 040  Special duty   Stavanger - Woodhaven",
-       "slug": "catalina-040",
-       "organization": "Catalina trafikken",
-       "district": "Den norske regjering"
-      },
-      {
-       "date": "1944-12-06",
-       "_id": "6fdfa4a2-f84c-481d-a87c-1a0054e8ed58",
-       "title": "Catalina 032 Kirkenes med medisin",
-       "slug": "catalina-032",
-       "organization": "Catalina trafikken",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1945-03-20",
-       "_id": "4bcae0de-9491-4e79-a7e8-6f0b5981ed62",
-       "title": "Catalina 034 Julenissetur til påske Helgeland/Dønna-Nesøy-Myken-Træna",
-       "slug": "catalina-034",
-       "organization": "Catalina trafikken",
-       "district": "02-SOE"
-      }
-     ]
-    },
-    {
-     "_id": "00f501bc-2436-4150-ba83-18fb147165ed",
-     "slug": "handley-page-halifax-iii-na666-9u-a",
-     "name": "Handley Page Halifax III NA666 9U-A ✬",
-     "type": "Four-engined heavy bomber",
-     "unit": "644 RAF",
-     "regser": "NA666 9U-A",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1945-04-21",
-       "_id": "f4e4dbc7-2741-4ac5-a435-15bb9f843ca8",
-       "title": "AM 565 SOE Operation SADDLE XX 2 Varg",
-       "slug": "am-565-2",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      },
-      {
-       "date": "1945-02-22",
-       "_id": "72502647-73c5-4224-8cb1-645ee4c0265b",
-       "title": "AM 190 SOE Operation CURB I 4 Cormorant",
-       "slug": "am-190-4",
-       "organization": "SOE",
-       "district": "Milorg D14.3"
-      },
-      {
-       "date": "1945-02-20",
-       "_id": "abf2b571-3db5-40de-a25d-bcd9cca83f3c",
-       "title": "AM 319 SOE Operation PELHAM VIII 2 Pheasant",
-       "slug": "am-319-2",
-       "organization": "SOE",
-       "district": "Milorg D14.3"
-      },
-      {
-       "date": "1945-03-02",
-       "_id": "3e5ce071-e4ec-4cbb-a0cd-df3e0b317c2d",
-       "title": "AM 350 SOE Operation CROP XVIII Chiffchaff Red",
-       "slug": "am-350",
-       "organization": "SOE",
-       "district": "Milorg D12"
-      }
-     ]
-    },
-    {
-     "_id": "00fe1e40-d44f-4586-8699-9e5f09131eb1",
-     "slug": "handley-page-halifax-v-dg252-nf-b",
-     "name": "Handley Page Halifax V DG252 NF-B ✬ ✝",
-     "type": "Four-engined heavy bomber",
-     "unit": null,
-     "regser": "NF-B / DG252",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1943-01-28",
-       "_id": "fe61024f-cbbc-4cef-bc54-da0996269935",
-       "title": "AM 050 SOE Operation CARHAMPTON 1",
-       "slug": "am-050-1",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      }
-     ]
-    },
-    {
-     "_id": "015bcabc-20f9-4383-8dc4-56ba7223d112",
-     "slug": "handley-page-halifax-iii-na338-pu-d",
-     "name": "Handley Page Halifax III NA338 pU-D ✬",
-     "type": "Four-engined heavy bomber",
-     "unit": "644 RAF",
-     "regser": "NA338 pU-D",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1945-04-21",
-       "_id": "2b72ba13-bf08-4e02-8058-1ea1208db416",
-       "title": "AM 583 SOE Operation CROP XXXIII 1 Chiffchaff Red",
-       "slug": "am-583",
-       "organization": "SOE",
-       "district": "Milorg D12"
-      }
-     ]
-    },
-    {
-     "_id": "0179788d-904d-494d-b634-16840b0fa2b9",
-     "slug": "short-stirling-iv-lj826-l9-j",
-     "name": "Short Stirling IV LJ826 L9-J ✬",
-     "type": "Bomber",
-     "unit": "RAF 190",
-     "regser": "LJ826 L9-J",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1945-02-22",
-       "_id": "b421ad13-7a99-4fcd-b3f5-f9d12944a80d",
-       "title": "AM 381 POMMEL XII Pipit",
-       "slug": "am-381",
-       "organization": "SOE",
-       "district": "Milorg D13"
-      },
-      {
-       "date": "1945-02-21",
-       "_id": "92d378f3-a21a-4bea-a4f9-1a2296218375",
-       "title": "AM 361 SOE Operation CRUPPER XXXIX 1 Elg",
-       "slug": "am-361-1",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      },
-      {
-       "date": "1944-11-27",
-       "_id": "2b7c4a53-f1ef-41b9-9db7-e520c36be553",
-       "title": "AM 258 SOE Operation CRUPPER XXV 2 Golden Eagle",
-       "slug": "am-258-2",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      },
-      {
-       "date": "1945-04-02",
-       "_id": "18cb51a1-0f73-4e22-b47a-9aea1bc298be",
-       "title": "AM 332 SOE Operation CRUPPER XXXIII 5 Firecrest - Golden Eagle",
-       "slug": "am-332-5",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      }
-     ]
-    },
-    {
-     "_id": "01e910d9-e03e-47a4-8924-3a44994df32b",
-     "slug": "mk-streif-h-261-b",
-     "name": "MK STREIF H-261-B ✝",
-     "type": null,
-     "unit": null,
-     "regser": "H-261-B",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1941-10-12",
-       "_id": "76580b1a-4532-459a-b363-b0f9bd6c10a7",
-       "title": "MSP 07 SIS Operation BETA / KOPPA ",
-       "slug": "msp-07",
-       "organization": "MSP Marinens skøyteavdeling Petershead",
-       "district": "01- SIS-XU"
-      }
-     ]
-    },
-    {
-     "_id": "023c13a3-0c3b-49e0-b9d3-a5b3c4ba203c",
-     "slug": "short-stirling-iv-lk236-ma-y",
-     "name": "Short Stirling IV LK236 MA-Y ✬ ✝",
-     "type": "Bomber",
-     "unit": "RAF 138/161",
-     "regser": "LK236 MA-Y",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1944-12-28",
-       "_id": "y5olwUicsqiCNpEmZXQ7ju",
-       "title": "Am 165 SOE Operation BIT VIII 4 Goldcrest",
-       "slug": "am-165-4",
-       "organization": "SOE",
-       "district": "Milorg D14.1"
-      },
-      {
-       "date": "1945-02-01",
-       "_id": "ce08180d-f67d-4b6e-8b53-3ad951ca7085",
-       "title": "AM 377 SOE Operation SPUR II Siskin",
-       "slug": "am-377",
-       "organization": "SOE",
-       "district": "Milorg D20.3"
-      },
-      {
-       "date": "1944-11-08",
-       "_id": "63a522bf-091b-4232-a9d4-2298b8a8aa00",
-       "title": "AM 269 SOE Operation POMMEL VII 1 Pipit",
-       "slug": "am-269-1",
-       "organization": "SOE",
-       "district": "Milorg D13"
-      },
-      {
-       "date": "1944-12-31",
-       "_id": "5d9458dd-6e23-408b-b08b-2eb63c76869c",
-       "title": "AM 235 SOE Operation SNAFFLE IV 1 Starlight",
-       "slug": "am-235-1",
-       "organization": "SOE",
-       "district": "Milorg D16.1"
-      },
-      {
-       "date": "1944-08-30",
-       "_id": "ada7281b-a246-44a2-8ccc-c797d83ade09",
-       "title": "AM 155 SOE Operation SADDLE V 3",
-       "slug": "am-155-3",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      },
-      {
-       "date": "1944-10-04",
-       "_id": "951d5ac7-f748-425c-bb9d-a062bbc1ad98",
-       "title": "WT Station WOODPECKER S: 12/10-44 - 31/5-45",
-       "slug": "wt-station-woodpecker",
-       "organization": "SOE",
-       "district": "Milorg D22"
-      },
-      {
-       "date": "1944-10-04",
-       "_id": "3d4109d4-cdc6-4021-82c4-7a0e8710f36d",
-       "title": "AM 064 SOE Operation WITHERS I - WOODPECKER (Ex LINNET)",
-       "slug": "am-064",
-       "organization": "SOE",
-       "district": "Milorg D22"
-      },
-      {
-       "date": "1944-12-30",
-       "_id": "576e0309-e22b-4768-b17c-8f7de4242dc3",
-       "title": "AM 256 SOE Operation CRUPPER XXIV 3 Greenfinch",
-       "slug": "am-256-3",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      }
-     ]
-    },
-    {
-     "_id": "0273f8ea-1348-48be-b6c2-cbf58e08f173",
-     "slug": "tb-hedvig",
-     "name": "TB «Hedvig»",
-     "type": "Slepebåt",
-     "unit": null,
-     "regser": null,
-     "reserve": null,
-     "events": [
-      {
-       "date": "1945-02-07",
-       "_id": "af256e8b-e264-468d-87f0-2939c1781a96",
-       "title": "SOE 015 SOE Operation POLAR BEAR VI East",
-       "slug": "soe-015",
-       "organization": "SOE",
-       "district": "02-SOE"
-      }
-     ]
-    },
-    {
-     "_id": "0283ac48-df83-4ba8-8471-b02c40757069",
-     "slug": "short-stirling-iv-lj935-qs-p",
-     "name": "Short Stirling IV LJ935 QS-P ✬",
-     "type": "Bomber",
-     "unit": "RAF 620",
-     "regser": "LJ935 QS-P",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1945-03-30",
-       "_id": "cc10ad2f-6795-40bb-9efb-fcae2027fec6",
-       "title": "AM 254 SOE Operation CRUPPER XXIII 5",
-       "slug": "am-254-5",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      },
-      {
-       "date": "1945-04-14",
-       "_id": "febe8060-9ed6-4183-a88c-ac4dcf5c0e22",
-       "title": "AM 239 SOE Operation Blinkers II 4 Bjørn BA III \"HLD\"",
-       "slug": "am-239-4",
-       "organization": "SOE",
-       "district": "Milorg D20.2"
-      },
-      {
-       "date": "1944-12-31",
-       "_id": "8162685c-a4ea-4f22-a903-59359de3cc66",
-       "title": "AM 303 SOE Operation Crupper XXX 3 Golden Eagle",
-       "slug": "am-303-3",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      },
-      {
-       "date": "1945-02-22",
-       "_id": "07f88ccd-4466-4e0e-8032-5b724adc2951",
-       "title": "AM 450 POMMEL XX Pipit",
-       "slug": "am-450",
-       "organization": "SOE",
-       "district": "Milorg D13"
-      }
-     ]
-    },
-    {
-     "_id": "02d23af0-bfd6-4cd9-9756-689df1cf4a31",
-     "slug": "armstrong-whitworth-aw38-whitley-mk-v-g-agck",
-     "name": "Armstrong Whitworth AW38 Whitley MK V G-AGCK",
-     "type": "British passenger plane",
-     "unit": "BOAC",
-     "regser": "G-AGCK C/N 2718",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1943-09-10",
-       "_id": "8e657df9-dc99-40ee-93ed-1d6c0e504e1f",
-       "title": "BOAC-185",
-       "slug": "boac-185",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1942-10-08",
-       "_id": "37a78c06-bb33-42ea-902a-fb07fe8aa70c",
-       "title": "BOAC-183",
-       "slug": "boac-183",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      }
-     ]
-    },
-    {
-     "_id": "02e67045-46ce-453f-90ee-300feb00e906",
-     "slug": "short-stirling-iv-lj937-zo-k-5g-d",
-     "name": "Short Stirling IV LJ937 ZO-K/5G-D ✬",
-     "type": "Bomber",
-     "unit": "RAF 295/RAF 190",
-     "regser": "LJ937 ZO-K/5G-D",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1944-11-27",
-       "_id": "39989b95-36c2-4b7c-8240-1733fb26a849",
-       "title": "Am 264 SOE Operation SNAFFLE I 3 Starlight",
-       "slug": "am-264-3",
-       "organization": "SOE",
-       "district": "Milorg D16.1"
-      }
-     ]
-    },
-    {
-     "_id": "02e7f603-05e9-49d3-b36e-40e536f181cc",
-     "slug": "short-stirling-iv-ef309-7t-p-zo-a",
-     "name": "Short Stirling IV EF309 7T-P∕ZO-A ✬",
-     "type": "Bomber",
-     "unit": "RAF 196",
-     "regser": "7T-P∕ZO-A",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1945-04-13",
-       "_id": "e0c6501b-3d8b-4712-aeb3-32b1d2929464",
-       "title": "AM 390 SOE Operation MANE V 2 Auk BA I \"HLD\"",
-       "slug": "am-390-2",
-       "organization": "SOE",
-       "district": "Milorg D20.1"
-      },
-      {
-       "date": "1945-04-14",
-       "_id": "95399816-1df7-4860-b1be-ac5b9590f4c0",
-       "title": "AM 564 SOE Operation BLINKERS V 1 Bjørn West BA III \"HLD\"",
-       "slug": "am-564-1",
-       "organization": "SOE",
-       "district": "Milorg D20.2"
-      }
-     ]
-    },
-    {
-     "_id": "030f7c20-23b2-4556-9d8e-42ebcf27db2e",
-     "slug": "short-stirling-iv-lk554-qs-n",
-     "name": "Short Stirling IV LK554 QS-N ✬",
-     "type": "Four-engined heavy bomber",
-     "unit": "RAF 620",
-     "regser": "LK554 QS-N",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1945-04-02",
-       "_id": "b3b6ac3e-0e8c-4ffe-ae87-dd1866db55ba",
-       "title": "AM 532 SOE Operation STIRRUP XVI 1 Swallow Grey",
-       "slug": "am-532-1",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      },
-      {
-       "date": "1945-02-23",
-       "_id": "8ed5c7ed-dbca-4758-a796-9c93c62428e2",
-       "title": "AM 412 SOE Operation CRUPPER XXXXIV 1 Golden eagle",
-       "slug": "am-412-1",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      },
-      {
-       "date": "1945-04-17",
-       "_id": "96fa2d19-679f-48af-a0b2-6f5eea9d0720",
-       "title": "AM 355 SOE Operation CRUPPER XXXVII 4 Elg",
-       "slug": "am-355-4",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      }
-     ]
-    },
-    {
-     "_id": "03145dc7-318d-4b5a-ac49-e82fcd210eae",
-     "slug": "lancaster-i-pa172-ws-g",
-     "name": "Lancaster I PA172 WS-G ✬",
-     "type": "Avro Lancaster long range heavy bomber",
-     "unit": "RAF 9",
-     "regser": "PA172 WS-G",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1944-11-12",
-       "_id": "aaa59027-192d-455a-8d0c-91f6263dcfd4",
-       "title": "Tirpitz 16 SOE Operation Catechism",
-       "slug": "tirpitz-16",
-       "organization": "SOE",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1944-10-29",
-       "_id": "49ef4f3f-dbf2-4aab-bd4b-0f8eb724ffeb",
-       "title": "Tirpitz 15 SOE Operation OBVIATE",
-       "slug": "tirpitz-15",
-       "organization": "SOE",
-       "district": "02-SOE"
-      }
-     ]
-    },
-    {
-     "_id": "035c40a8-71c3-4d15-b750-7d84250ec18e",
-     "slug": "mk-olai",
-     "name": "MK OLAI",
-     "type": null,
-     "unit": null,
-     "regser": null,
-     "reserve": null,
-     "events": [
-      {
-       "date": "1945-04-16",
-       "_id": "404a9229-9c50-48c1-bbed-0a1d745e7686",
-       "title": "MSP-SOK10  Convoy JW 66",
-       "slug": "msp-sok10",
-       "organization": "MSP Marinens skøyteavdeling Petershead",
-       "district": "Norge"
-      }
-     ]
-    },
-    {
-     "_id": "03dce935-9f2a-4675-86fa-026052ee70ca",
-     "slug": "short-stirling-iv-lk312-ma-w",
-     "name": "Short Stirling IV LK312 MA-W ✬ ✝",
-     "type": "Bomber",
-     "unit": "RAF 138/161",
-     "regser": "LK236 MA-Y",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1945-03-03",
-       "_id": "fc983b4e-bec8-4c8a-9b59-a2029b089589",
-       "title": "AM 435 SOE Operation GROIN VIII/IX 3 Grebe Red",
-       "slug": "am-435-3",
-       "organization": "SOE",
-       "district": "Milorg D26"
-      },
-      {
-       "date": "1944-10-04",
-       "_id": "e8b5b5c8-d058-4519-83cb-9bbfbdee8c1b",
-       "title": "AM 178 SOE operation SADDLE VII",
-       "slug": "am-178",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      },
-      {
-       "date": "1945-02-01",
-       "_id": "c7dcbc61-0800-4540-bc30-cf3b4d46e932",
-       "title": "AM 393 SOE Operation VET VI 1 Swallow Yellow",
-       "slug": "am-393-1",
-       "organization": "SOE",
-       "district": "Milorg D18"
-      },
-      {
-       "date": "1944-11-08",
-       "_id": "f6c313cb-69db-42c7-8e72-cbe93f1a079e",
-       "title": "AM 233  SOE Operation CURB IV 1 Cormorant",
-       "slug": "am-233-1",
-       "organization": "SOE",
-       "district": "Milorg D14.3"
-      },
-      {
-       "date": "1945-02-23",
-       "_id": "a342ee89-296e-4b0f-b715-5188fc680006",
-       "title": "AM 227  SOE Operation CROP IX 2  Chiffchaff red",
-       "slug": "am-227-2",
-       "organization": "SOE",
-       "district": "Milorg D12"
-      },
-      {
-       "date": "1945-02-25",
-       "_id": "888b9793-69ad-4e24-ae65-d3232817f874",
-       "title": "AM 198 SOE Operation CRUPPER X 4 Golden Eagle",
-       "slug": "am-198-4",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      },
-      {
-       "date": "1945-03-02",
-       "_id": "673ee277-9f72-403e-bb36-e9397e67b918",
-       "title": "AM 259 SOE Operation TAIL VI 3  Tern Blue",
-       "slug": "am-259-3",
-       "organization": "SOE",
-       "district": "Milorg D11"
-      },
-      {
-       "date": "1944-12-30",
-       "_id": "225ce3df-118b-478c-9410-b2692ec9fc8d",
-       "title": "AM 303 SOE Operation Crupper XXX 2 Golden Eagle",
-       "slug": "am-303-2",
-       "organization": "SOE",
-       "district": "Milorg D14.2"
-      },
-      {
-       "date": "1944-09-30",
-       "_id": "4e5abba1-5e1c-4481-9a87-ae5386e7395f",
-       "title": "AM 095 SOE Operation THRUSH RED II 03 Tern",
-       "slug": "am-095-3",
-       "organization": "SOE",
-       "district": "Milorg D11"
-      },
-      {
-       "date": "1944-11-01",
-       "_id": "21edd805-7be6-4f45-b4a8-1992d3cc137c",
-       "title": "AM 261 SOE Operation BIT XVI Chaffinch",
-       "slug": "am-261",
-       "organization": "SOE",
-       "district": "Milorg D17"
-      }
-     ]
-    },
-    {
-     "_id": "041096c4-e95a-495d-a82e-d8e11af88732",
-     "slug": "lockheed-414-hudson-i-g-agdc",
-     "name": "Lockheed 414 Hudson I G-AGDC Loch Lomond",
-     "type": "Light bomber and coastal reconnaissance aircraft",
-     "unit": "BOAC",
-     "regser": "G-AGDC C/N 2585",
-     "reserve": " ",
-     "events": [
-      {
-       "date": "1942-04-17",
-       "_id": "b87c9fb9-c59d-40ce-913e-10692276e3da",
-       "title": "BOAC-092",
-       "slug": "boac-092",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1943-07-15",
-       "_id": "c38feff1-4841-4c94-aef4-5be86711f6f9",
-       "title": "BOAC-426",
-       "slug": "boac-426",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1943-02-21",
-       "_id": "d5f6a00b-d93b-454a-b7ef-d16f04ad03de",
-       "title": "BOAC-263",
-       "slug": "boac-263",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1943-03-05",
-       "_id": "c2af9ec1-c626-4908-9f48-59c95cb75f7a",
-       "title": "BOAC-280",
-       "slug": "boac-280",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1943-02-21",
-       "_id": "60b88b76-be75-406c-9d38-f1c533d92b7c",
-       "title": "BOAC-258",
-       "slug": "boac-258",
-       "organization": "BOAC/BALDER",
-       "district": "Norge"
-      },
-      {
-       "date": "1942-03-22",
-       "_id": "63dc23ea-3ac4-400d-9a58-42e7fb519202",
-       "title": "BOAC-072",
-       "slug": "boac-072",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1943-06-03",
-       "_id": "705b0b7f-dc10-44d8-9824-1ef14a57ccec",
-       "title": "BOAC-387",
-       "slug": "boac-387",
-       "organization": "BOAC/BALDER",
-       "district": "Norge"
-      },
-      {
-       "date": "1942-01-31",
-       "_id": "21d41aae-e592-4f87-aeb3-a229c8564613",
-       "title": "BOAC-059",
-       "slug": "boac-059",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1942-03-23",
-       "_id": "4a7c8046-38d2-46b7-83b2-9dfc7d962ad0",
-       "title": "BOAC-073",
-       "slug": "boac-073",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1942-12-02",
-       "_id": "309fcf89-89bd-4240-8942-46905d4104a6",
-       "title": "BOAC-204",
-       "slug": "boac-204",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1942-08-14",
-       "_id": "28facf37-280a-493d-873d-8c283a98cb57",
-       "title": "BOAC 141",
-       "slug": "boac-141",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1942-04-23",
-       "_id": "495baddf-f820-4665-af83-ce4f761c429a",
-       "title": "BOAC-097",
-       "slug": "boac-097",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1942-05-08",
-       "_id": "3cb13aeb-f471-4348-a35e-2591eaca9915",
-       "title": "BOAC-111",
-       "slug": "boac-111",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      },
-      {
-       "date": "1941-08-19",
-       "_id": "51c6caca-155a-4866-a7e3-ea1cb3f1f7eb",
-       "title": "BOAC-012",
-       "slug": "boac-012",
-       "organization": "BOAC/BALDER",
-       "district": "Sverige-Air"
-      }
-     ]
-    },
-    {
-     "_id": "04531278-7314-4509-962c-f2e3ef2745b9",
-     "slug": "handley-page-halifax-ii-w7656-tl-p",
-     "name": "Handley Page Halifax II W7656 TL-P ✬ ✝",
-     "type": "Four-engined heavy bomber",
-     "unit": "35 Sqdn",
-     "regser": "W7656 TL-P",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1942-04-28",
-       "_id": "d794da1d-7796-4b98-9df5-8f140f14c616",
-       "title": "Tirpitz 03.3 RAF 3",
-       "slug": "tirpitz-03-3",
-       "organization": "SOE",
-       "district": "RAF"
-      }
-     ]
-    },
-    {
-     "_id": "04b952cd-d223-4bec-8e9c-bcb92e84255c",
-     "slug": "sub-britisk-ubat-ukjent-navn",
-     "name": "SUB-Britisk ubåt - ukjent navn",
-     "type": "Submarine",
-     "unit": null,
-     "regser": null,
-     "reserve": null,
-     "events": [
-      {
-       "date": "1941-01-23",
-       "_id": "3d808556-2520-4f6e-a318-08257d563246",
-       "title": "SUB010 SOE Operation CHEESE I",
-       "slug": "sub010",
-       "organization": "Ubåtene",
-       "district": "Norge"
-      }
-     ]
-    },
-    {
-     "_id": "04ed02de-8a4d-4c05-ac32-c9db712b8f2d",
-     "slug": "lancaster-i-nf929-ws-p",
-     "name": "Lancaster I NF929 WS-P ✬",
-     "type": "Avro Lancaster long range heavy bomber",
-     "unit": "RAF 9",
-     "regser": "NF929 WS-P",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1944-11-12",
-       "_id": "aaa59027-192d-455a-8d0c-91f6263dcfd4",
-       "title": "Tirpitz 16 SOE Operation Catechism",
-       "slug": "tirpitz-16",
-       "organization": "SOE",
-       "district": "02-SOE"
-      },
-      {
-       "date": "1944-10-29",
-       "_id": "49ef4f3f-dbf2-4aab-bd4b-0f8eb724ffeb",
-       "title": "Tirpitz 15 SOE Operation OBVIATE",
-       "slug": "tirpitz-15",
-       "organization": "SOE",
-       "district": "02-SOE"
-      }
-     ]
-    },
-    {
-     "_id": "04f4314a-69ff-4242-a2f0-fe37e4211928",
-     "slug": "mk-stanley-sf-242-b",
-     "name": "MK STANLEY SF-242-B",
-     "type": "Fiskefartøy",
-     "unit": null,
-     "regser": "SF-242-B",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1941-09-23",
-       "_id": "2f898527-cd26-475c-a439-85e07ed9f7de",
-       "title": "MK X78 MK STANLEY til Wick",
-       "slug": "mk-x78",
-       "organization": "Flyktninger",
-       "district": "Flukt"
-      }
-     ]
-    },
-    {
-     "_id": "04feae84-4488-4326-b5b6-159ef4c0237b",
-     "slug": "mk-veslemoy-h-53-b",
-     "name": "MK VESLEMØY H-53-B",
-     "type": "Fiskefartøy",
-     "unit": null,
-     "regser": "H-53-B Bremnes",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1941-03-14",
-       "_id": "8abda323-4d31-4616-b1cb-2a691c53031f",
-       "title": "MK X014 \"Bremnes\" 5 MK VESLEMØY H-53-B",
-       "slug": "mk-x014",
-       "organization": "MK Skøyter",
-       "district": "Norge"
-      }
-     ]
-    },
-    {
-     "_id": "0559220e-d606-4dd6-8dd3-e4618fa2166a",
-     "slug": "handley-page-halifax-ii-w1053-tl-g",
-     "name": "Handley Page Halifax II W1053 TL-G ✬ ✝",
-     "type": "Four-engined heavy bomber",
-     "unit": "35 Sqdn",
-     "regser": "W1053 TL-G",
-     "reserve": null,
-     "events": [
-      {
-       "date": "1942-04-28",
-       "_id": "d794da1d-7796-4b98-9df5-8f140f14c616",
-       "title": "Tirpitz 03.3 RAF 3",
-       "slug": "tirpitz-03-3",
-       "organization": "SOE",
-       "district": "RAF"
-      }
-     ]
-    }
-   ],
-   "truncatedFrom": 1065
+   "truncatedFrom": 1357
   },
   {
    "query": "\n      MATCH (u:Unit {type: 'course'})\n      RETURN u.slug AS slug, u.canonicalName AS name\n      ORDER BY u.canonicalName\n    ",
@@ -4394,6 +4389,10 @@
      "name": "ANGLO-NORWEGIAN COLLABORATION COMMITTEE"
     },
     {
+     "slug": "d41-finnmark",
+     "name": "D41-Finnmark"
+    },
+    {
      "slug": "den-norske-regjering",
      "name": "Den norske regjering"
     },
@@ -4468,13 +4467,9 @@
     {
      "slug": "milorg-d20-1",
      "name": "Milorg D20.1"
-    },
-    {
-     "slug": "milorg-d20-2",
-     "name": "Milorg D20.2"
     }
    ],
-   "truncatedFrom": 42
+   "truncatedFrom": 44
   }
  ]
 }

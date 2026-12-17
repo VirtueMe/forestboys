@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  EDITOR_MAX_AGE_MS, VISITOR_MAX_AGE_MS, cacheState, isAdminWrite, maxAgeFor,
+  EDITOR_MAX_AGE_MS, VISITOR_MAX_AGE_MS, audienceFor, cacheState, isAdminWrite, maxAgeFor,
 } from './cacheFreshness'
 
 const NOW = 1_000_000_000
@@ -49,5 +49,16 @@ describe('isAdminWrite', () => {
     expect(isAdminWrite('/api/neo4j/query', 'POST')).toBe(false)
     expect(isAdminWrite('/api/neo4j/read', 'POST')).toBe(false)
     expect(isAdminWrite('/auth/logout', 'POST')).toBe(false)
+  })
+})
+
+describe('audienceFor', () => {
+  it('is editor for an editor and an admin, whose lists hold drafts', () => {
+    expect(audienceFor('editor')).toBe('editor')
+    expect(audienceFor('admin')).toBe('editor')
+  })
+
+  it('is visitor for everyone else, a signed-in user who may not edit included, and for no role yet', () => {
+    for (const role of ['pending', 'denied', null, undefined, '']) expect(audienceFor(role)).toBe('visitor')
   })
 })

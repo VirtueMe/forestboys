@@ -7,7 +7,7 @@
  * `invalidateRoles()` so the next render picks up the change.
  */
 import { ref, computed, type Ref } from 'vue'
-import { neo4jQuery } from './useNeo4j.ts'
+import { readQuery } from './useNeo4j.ts'
 import { blocksToHtml, blocksToText } from '@/utils/portableText.ts'
 
 export interface RoleInfo {
@@ -44,17 +44,7 @@ function parseSections(sections: string[]): Blocks[] {
 }
 
 async function load(): Promise<void> {
-  const rows = await neo4jQuery<RoleRow>(`
-    MATCH (r:Role)
-    OPTIONAL MATCH (r)-[:HAS_CONTENT]->(d:Description)
-    OPTIONAL MATCH (d)-[:CITES|SOURCED_FROM]->(s:Source)
-    WITH r, d, collect(DISTINCT s.id) AS ids
-    ORDER BY coalesce(d.order, 1)
-    WITH r, [x IN collect(d.content) WHERE x IS NOT NULL] AS sections,
-         reduce(acc = [], l IN collect(ids) | acc + l) AS allIds
-    RETURN r.key AS key, r.name AS name, r.scopes AS scopes, r.attended AS attended, sections,
-           reduce(acc = [], i IN allIds | CASE WHEN i IN acc THEN acc ELSE acc + i END) AS sourceIds
-  `)
+  const rows = await readQuery<RoleRow>('role.all')
   roles.value = new Map(rows.map((r) => {
     const blocks = parseSections(r.sections)
     return [r.key, {

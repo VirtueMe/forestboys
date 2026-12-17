@@ -1,7 +1,7 @@
 import { openDB, type IDBPDatabase, type DBSchema } from 'idb'
-import { ref } from 'vue'
-import { neo4jQuery } from './useNeo4j.ts'
-import { cacheState } from './cacheFreshness.ts'
+import { ref, watch } from 'vue'
+import { readQuery } from './useNeo4j.ts'
+import { audienceFor, cacheState, type Audience } from './cacheFreshness.ts'
 import { currentRole, ensureUser } from './useAuth.ts'
 import type { IdbLocation, IdbStation, IdbPerson, IdbEvent, IdbTransport, IdbOutline, IdbCache, SavedPosition, SavedMapState } from '../types/idb.ts'
 
@@ -23,10 +23,12 @@ interface MilorgDB extends DBSchema {
 const DB_NAME = 'milorg-v7'
 const DB_VERSION = 1
 const STORE = 'cache' as const
-// CACHE_KEY bumped: data now sourced from Neo4j (round-3 schema); invalidates
-// any v17 Sanity-shaped cache from previous deployments. v19: stations carry
-// their other names (HAS_NAME), so a v18 cache has none to search.
-const CACHE_KEY = 'v19-station-names'
+// The cached lists are kept per audience (#381): an editor's hold drafts, a visitor's do not. The key bumped when
+// they were split. v19 was one list for everyone, written by whoever opened the app: an editor's device may hold
+// drafts in it, so it is deleted, not read.
+const CACHE_KEY_PREFIX = 'v20-audience'
+const cacheKeyFor = (audience: Audience) => `${CACHE_KEY_PREFIX}:${audience}`
+const OLD_CACHE_KEYS = ['v19-station-names']
 
 // Store the Promise, not the resolved value — safe against concurrent callers.
 // Reset to null on rejection so the next caller can retry.
@@ -49,14 +51,24 @@ function getDb(): Promise<IDBPDatabase<MilorgDB>> {
   return dbPromise
 }
 
-async function readCache(): Promise<IdbCache | null> {
+async function readCache(audience: Audience): Promise<IdbCache | null> {
   const database = await getDb()
-  return (await database.get(STORE, CACHE_KEY)) ?? null
+  return (await database.get(STORE, cacheKeyFor(audience))) ?? null
 }
 
-async function writeCache(cache: IdbCache): Promise<void> {
+async function writeCache(audience: Audience, cache: IdbCache): Promise<void> {
   const database = await getDb()
-  await database.put(STORE, cache, CACHE_KEY)
+  await database.put(STORE, cache, cacheKeyFor(audience))
+}
+
+/** Remove what must not stay on the device: the old shared list, and an editor's list once the editor is gone. */
+async function dropCaches(keys: string[]): Promise<void> {
+  try {
+    const database = await getDb()
+    await Promise.all(keys.map(k => database.delete(STORE, k)))
+  } catch (e) {
+    console.error('[IDB] dropCaches failed:', e)
+  }
 }
 
 export async function readUserPosition(): Promise<SavedPosition | null> {
@@ -121,89 +133,32 @@ function toIdbEvent(e: IncidentRow): IdbEvent {
   }
 }
 
-async function fetchFromNeo4j(): Promise<IdbCache> {
+/** One fetch at a time per audience, however many callers ask (App and a page both start the cache). */
+const inflight = new Map<Audience, Promise<IdbCache>>()
+
+function fetchFromNeo4j(audience: Audience): Promise<IdbCache> {
+  let p = inflight.get(audience)
+  if (!p) {
+    p = buildCache().finally(() => { inflight.delete(audience) })
+    inflight.set(audience, p)
+  }
+  return p
+}
+
+async function buildCache(): Promise<IdbCache> {
   const [
     rawLocations, rawStations, rawPeople, rawTransport,
     rawEvents, rawOrgs, rawDistricts,
   ] = await Promise.all([
-    neo4jQuery<{ _id: string; slug: string; title: string; lat: number; lng: number; events: IncidentRow[] }>(
-      `MATCH (l:Location)
-       OPTIONAL MATCH (l)<-[:FROM|TO]-(i:Incident|Operation)
-       OPTIONAL MATCH (i)-[:ORCHESTRATED_BY]->(org:Organization)
-       OPTIONAL MATCH (i)-[:IN_DISTRICT]->(dist:Unit)
-       WITH l,
-            collect(CASE WHEN i IS NOT NULL THEN
-              {_id: i.sanityId, slug: i.slug, title: coalesce(i.title, i.codeName), date: i.date,
-               organization: org.canonicalName, district: dist.canonicalName}
-            END) AS events
-       RETURN l.sanityId AS _id, l.slug AS slug, l.canonicalName AS title,
-              l.lat AS lat, l.lng AS lng,
-              [e IN events WHERE e IS NOT NULL] AS events`),
-
-    neo4jQuery<{ _id: string; slug: string; title: string; type: string | null; names: string[]; lat: number; lng: number; events: IncidentRow[] }>(
-      `MATCH (s:Station)
-       OPTIONAL MATCH (s)<-[:FROM_STATION|TO_STATION]-(i:Incident|Operation)
-       OPTIONAL MATCH (i)-[:ORCHESTRATED_BY]->(org:Organization)
-       OPTIONAL MATCH (i)-[:IN_DISTRICT]->(dist:Unit)
-       WITH s,
-            collect(CASE WHEN i IS NOT NULL THEN
-              {_id: i.sanityId, slug: i.slug, title: coalesce(i.title, i.codeName), date: i.date,
-               organization: org.canonicalName, district: dist.canonicalName}
-            END) AS events
-       RETURN s.sanityId AS _id, s.slug AS slug, s.canonicalName AS title,
-              s.type AS type, s.lat AS lat, s.lng AS lng,
-              [(s)-[:HAS_NAME]->(n:Name) | n.value] AS names,
-              [e IN events WHERE e IS NOT NULL] AS events`),
-
-    neo4jQuery<{ _id: string; slug: string; name: string; secretName: string | null; home: string | null; birthYear: number | null; events: IncidentRow[] }>(
-      `MATCH (p:Person)
-       OPTIONAL MATCH (p)-[:INVOLVED_IN|PARTICIPATED_IN]->(i:Incident|Operation)
-       OPTIONAL MATCH (i)-[:ORCHESTRATED_BY]->(org:Organization)
-       OPTIONAL MATCH (i)-[:IN_DISTRICT]->(dist:Unit)
-       WITH p,
-            collect(CASE WHEN i IS NOT NULL THEN
-              {_id: i.sanityId, slug: i.slug, title: coalesce(i.title, i.codeName), date: i.date,
-               organization: org.canonicalName, district: dist.canonicalName}
-            END) AS events
-       RETURN p.sanityId AS _id, p.slug AS slug, p.canonicalName AS name,
-              p.secretName AS secretName, p.home AS home, p.birthYear AS birthYear,
-              [e IN events WHERE e IS NOT NULL] AS events`),
-
-    neo4jQuery<{ _id: string; slug: string; name: string; type: string | null; unit: string | null; regser: string | null; reserve: string | null; events: IncidentRow[] }>(
-      `MATCH (t:Transport)
-       OPTIONAL MATCH (t)<-[:USED]-(i:Incident|Operation)
-       OPTIONAL MATCH (i)-[:ORCHESTRATED_BY]->(org:Organization)
-       OPTIONAL MATCH (i)-[:IN_DISTRICT]->(dist:Unit)
-       WITH t,
-            collect(CASE WHEN i IS NOT NULL THEN
-              {_id: i.sanityId, slug: i.slug, title: coalesce(i.title, i.codeName), date: i.date,
-               organization: org.canonicalName, district: dist.canonicalName}
-            END) AS events
-       RETURN t.sanityId AS _id, t.slug AS slug, t.canonicalName AS name,
-              t.type AS type, coalesce(t.unit, t.rawUnit) AS unit, t.regser AS regser, t.reserve AS reserve,
-              [e IN events WHERE e IS NOT NULL] AS events`),
-
+    readQuery<{ _id: string; slug: string; title: string; lat: number; lng: number; events: IncidentRow[] }>('sitecache.locations'),
+    readQuery<{ _id: string; slug: string; title: string; type: string | null; names: string[]; lat: number; lng: number; events: IncidentRow[] }>('sitecache.stations'),
+    readQuery<{ _id: string; slug: string; name: string; secretName: string | null; home: string | null; birthYear: number | null; events: IncidentRow[] }>('sitecache.people'),
+    readQuery<{ _id: string; slug: string; name: string; type: string | null; unit: string | null; regser: string | null; reserve: string | null; events: IncidentRow[] }>('sitecache.transport'),
     // Lean events — for the global event list (timeline, filters, etc.).
-    neo4jQuery<IncidentRow>(
-      `MATCH (i:Incident|Operation)
-       OPTIONAL MATCH (i)-[:ORCHESTRATED_BY]->(org:Organization)
-       OPTIONAL MATCH (i)-[:IN_DISTRICT]->(dist:Unit)
-       RETURN i.sanityId AS _id, i.slug AS slug, coalesce(i.title, i.codeName) AS title, i.date AS date,
-              org.canonicalName AS organization, dist.canonicalName AS district
-       ORDER BY i.date`),
-
-    neo4jQuery<{ name: string; color: string | null }>(
-      `MATCH (o:Organization) WHERE o.color IS NOT NULL
-       RETURN o.canonicalName AS name, o.color AS color`),
-
-    // District colours: for each district, take its most-frequent org's colour.
-    neo4jQuery<{ district: string; color: string }>(
-      `MATCH (i:Incident|Operation)-[:IN_DISTRICT]->(d:Unit)
-       MATCH (i)-[:ORCHESTRATED_BY]->(o:Organization)
-       WHERE d.canonicalName IS NOT NULL AND o.color IS NOT NULL
-       WITH d.canonicalName AS district, o.color AS color, count(*) AS n
-       ORDER BY district, n DESC
-       RETURN district, head(collect(color)) AS color`),
+    readQuery<IncidentRow>('sitecache.events'),
+    readQuery<{ name: string; color: string | null }>('sitecache.orgColors'),
+    // District colours: for each district, its most-frequent org's colour.
+    readQuery<{ district: string; color: string }>('sitecache.districtColors'),
   ])
 
   const orgColors: Record<string, string> = {}
@@ -265,6 +220,16 @@ async function fetchFromNeo4j(): Promise<IdbCache> {
   }
 }
 
+/** Bumped when the audience changes (sign-in, sign-out, an expired session); every open cache watches it. */
+const audienceVersion = ref(0)
+
+// Leaving editor mode removes the editor's stored list from the device, so a drafts-holding list never outlives the
+// session that was allowed to see it. Module level: it must run whichever page happens to be open.
+watch(() => audienceFor(currentRole()), (now, was) => {
+  if (was === 'editor' && now === 'visitor') void dropCaches([cacheKeyFor('editor')])
+  audienceVersion.value++
+})
+
 export function useLocationCache() {
   const locations = ref<IdbLocation[]>([])
   const stations = ref<IdbStation[]>([])
@@ -292,9 +257,19 @@ export function useLocationCache() {
     districtColors.value = data.districtColors ?? {}
   }
 
+  // The audience the lists on screen were fetched for; null until init knows the role.
+  let loadedAudience: Audience | null = null
+
   async function init() {
     try {
-      const cached = await readCache()
+      // Wait for the role before reading or writing anything: the list an editor gets holds drafts, and it must
+      // never be stored where a visitor reads it.
+      await ensureUser()
+      const audience = audienceFor(currentRole())
+      loadedAudience = audience
+      void dropCaches(audience === 'editor' ? OLD_CACHE_KEYS : [...OLD_CACHE_KEYS, cacheKeyFor('editor')])
+
+      const cached = await readCache(audience)
       const indexedAt = cached ? new Date(cached.indexedAt).getTime() : 0
 
       // Written before the latest admin save: showing it would hide the edit.
@@ -306,24 +281,21 @@ export function useLocationCache() {
         console.log(`[cache] hit — ${cached.locations.length} locations, indexed ${cached.indexedAt}`)
         apply(cached)
         loading.value = false
-        if (state === 'revalidate') void backgroundSync()
-
-        // The role may not be known yet on a cold start: once it is, an editor
-        // or admin gets the short window too.
-        void ensureUser().then(() => {
-          if (cacheState(indexedAt, Date.now(), currentRole()) === 'revalidate') void backgroundSync()
-        })
+        if (state === 'revalidate') void backgroundSync(audience)
       } else {
         console.log(cached ? '[cache] stale after a save — fetching from Neo4j' : '[cache] miss — fetching from Neo4j')
         try {
-          const fresh = await fetchFromNeo4j()
+          const fresh = await fetchFromNeo4j(audience)
           console.log(`[cache] fetched ${fresh.locations.length} locations`)
+
+          // The role may have changed while the lists came: then they are for someone else, and the watcher below fetches again.
+          if (audienceFor(currentRole()) !== audience) return
 
           // Set data first — visible immediately even if IDB write fails
           apply(fresh)
           loading.value = false
 
-          writeCache(fresh).catch(e => console.error('[IDB] writeCache failed:', e))
+          writeCache(audience, fresh).catch(e => console.error('[IDB] writeCache failed:', e))
         } catch (e) {
           if (!cached) throw e
           console.error('[cache] refresh failed, showing the older list:', e)
@@ -340,14 +312,15 @@ export function useLocationCache() {
 
   let syncing = false
 
-  async function backgroundSync() {
+  async function backgroundSync(audience: Audience) {
     if (syncing) return
     syncing = true
     try {
       console.log('[cache] background sync starting')
-      const fresh = await fetchFromNeo4j()
+      const fresh = await fetchFromNeo4j(audience)
+      if (audienceFor(currentRole()) !== audience) return
       apply(fresh)
-      writeCache(fresh).catch(e => console.error('[IDB] backgroundSync writeCache failed:', e))
+      writeCache(audience, fresh).catch(e => console.error('[IDB] backgroundSync writeCache failed:', e))
       console.log('[cache] background sync complete')
     } catch (e) {
       console.error('[cache] backgroundSync fetch failed:', e)
@@ -355,6 +328,17 @@ export function useLocationCache() {
       syncing = false
     }
   }
+
+  // Signed in or out while the app is open: the lists on screen are for the other audience. Leaving editor mode
+  // already cleared the stored editor list (below); this loads the right one.
+  watch(audienceVersion, () => {
+    if (loadedAudience !== null && loadedAudience !== audienceFor(currentRole())) {
+      // Signed out: what is on screen came with drafts, so it goes before the visitor's lists arrive.
+      if (loadedAudience === 'editor') apply({ locations: [], stations: [], people: [] })
+      loading.value = true
+      void init()
+    }
+  })
 
   return { locations, stations, people, events, transport, outlines, orgColors, districtColors, loading, error, init }
 }

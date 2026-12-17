@@ -80,7 +80,7 @@ describe.skipIf(!ENABLED)('person, unit and organization queries, against the lo
 
   it('every query of the three areas runs', async () => {
     const names = [...QUERIES.keys()].filter(n => /^(person|unit|organization|event|transport|equipment)\./.test(n))
-    expect(names.length).toBe(22 + 1 + 14 + 6 + 4)
+    expect(names.length).toBe(22 + 1 + 14 + 6 + 4 + 5)   // + event.head, incidentAt{Location,Station}, {operation,incident}People (#381)
     for (const name of names) {
       const q = QUERIES.get(name)!
       const params = Object.fromEntries(Object.keys(q.params).map(k => [k, s('none')]))
