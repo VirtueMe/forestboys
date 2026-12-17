@@ -13,6 +13,15 @@ export const sourceQueries = defineQueries('source', {
              s.authorFreeText AS authorFreeText, s.publishedDate AS publishedDate`,
   },
 
+  // Many Sources by id, for the citation chips (useSourceRefs). A draft Source does not resolve for a visitor.
+  byIds: {
+    access: 'public',
+    params: { ids: { list: 'string', max: 500 } },
+    cypher: `
+      MATCH (s:Source) WHERE s.id IN $ids AND ${visible('s')}
+      RETURN s.id AS id, s.type AS type, s.title AS title, s.url AS url, s.domain AS domain`,
+  },
+
   sections: sectionsOf('Source', 'id'),
 
   // A draft entity that cites a published Source is not named to a visitor (#372's suggestion).

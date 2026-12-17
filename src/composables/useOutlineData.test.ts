@@ -1,20 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('./useNeo4j.ts', () => ({ neo4jQuery: vi.fn() }))
+vi.mock('./useNeo4j.ts', () => ({ readQuery: vi.fn() }))
 
-import { neo4jQuery } from './useNeo4j.ts'
+import { readQuery } from './useNeo4j.ts'
+import { QUERIES } from '../../functions/_queries/registry.ts'
 import { useOutlineData } from './useOutlineData.ts'
 
 type Row = Record<string, unknown>
 
-/** A pretend graph: it answers each query of the loader by what the query asks for, and keeps what was asked. */
+/** A pretend graph: it answers each named query of the loader by its name, and keeps what was asked. */
 function graph(opts: { links?: Row[]; images?: Row[] } = {}) {
-  const asked: { cypher: string; params: unknown }[] = []
-  vi.mocked(neo4jQuery).mockImplementation((cypher: string, params?: unknown) => {
-    asked.push({ cypher, params })
-    if (cypher.includes('RETURN o.slug AS slug')) return Promise.resolve([{ slug: 'olga', canonicalName: 'OLGA', sanityRev: null }])
-    if (cypher.includes('REFERENCED_IN')) return Promise.resolve(opts.links ?? [])
-    if (cypher.includes('HAS_IMAGE')) return Promise.resolve(opts.images ?? [])
+  const asked: { name: string; params: unknown }[] = []
+  vi.mocked(readQuery).mockImplementation((name: string, params?: unknown) => {
+    asked.push({ name, params })
+    if (name === 'outline.bySlug') return Promise.resolve([{ slug: 'olga', canonicalName: 'OLGA', sanityRev: null }])
+    if (name === 'outline.references') return Promise.resolve(opts.links ?? [])
+    if (name === 'outline.gallery') return Promise.resolve(opts.images ?? [])
     return Promise.resolve([])
   })
   return asked
@@ -23,7 +24,7 @@ function graph(opts: { links?: Row[]; images?: Row[] } = {}) {
 const link = (id: string, over: Row = {}) => ({ id, title: `Lenke ${id}`, url: `https://example.org/${id}`, type: 'web', domain: 'example.org', nbBacked: false, ...over })
 
 describe('useOutlineData: the gallery and the links of an outline (#321)', () => {
-  beforeEach(() => { vi.mocked(neo4jQuery).mockReset() })
+  beforeEach(() => { vi.mocked(readQuery).mockReset() })
 
   it('loads the sources the outline is referenced in as its links, as they come', async () => {
     graph({ links: [link('a', { nbBacked: true, domain: 'nb.no' }), link('b')] })
@@ -48,15 +49,15 @@ describe('useOutlineData: the gallery and the links of an outline (#321)', () =>
     ])
   })
 
-  it('asks for the links and the images of this outline, in the order the gallery has (`order` on the edge)', async () => {
+  it('asks for the links and the images of this outline by name, and the gallery is in the order of `order` on the edge', async () => {
     const asked = graph()
     await useOutlineData().loadOutline('olga')
-    const links  = asked.find(a => a.cypher.includes('REFERENCED_IN'))!
-    const images = asked.find(a => a.cypher.includes('HAS_IMAGE'))!
+    const links  = asked.find(a => a.name === 'outline.references')!
+    const images = asked.find(a => a.name === 'outline.gallery')!
     expect(links.params).toEqual({ slug: 'olga' })
     expect(images.params).toEqual({ slug: 'olga' })
-    expect(links.cypher).toContain('(:Outline {slug: $slug})')
-    expect(images.cypher).toContain('ORDER BY coalesce(h.order')
+    expect(QUERIES.get('outline.references')!.cypher).toContain('(o:Outline {slug: $slug})')
+    expect(QUERIES.get('outline.gallery')!.cypher).toContain('ORDER BY coalesce(h.order')
   })
 
   it('has neither when the outline has none, so the page shows no empty section', async () => {

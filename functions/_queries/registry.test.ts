@@ -37,7 +37,7 @@ describe('the registry', () => {
 
   it('accepts a minimal request for each query', () => {
     for (const q of all) {
-      const sample = Object.fromEntries(Object.entries(q.params).map(([k, t]) => [k, t === 'string' ? 'x' : undefined]))
+      const sample = Object.fromEntries(Object.entries(q.params).map(([k, t]) => [k, t === 'string' ? 'x' : typeof t === 'object' && 'list' in t ? ['x'] : undefined]))
       expect(() => validateParams(q.params, sample), q.name).not.toThrow()
     }
   })

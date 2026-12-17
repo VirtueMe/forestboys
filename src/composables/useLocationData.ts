@@ -14,7 +14,7 @@
  *  - (l)-[:REFERENCED_IN]->(:Source)           — Lenker
  */
 import { ref } from 'vue'
-import { neo4jQuery } from './useNeo4j.ts'
+import { readQuery } from './useNeo4j.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { RelationEntry } from '@/components/relation/RelationStrategy.ts'
@@ -99,68 +99,11 @@ export function useLocationData() {
     }
     try {
       const [rows, sectionRows, eventRows, refRows, galleryRows, stayRows] = await Promise.all([
-        neo4jQuery<LocationNode>(
-          `MATCH (l:Location {slug: $slug})
-           RETURN l.slug AS slug,
-                  coalesce(l.canonicalName, l.title) AS canonicalName,
-                  l.lat AS lat, l.lng AS lng`,
-          { slug },
-        ),
-        neo4jQuery<SectionRow>(
-          `MATCH (l:Location {slug: $slug})-[:HAS_CONTENT]->(d:Description)
-           OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
-           WITH d, from
-           OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
-           WITH d, from,
-                collect(CASE WHEN src IS NULL THEN NULL ELSE {
-                  inline:       coalesce(cites.inline, false),
-                  sourceId:     src.id,
-                  sourceTitle:  src.title,
-                  sourceUrl:    src.url,
-                  sourceAuthor: src.authorFreeText
-                } END) AS rawCites
-           RETURN coalesce(d.order, 1) AS \`order\`,
-                  d.content AS content,
-                  [x IN rawCites WHERE x IS NOT NULL] AS citations,
-                  CASE WHEN from IS NULL THEN NULL ELSE {
-                    id:             from.id,
-                    title:          from.title,
-                    url:            from.url,
-                    authorFreeText: from.authorFreeText,
-                    license:        from.license,
-                    attribution:    from.attribution
-                  } END AS sourcedFrom
-           ORDER BY \`order\``,
-          { slug },
-        ),
-        // Incidents sit AT a place; Operations run FROM → TO. Legacy
-        // incident FROM/TO edges (pre migrate-incident-at) show too.
-        neo4jQuery<LocationEvent>(
-          `MATCH (e)-[r:AT|FROM|TO]->(:Location {slug: $slug})
-           WHERE (e:Incident OR e:Operation) AND e.slug IS NOT NULL
-           RETURN DISTINCT e.slug AS slug,
-                  coalesce(e.title, e.codeName, e.canonicalName) AS title,
-                  coalesce(e.date, e.startDate) AS startDate, e.endDate AS endDate,
-                  toLower(type(r)) AS role`,
-          { slug },
-        ),
-        neo4jQuery<LocationExternalRef>(
-          `MATCH (l:Location {slug: $slug})-[:REFERENCED_IN]->(src:Source)
-           RETURN src.id AS id, src.title AS title, src.url AS url,
-                  src.type AS type, src.domain AS domain,
-                  coalesce(src.nbBacked, false) AS nbBacked
-           ORDER BY nbBacked DESC, src.type, coalesce(src.title, src.url)`,
-          { slug },
-        ),
-        neo4jQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string }>(
-          `MATCH (l:Location {slug: $slug})-[h:HAS_IMAGE]->(src:Source)
-           RETURN src.url AS url, h.caption AS caption,
-                  coalesce(l.canonicalName, l.title) AS subjectName,
-                  l.slug AS subjectSlug
-           ORDER BY coalesce(h.order, 0)
-           LIMIT 200`,
-          { slug },
-        ),
+        readQuery<LocationNode>('location.bySlug', { slug }),
+        readQuery<SectionRow>('location.sections', { slug }),
+        readQuery<LocationEvent>('location.events', { slug }),
+        readQuery<LocationExternalRef>('location.references', { slug }),
+        readQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string }>('location.gallery', { slug }),
         LocationStaysStrategy.fetchEntries(slug),
       ])
 

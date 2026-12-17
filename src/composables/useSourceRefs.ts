@@ -6,7 +6,7 @@
  * client-side by SourceRef.vue — they don't affect the lookup.
  */
 import { reactive } from 'vue'
-import { neo4jQuery } from './useNeo4j.ts'
+import { readQuery } from './useNeo4j.ts'
 
 export interface ResolvedSource {
   id:     string
@@ -30,11 +30,7 @@ export async function resolveSources(ids: string[]): Promise<void> {
   if (missing.length === 0) return
   const promise = (async () => {
     try {
-      const rows = await neo4jQuery<ResolvedSource>(
-        `MATCH (s:Source) WHERE s.id IN $ids
-         RETURN s.id AS id, s.type AS type, s.title AS title, s.url AS url, s.domain AS domain`,
-        { ids: missing },
-      )
+      const rows = await readQuery<ResolvedSource>('source.byIds', { ids: missing })
       const found = new Set<string>()
       for (const row of rows) {
         cache[row.id] = row
