@@ -321,7 +321,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { neo4jQuery } from '@/composables/useNeo4j.ts'
+import { readQuery } from '@/composables/useNeo4j.ts'
 import { blocksToHtml } from '@/utils/portableText.ts'
 import { authFetch } from '@/composables/useAuth.ts'
 import SectionsEditor from '@/components/SectionsEditor.vue'
@@ -388,43 +388,6 @@ interface Card {
   sections:     Section[]
   imageUrl:     string | null
 }
-
-const PAGE_QUERY = `
-MATCH (p:Page {slug: $slug})-[:HAS_CARD]->(c:Card)
-OPTIONAL MATCH (c)-[:HAS_HERO_IMAGE]->(hero:Source)
-OPTIONAL MATCH (c)-[:HAS_CONTENT]->(d:Description)
-OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
-WITH c, hero, d, from
-  ORDER BY coalesce(d.order, 1)
-OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
-WITH c, hero, d, from,
-     collect(CASE WHEN src IS NULL THEN NULL ELSE {
-       inline:       coalesce(cites.inline, false),
-       sourceId:     src.id,
-       sourceTitle:  src.title,
-       sourceUrl:    src.url,
-       sourceAuthor: src.authorFreeText
-     } END) AS rawCites
-WITH c, hero, d, from, [x IN rawCites WHERE x IS NOT NULL] AS citations
-WITH c, hero, collect(CASE WHEN d IS NULL THEN NULL ELSE {
-  order:       coalesce(d.order, 1),
-  content:     d.content,
-  citations:   citations,
-  sourcedFrom: CASE WHEN from IS NULL THEN NULL ELSE {
-    id:             from.id,
-    title:          from.title,
-    url:            from.url,
-    authorFreeText: from.authorFreeText,
-    license:        from.license,
-    attribution:    from.attribution
-  } END
-} END) AS rawSections
-WITH c, hero, [x IN rawSections WHERE x IS NOT NULL] AS sections
-RETURN c.id AS id, c.order AS order, c.kind AS kind, c.layout AS layout,
-       c.title AS title, c.headingLevel AS headingLevel,
-       hero.url AS imageUrl, sections
-ORDER BY c.order
-`
 
 const route = useRoute()
 const activeSlug = computed(() => String(route.params.slug ?? 'home'))
@@ -625,7 +588,7 @@ async function load(slug: string) {
   error.value = false
   selectedId.value = null
   try {
-    const rows = await neo4jQuery<CardRow>(PAGE_QUERY, { slug })
+    const rows = await readQuery<CardRow>('page.cards', { slug })
     cards.value = rows.map(rowToCard)
     originalById.value = new Map(cards.value.map(c => [c.id, cloneCard(c)]))
     // Opened from a list that points at one card (?card=<id>), e.g. /admin/quality/links.

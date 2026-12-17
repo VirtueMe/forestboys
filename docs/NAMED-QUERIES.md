@@ -1,8 +1,8 @@
 # Named queries — the server owns the browser's reads
 
 Named queries (#371), built first for Source and Article in #377 (registry skeleton and one pattern view). Part of the
-draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `unit.*`, `organization.*`, `event.*`, `transport.*`, `equipment.*`, `location.*`, `station.*`, `outline.*`, `registre.*`, `sitecache.*`, `eventlist.*`, `eventday.*`, `page.*`, `role.*`, `entityname.*`, `relation.*` and `picker.*`; the rest of the site's reads move area by area
-(#384, the slug resolver) and the free-form endpoint goes in #382.** The last section is the how-to.
+draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `unit.*`, `organization.*`, `event.*`, `transport.*`, `equipment.*`, `location.*`, `station.*`, `outline.*`, `registre.*`, `sitecache.*`, `eventlist.*`, `eventday.*`, `page.*`, `role.*`, `entityname.*`, `relation.*`, `picker.*`, `slug.*` and `admin.*`; the rest of the site's reads move area by area
+(the slug resolver, the proposal preview, the person search of the text editor) and the free-form endpoint goes in #382.** The last section is the how-to.
 
 ---
 
@@ -269,7 +269,14 @@ stand-in admin of the page exists in the browser alone.
 
 The slug resolver (`utils/slugResolver.ts`, used by `useEventsContext`) still sends its own Cypher; it is a public read of its own.
 
-Left: every other site (#384), removing the free-form endpoint (#382), the `state` property and its backfill
+Built in #384: `slug.ts` (the slug checks of the eight scalar editors, the event and outline slug fields and the new-outline form,
+editor only, one query per kind so the label is fixed; `slug.event` and `slug.outline` also count another page's old address,
+and `SlugField` takes the query's name in place of a route and a list of labels), `admin.ts` (`admin.ranks`, `rankBranches`,
+`countryCodes`, `reviewItems`, `roleSections`) and `source.search` for `SourcePicker`. `AdminPagesView` reads `page.cards`, the
+query Home already uses: an editor gets the drafts through `$drafts`, so it needs no query of its own. No fixture changed: a slug
+check runs when someone types, which the recorded edit mode does not. `admin-editor.neo4j.test.ts` runs the new queries.
+
+Left: the slug resolver, the proposal preview (`useProposalEventData`), the person search of the text editor, removing the free-form endpoint (#382), the `state` property and its backfill
 (#372), the buttons (#373), the sitemap and caches (#374).
 
 ---

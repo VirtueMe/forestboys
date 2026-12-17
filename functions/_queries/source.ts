@@ -38,4 +38,16 @@ export const sourceQueries = defineQueries('source', {
       ORDER BY kind, name
       LIMIT 50`,
   },
+
+  // The source picker's search box (SourcePicker). Editor only; an editor finds a draft Source too.
+  search: {
+    access: 'editor',
+    params: { q: 'string' },
+    cypher: `
+      MATCH (s:Source)
+      WHERE s.title IS NOT NULL AND toLower(s.title) CONTAINS toLower($q)
+      RETURN s.id AS id, s.title AS title, s.url AS url, s.authorFreeText AS authorFreeText
+      ORDER BY s.title
+      LIMIT 12`,
+  },
 })

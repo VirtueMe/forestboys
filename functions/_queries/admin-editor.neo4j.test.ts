@@ -1,0 +1,74 @@
+/**
+ * The editor-only slug checks and admin queries (#384) against the local Neo4j: every query runs, a draft holds its
+ * slug, and an alias counts as taken unless it is the page's own. Opt in with `npm run test:neo4j`. Localhost only;
+ * touches only nodes whose slug, id or key starts with `zz-test-`.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { runCypher, type Neo4jEnv } from '../_lib/neo4j.ts'
+import { QUERIES } from './registry.ts'
+import { validateParams } from './define.ts'
+
+const E = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
+const ENABLED = E.NEO4J_TEST === '1'
+
+const env = {
+  NEO4J_URI: E.NEO4J_URI ?? '', NEO4J_HTTP_URI: E.NEO4J_HTTP_URI,
+  NEO4J_USERNAME: E.NEO4J_USERNAME ?? '', NEO4J_PASSWORD: E.NEO4J_PASSWORD ?? '',
+} as Neo4jEnv
+
+const P = `zz-test-${Math.random().toString(36).slice(2, 8)}-`
+const s = (n: string) => `${P}${n}`
+
+function ask(name: string, params: Record<string, unknown>) {
+  const q = QUERIES.get(name)!
+  return runCypher<Record<string, unknown>>(env, q.cypher, { ...validateParams(q.params, params), drafts: true }, 'Read')
+}
+
+async function cleanup() {
+  await runCypher(env, `
+    MATCH (n) WHERE n.slug STARTS WITH $p OR n.id STARTS WITH $p OR n.key STARTS WITH $p
+    OPTIONAL MATCH (n)-[:HAS_CONTENT]->(d:Description)
+    DETACH DELETE d, n`, { p: P })
+}
+
+describe.skipIf(!ENABLED)('slug checks and admin queries, against the local Neo4j', () => {
+  beforeAll(async () => {
+    const host = env.NEO4J_URI.replace(/^[a-z0-9+.-]+:\/\//, '').replace(/[:/].*$/, '')
+    if (!/^(localhost|127\.0\.0\.1|::1)$/.test(host)) throw new Error(`NEO4J_URI points at ${host}: this test only runs against localhost`)
+    await cleanup()
+    await runCypher(env, `
+      CREATE (:Person {slug: $person, state: 'draft'})
+      CREATE (inc:Incident {slug: $inc, state: 'published'})
+      CREATE (:Operation {slug: $op})
+      CREATE (a:SlugAlias {route: '/events/', slug: $old})-[:ALIAS_OF]->(inc)
+      CREATE (:Source {id: $src, title: 'Zz Findable Title'})
+      CREATE (:Role {key: $role})-[:HAS_CONTENT]->(:Description {order: 1, content: 'x'})`,
+      { person: s('p'), inc: s('inc'), op: s('op'), old: s('old'), src: s('src'), role: s('role') })
+  })
+  afterAll(async () => { if (ENABLED) await cleanup() })
+
+  it('a draft still holds its slug', async () => {
+    expect(await ask('slug.person', { slug: s('p') })).toHaveLength(1)
+    expect(await ask('slug.person', { slug: s('free') })).toHaveLength(0)
+  })
+
+  it('an event slug is taken by an Incident or an Operation', async () => {
+    expect(await ask('slug.event', { slug: s('inc') })).toHaveLength(1)
+    expect(await ask('slug.event', { slug: s('op') })).toHaveLength(1)
+  })
+
+  it('an old address is taken unless it is the page\'s own', async () => {
+    expect(await ask('slug.event', { slug: s('old') })).toHaveLength(1)
+    expect(await ask('slug.event', { slug: s('old'), own: s('inc') })).toHaveLength(0)
+    expect(await ask('slug.outline', { slug: s('old') })).toHaveLength(0)
+  })
+
+  it('every other query runs', async () => {
+    for (const kind of ['unit', 'organization', 'location', 'station', 'transport', 'equipment', 'outline']) {
+      await ask(`slug.${kind}`, { slug: s('none') })
+    }
+    for (const name of ['admin.ranks', 'admin.rankBranches', 'admin.countryCodes', 'admin.reviewItems']) await ask(name, {})
+    expect(await ask('source.search', { q: 'zz findable' })).toHaveLength(1)
+    expect(await ask('admin.roleSections', { key: s('role') })).toHaveLength(1)
+  })
+})

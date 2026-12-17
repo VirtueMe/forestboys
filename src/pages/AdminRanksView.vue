@@ -64,10 +64,10 @@
  * service branch ((:Rank)-[:IN]->(:Organization)), sorted by tier.
  * Countries are the rank's own list (`countries`), independent of branch.
  * Inline create / edit via RankEditForm; delete only when no Person
- * holds the rank. Reads via neo4jQuery, writes via /api/admin/ranks.
+ * holds the rank. Reads via readQuery, writes via /api/admin/ranks.
  */
 import { ref, computed } from 'vue'
-import { neo4jQuery } from '@/composables/useNeo4j.ts'
+import { readQuery } from '@/composables/useNeo4j.ts'
 import { authFetch } from '@/composables/useAuth.ts'
 import RankEditForm, { type RankRow, type BranchOption } from '@/components/rank/RankEditForm.vue'
 
@@ -87,28 +87,11 @@ async function load() {
   error.value   = null
   try {
     const [rankRows, orgRows, codeRows] = await Promise.all([
-      neo4jQuery<Row>(
-        `MATCH (r:Rank)
-         OPTIONAL MATCH (r)-[:IN]->(b:Organization)
-         OPTIONAL MATCH (holder:Person)-[:RANK|HELD_RANK]->(r)
-         RETURN r.slug AS slug, r.canonicalName AS name, r.abbreviation AS abbreviation,
-                r.tier AS tier, r.countries AS countries,
-                b.slug AS branchSlug, count(DISTINCT holder) AS holders`,
-      ),
+      readQuery<Row>('admin.ranks'),
       // Branch candidates: top-level organizations (Hæren, RAF, Marinen, …).
-      neo4jQuery<BranchOption>(
-        `MATCH (o:Organization)
-         WHERE NOT (o)-[:PART_OF]->(:Organization) AND o.slug IS NOT NULL
-         RETURN o.slug AS slug, o.canonicalName AS name
-         ORDER BY name`,
-      ),
+      readQuery<BranchOption>('admin.rankBranches'),
       // Country-code suggestions: every two-letter code already in use.
-      neo4jQuery<{ code: string }>(
-        `MATCH (n) WHERE n.country IS NOT NULL OR n.countries IS NOT NULL
-         UNWIND coalesce(n.countries, [n.country]) AS code
-         WITH DISTINCT code WHERE code =~ '[A-Z]{2}'
-         RETURN code ORDER BY code`,
-      ),
+      readQuery<{ code: string }>('admin.countryCodes'),
     ])
     ranks.value         = rankRows
     branches.value      = orgRows

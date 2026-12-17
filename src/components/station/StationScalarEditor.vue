@@ -99,7 +99,7 @@ import SourceRefsEditor from '@/components/SourceRefsEditor.vue'
 import LocationMap from '@/components/location/LocationMap.vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import { useSaveSection, throwingSave } from '@/composables/useSaveRegistry.ts'
-import { neo4jQuery } from '@/composables/useNeo4j.ts'
+import { readQuery } from '@/composables/useNeo4j.ts'
 import { slugify, SLUG_RE } from '@/utils/slug.ts'
 import type { StationNode } from '@/composables/useStationData.ts'
 import {
@@ -155,10 +155,7 @@ watch(() => draft.value.slug, (s) => {
   slugChecking.value = true
   slugCheckTimer = setTimeout(async () => {
     try {
-      const rows = await neo4jQuery<{ slug: string }>(
-        `MATCH (s:Station {slug: $slug}) RETURN s.slug AS slug LIMIT 1`,
-        { slug: s },
-      )
+      const rows = await readQuery<{ slug: string }>('slug.station', { slug: s })
       if (draft.value.slug === s) slugTaken.value = rows.length > 0
     } catch { /* silent */ }
     finally {

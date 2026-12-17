@@ -88,7 +88,7 @@
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { authFetch } from '../composables/useAuth.ts'
-import { neo4jQuery } from '../composables/useNeo4j.ts'
+import { readQuery } from '../composables/useNeo4j.ts'
 import { slugify, SLUG_RE } from '../utils/slug.ts'
 
 type Kind = 'incident' | 'operation'
@@ -130,10 +130,7 @@ watch(slug, (s) => {
   slugChecking.value = true
   slugCheckTimer = setTimeout(async () => {
     try {
-      const rows = await neo4jQuery<{ slug: string }>(
-        `MATCH (n {slug: $slug}) WHERE n:Incident OR n:Operation RETURN n.slug AS slug LIMIT 1`,
-        { slug: s },
-      )
+      const rows = await readQuery<{ slug: string }>('slug.event', { slug: s })
       if (slug.value === s) slugTaken.value = rows.length > 0
     } catch { /* silent — server still validates on POST */ }
     finally {

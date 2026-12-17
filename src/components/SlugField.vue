@@ -26,7 +26,7 @@
  * and `refuse()` is for the server's 409. Used by the event and the outline editor.
  */
 import { computed, ref, watch } from 'vue'
-import { neo4jQuery } from '@/composables/useNeo4j.ts'
+import { readQuery } from '@/composables/useNeo4j.ts'
 import { slugify, SLUG_RE } from '@/utils/slug.ts'
 
 const props = defineProps<{
@@ -34,10 +34,8 @@ const props = defineProps<{
   modelValue:   string
   /** The slug the page has now. */
   saved:        string
-  /** The address space, e.g. `/events/`. */
-  route:        string
-  /** The node labels that share the route. */
-  labels:       string[]
+  /** The named slug check of this kind of page, e.g. `slug.event`; it holds the labels and the route. */
+  query:        string
   takenMessage: string
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -59,13 +57,7 @@ watch(() => props.modelValue, (s) => {
   timer = setTimeout(async () => {
     try {
       // A live page, or the old address of another page (#96): either way the slug is taken.
-      const rows = await neo4jQuery<{ slug: string; alias: boolean }>(
-        `MATCH (n {slug: $slug}) WHERE any(l IN labels(n) WHERE l IN $labels) RETURN n.slug AS slug, false AS alias LIMIT 1
-         UNION
-         MATCH (a:SlugAlias {route: $route, slug: $slug})-[:ALIAS_OF]->(t) WHERE t.slug <> $own
-         RETURN a.slug AS slug, true AS alias LIMIT 1`,
-        { slug: s, own: props.saved, route: props.route, labels: props.labels },
-      )
+      const rows = await readQuery<{ slug: string; alias: boolean }>(props.query, { slug: s, own: props.saved || null })
       if (props.modelValue === s) {
         taken.value        = rows.length > 0
         takenByAlias.value = rows.some(r => r.alias)

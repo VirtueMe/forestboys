@@ -6,8 +6,7 @@
       ref="slugField"
       v-model="draft"
       :saved="slug"
-      route="/outlines/"
-      :labels="['Outline']"
+      query="slug.outline"
       taken-message="Slug finnes allerede for en informasjonsside."
     />
     <div v-if="dirty" class="slug-actions">

@@ -77,7 +77,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { neo4jQuery } from '@/composables/useNeo4j.ts'
+import { readQuery } from '@/composables/useNeo4j.ts'
 import { authFetch } from '@/composables/useAuth.ts'
 import { licenseForUrl, attributionForUrl, NOASSERTION, type License } from '@/utils/licenseForDomain.ts'
 import LicensePicker from '@/components/LicensePicker.vue'
@@ -117,13 +117,7 @@ watch(query, q => {
   if (q.length < 2) { results.value = []; return }
   timer = window.setTimeout(async () => {
     try {
-      const rows = await neo4jQuery<SourceHit>(`
-        MATCH (s:Source)
-        WHERE s.title IS NOT NULL AND toLower(s.title) CONTAINS toLower($q)
-        RETURN s.id AS id, s.title AS title, s.url AS url, s.authorFreeText AS authorFreeText
-        ORDER BY s.title
-        LIMIT 12
-      `, { q })
+      const rows = await readQuery<SourceHit>('source.search', { q })
       results.value = rows
     } catch {
       results.value = []

@@ -105,7 +105,7 @@
  */
 import { ref, computed, watch } from 'vue'
 import { authFetch } from '@/composables/useAuth.ts'
-import { neo4jQuery } from '@/composables/useNeo4j.ts'
+import { readQuery } from '@/composables/useNeo4j.ts'
 import { slugify, SLUG_RE } from '@/utils/slug.ts'
 import { scopeLabel, ATTENDED_SCOPE, CREW_SCOPE } from '@/utils/roleScopes.ts'
 import { TRANSPORT_KINDS, TRANSPORT_KIND_LABEL, type TransportKind } from '@/utils/transportKind.ts'
@@ -268,25 +268,7 @@ const sectionsLoading = ref(false)
 async function loadSections(key: string) {
   sectionsLoading.value = true
   try {
-    const rows = await neo4jQuery<SectionRow>(
-      `MATCH (:Role {key: $key})-[:HAS_CONTENT]->(d:Description)
-       OPTIONAL MATCH (d)-[:SOURCED_FROM]->(from:Source)
-       WITH d, from
-       OPTIONAL MATCH (d)-[cites:CITES]->(src:Source)
-       WITH d, from,
-            collect(CASE WHEN src IS NULL THEN NULL ELSE {
-              inline: coalesce(cites.inline, false), sourceId: src.id,
-              sourceTitle: src.title, sourceUrl: src.url, sourceAuthor: src.authorFreeText
-            } END) AS rawCites
-       RETURN coalesce(d.order, 1) AS \`order\`, d.content AS content,
-              [x IN rawCites WHERE x IS NOT NULL] AS citations,
-              CASE WHEN from IS NULL THEN NULL ELSE {
-                id: from.id, title: from.title, url: from.url,
-                authorFreeText: from.authorFreeText, license: from.license, attribution: from.attribution
-              } END AS sourcedFrom
-       ORDER BY \`order\``,
-      { key },
-    )
+    const rows = await readQuery<SectionRow>('admin.roleSections', { key })
     savedSections.value = rows.map(r => ({
       order:   r.order ?? 1,
       content: r.content ?? '[]',
