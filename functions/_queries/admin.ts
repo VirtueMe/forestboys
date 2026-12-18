@@ -1,11 +1,27 @@
 /**
- * Queries of the admin views: ranks, the review list of data imports and a Role's sections for its editor.
+ * Queries of the admin views: ranks, the review list of data imports, a Role's sections for its editor and the links of
+ * an event in a proposal preview (the districts and the events that contain it; an Operation and an Incident share
+ * one address space, so no label is sent).
  * Editor only; an editor sees drafts too, so none of them filters.
  */
 
 import { defineQueries } from './define.ts'
 
 export const adminQueries = defineQueries('admin', {
+  eventDistricts: {
+    access: 'editor',
+    params: { slug: 'string' },
+    cypher: `
+      MATCH (:Operation|Incident {slug: $slug})-[:IN_DISTRICT]->(u:Unit)
+      RETURN u.slug AS slug, coalesce(u.canonicalName, u.title) AS name`,
+  },
+  eventParents: {
+    access: 'editor',
+    params: { slug: 'string' },
+    cypher: `
+      MATCH (p:Operation|Incident)-[:RELATED_TO {kind: 'contains'}]->(:Operation|Incident {slug: $slug})
+      RETURN p.slug AS slug, coalesce(p.codeName, p.canonicalName, p.title) AS name`,
+  },
   ranks: {
     access: 'editor',
     params: {},

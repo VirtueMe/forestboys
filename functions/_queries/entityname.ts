@@ -1,5 +1,6 @@
 /**
- * The names of entities a proposal bundle points at (EntityPreviewPanel), for an admin reviewing it. One query per
+ * The names of entities a proposal bundle points at (EntityPreviewPanel and the event preview), for an admin reviewing
+ * it; an event's code name comes first, as on the event pages. One query per
  * kind: the label is fixed here, never sent. Editor only, so the draft an editor proposed to link to is found too.
  */
 
@@ -27,7 +28,7 @@ for (const [what, { label, key }] of Object.entries(KINDS)) {
     params: { slugs: { list: 'string', max: 200 } },
     cypher: `
       MATCH (n:\`${label}\`) WHERE n.${key} IN $slugs
-      RETURN n.${key} AS slug, coalesce(n.canonicalName, n.title, n.name) AS name`,
+      RETURN n.${key} AS slug, coalesce(n.codeName, n.canonicalName, n.title, n.name) AS name`,
   }
 }
 

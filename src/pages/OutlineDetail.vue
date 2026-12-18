@@ -108,7 +108,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, inject } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { neo4jQuery } from '../composables/useNeo4j.ts'
 import { aliasRedirect } from '../utils/aliasRedirect.ts'
 import { useDetailSlug } from '@/composables/useDetailSlug.ts'
 import { useOutlineData } from '../composables/useOutlineData.ts'
@@ -179,7 +178,7 @@ async function load(slug: string): Promise<void> {
 /** Go where an old address leads now; false when it is no old address. This page is not a `DetailPage`, which does this itself. */
 async function followAlias(): Promise<boolean> {
   const path = route.path
-  const to = await aliasRedirect(path, neo4jQuery).catch(() => null)
+  const to = await aliasRedirect(path).catch(() => null)
   if (!to || route.path !== path) return false
   void router.replace({ path: to, query: route.query, hash: route.hash })
   return true
