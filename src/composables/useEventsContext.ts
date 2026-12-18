@@ -3,7 +3,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { useLocationCache } from './useLocationCache.ts'
 import { cacheVersion } from './cacheFreshness.ts'
 import { useEventsList, fetchEventDetailFromNeo4j } from './useEventsList.ts'
-import { neo4jQuery } from './useNeo4j.ts'
 import { resolveSlug } from '../utils/slugResolver.ts'
 import type { IdbEvent, IdbEventDetail } from '../types/idb.ts'
 
@@ -89,7 +88,7 @@ export function useEventsContext() {
     slugNotFound.value = null
     if (typeof slug !== 'string' || !slug || hash === '#new' || isLoading || slugEvent.value) return
     try {
-      const hit = await resolveSlug(slug, neo4jQuery)
+      const hit = await resolveSlug(slug)
       if (route.params.slug !== slug) return          // the reader went elsewhere meanwhile
       if (hit && hit.path !== route.path) void router.replace({ path: hit.path, query: route.query })
       else if (!hit) slugNotFound.value = slug

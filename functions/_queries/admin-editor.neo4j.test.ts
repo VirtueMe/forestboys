@@ -39,11 +39,13 @@ describe.skipIf(!ENABLED)('slug checks and admin queries, against the local Neo4
     await runCypher(env, `
       CREATE (:Person {slug: $person, state: 'draft'})
       CREATE (inc:Incident {slug: $inc, state: 'published'})
-      CREATE (:Operation {slug: $op})
+      CREATE (op:Operation {slug: $op, codeName: 'Zz Code'})
+      CREATE (op)-[:IN_DISTRICT]->(:Unit {slug: $unit, canonicalName: 'Zz District', state: 'draft'})
+      CREATE (:Operation {slug: $parent, canonicalName: 'Zz Parent', state: 'draft'})-[:RELATED_TO {kind: 'contains'}]->(op)
       CREATE (a:SlugAlias {route: '/events/', slug: $old})-[:ALIAS_OF]->(inc)
       CREATE (:Source {id: $src, title: 'Zz Findable Title'})
       CREATE (:Role {key: $role})-[:HAS_CONTENT]->(:Description {order: 1, content: 'x'})`,
-      { person: s('p'), inc: s('inc'), op: s('op'), old: s('old'), src: s('src'), role: s('role') })
+      { person: s('p'), inc: s('inc'), op: s('op'), unit: s('unit'), parent: s('parent'), old: s('old'), src: s('src'), role: s('role') })
   })
   afterAll(async () => { if (ENABLED) await cleanup() })
 
@@ -61,6 +63,18 @@ describe.skipIf(!ENABLED)('slug checks and admin queries, against the local Neo4
     expect(await ask('slug.event', { slug: s('old') })).toHaveLength(1)
     expect(await ask('slug.event', { slug: s('old'), own: s('inc') })).toHaveLength(0)
     expect(await ask('slug.outline', { slug: s('old') })).toHaveLength(0)
+  })
+
+  it('the links of an event in a proposal preview: its districts and the events that contain it, drafts too', async () => {
+    expect(await ask('admin.eventDistricts', { slug: s('op') })).toEqual([{ slug: s('unit'), name: 'Zz District' }])
+    expect(await ask('admin.eventParents', { slug: s('op') })).toEqual([{ slug: s('parent'), name: 'Zz Parent' }])
+    expect(await ask('admin.eventParents', { slug: s('inc') })).toEqual([])
+    expect(await ask('admin.eventDistricts', { slug: s('inc') })).toEqual([])
+  })
+
+  it('an event is named by its code name first', async () => {
+    expect(await ask('entityname.operation', { slugs: [s('op'), s('parent')] })).toEqual(
+      expect.arrayContaining([{ slug: s('op'), name: 'Zz Code' }, { slug: s('parent'), name: 'Zz Parent' }]))
   })
 
   it('every other query runs', async () => {

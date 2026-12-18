@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest'
-import { resolveSlug, slugKey, zeroVariants, type QueryFn } from './slugResolver.ts'
+import { describe, expect, it, vi } from 'vitest'
+import { resolveSlug, slugKey, zeroVariants } from './slugResolver.ts'
+
+const read = vi.hoisted(() => vi.fn())
+vi.mock('../composables/useNeo4j.ts', () => ({ readQuery: read }))
 
 /** A pretend database: it answers the resolver's query the way Neo4j would. */
-function db(nodes: { label: string; slug: string }[]): QueryFn {
+function db(nodes: { label: string; slug: string }[]) {
   const flat = (s: string) => s.toLowerCase().replace(/[-_. /]/g, '')
-  return (_cypher, params) => {
+  return (_name: string, params: Record<string, unknown>) => {
     const { exact, keys } = params as { exact: string; keys: string[] }
     return Promise.resolve(nodes.filter(n => n.slug === exact || keys.includes(flat(n.slug))))
   }
@@ -54,7 +57,7 @@ describe('zeroVariants', () => {
 })
 
 describe('resolveSlug', () => {
-  const run = (slug: string) => resolveSlug(slug, db(NODES))
+  const run = (slug: string) => { read.mockImplementation(db(NODES)); return resolveSlug(slug) }
 
   it('finds a slug that is a person or a vessel and not an event', async () => {
     expect(await run('john-rognes')).toEqual({ path: '/person/john-rognes', label: 'Person', slug: 'john-rognes' })

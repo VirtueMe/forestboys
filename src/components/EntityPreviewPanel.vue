@@ -79,6 +79,7 @@ import EquipmentDetail     from '@/pages/EquipmentDetail.vue'
 import ArticlePreviewBody from '@/components/ArticlePreviewBody.vue'
 import SourcePreviewBody  from '@/components/SourcePreviewBody.vue'
 import { PREVIEW_KINDS } from '@/utils/previewKinds.ts'
+import { ENTITY_NAME_QUERIES } from '@/utils/entityNameQueries.ts'
 
 const props = defineProps<{ bundleId: string; kind: string; slug: string }>()
 const emit  = defineEmits<{ accepted: []; denied: [] }>()
@@ -148,12 +149,6 @@ const KIND_LABELS: Record<string, string> = {
   Station: 'Stasjon', Transport: 'Fremkomstmiddel',
   Operation: 'Operasjon', Incident: 'Hendelse', Location: 'Sted',
   Outline: 'Informasjon', EquipmentType: 'Utstyr', Article: 'Artikkel', Source: 'Kilde',
-}
-/** The server holds one name query per kind (`entityname.<what>`); the label never goes to it. */
-const ENTITY_NAME_QUERIES: Record<string, string> = {
-  Person: 'person', Unit: 'unit', Organization: 'organization', Station: 'station', Transport: 'transport',
-  Operation: 'operation', Incident: 'incident', Location: 'location', Outline: 'outline',
-  EquipmentType: 'equipment', Article: 'article', Source: 'source',
 }
 const RELATION_LABELS: Record<string, string> = {
   PART_OF: 'tilhører', MEMBER_OF: 'medlem', ATTENDED: 'deltok',

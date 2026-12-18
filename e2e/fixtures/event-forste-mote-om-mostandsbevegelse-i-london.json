@@ -1516,7 +1516,7 @@
    "truncatedFrom": 30
   },
   {
-   "query": "\n  MATCH (n) WHERE n.slug IS NOT NULL AND (n:Operation OR n:Incident OR n:Person OR n:Location OR n:Transport OR n:Station OR n:Outline OR n:Organization OR n:EquipmentType)\n    AND (n.slug = $exact OR toLower(replace(replace(replace(replace(replace(n.slug, '-', ''), ' ', ''), '_', ''), '.', ''), '/', '')) IN $keys)\n  RETURN labels(n)[0] AS label, n.slug AS slug, null AS target\n  LIMIT 40\n  UNION\n  MATCH (a:SlugAlias)-[:ALIAS_OF]->(n) WHERE a.slug = $exact\n  RETURN labels(n)[0] AS label, a.slug AS slug, n.slug AS target\n  LIMIT 10",
+   "name": "slug.resolve",
    "params": {
     "exact": "forste-mote-om-mostandsbevegelse-i-london",
     "keys": [

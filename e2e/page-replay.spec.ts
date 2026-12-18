@@ -32,6 +32,6 @@ test.describe('the recorded pages', () => {
     await page.waitForLoadState('networkidle')
     const misses = replay.misses()
     expect(misses.length).toBeGreaterThan(0)
-    expect(misses.some(m => m.startsWith('neo4j: MATCH'))).toBe(true)     // names the query, to record it again
+    expect(misses.some(m => /^neo4j: [a-z]+\.[A-Za-z]+ /.test(m))).toBe(true)     // names the query (area.what), to record it again
   })
 })

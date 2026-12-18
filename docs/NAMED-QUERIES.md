@@ -267,8 +267,6 @@ empty pickers until they navigate. The recorder (`record-fixtures.ts`) sends a s
 `SESSION_SECRET`, with the named queries of its edit-mode pass: the server answers a picker for a signed-in editor only, and the
 stand-in admin of the page exists in the browser alone.
 
-The slug resolver (`utils/slugResolver.ts`, used by `useEventsContext`) still sends its own Cypher; it is a public read of its own.
-
 Built in #384: `slug.ts` (the slug checks of the eight scalar editors, the event and outline slug fields and the new-outline form,
 editor only, one query per kind so the label is fixed; `slug.event` and `slug.outline` also count another page's old address,
 and `SlugField` takes the query's name in place of a route and a list of labels), `admin.ts` (`admin.ranks`, `rankBranches`,
@@ -276,7 +274,14 @@ and `SlugField` takes the query's name in place of a route and a list of labels)
 query Home already uses: an editor gets the drafts through `$drafts`, so it needs no query of its own. No fixture changed: a slug
 check runs when someone types, which the recorded edit mode does not. `admin-editor.neo4j.test.ts` runs the new queries.
 
-Left: the slug resolver, the proposal preview (`useProposalEventData`), the person search of the text editor, removing the free-form endpoint (#382), the `state` property and its backfill
+Built in #507: `slug.resolve` and `slug.aliasTarget`, the two public ones. `resolveSlug` (a bare slug in a description) and `aliasRedirect`
+(an old address) call them; the kinds are fixed in the query (a test keeps them equal to `KIND_ROUTES`), and `visible()` applies to
+the page and to the target of an alias, so neither a link nor an old address names a draft to a visitor. `admin.eventDistricts` and
+`admin.eventParents` (editor only; an Operation and an Incident share one address space, so no label is sent) and `entityname.*`
+(now with the code name first) serve the event proposal preview (`useProposalEventData`). `slug-public.neo4j.test.ts` and
+`admin-editor.neo4j.test.ts` run them. The sitemap and the redirect in `_middleware.ts` still list a draft: #374.
+
+Left: the person search of the text editor, removing the free-form endpoint (#382), the `state` property and its backfill
 (#372), the buttons (#373), the sitemap and caches (#374).
 
 ---

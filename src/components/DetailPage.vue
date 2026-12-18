@@ -27,7 +27,6 @@
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useDetailSlug } from '@/composables/useDetailSlug.ts'
-import { neo4jQuery } from '@/composables/useNeo4j.ts'
 import { aliasRedirect } from '@/utils/aliasRedirect.ts'
 import { mayLeave, provideSaveRegistry } from '@/composables/useSaveRegistry.ts'
 import SaveRow from '@/components/SaveRow.vue'
@@ -82,7 +81,7 @@ watch([() => props.notFound, loading], async ([missing, busy]) => {
   if (!missing || busy) return
   const path = route.path
   try {
-    const to = await aliasRedirect(path, neo4jQuery)
+    const to = await aliasRedirect(path)
     if (to && route.path === path) void router.replace({ path: to, query: route.query, hash: route.hash })
   } catch (err) { console.error('[DetailPage] alias lookup', err) }
 })

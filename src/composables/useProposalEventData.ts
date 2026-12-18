@@ -6,7 +6,8 @@
  * swaps in for the live `useEventData` the same way Person/Unit do.
  */
 import { ref, computed } from 'vue'
-import { neo4jQuery } from './useNeo4j.ts'
+import { readQuery } from './useNeo4j.ts'
+import { ENTITY_NAME_QUERIES } from '../utils/entityNameQueries.ts'
 import { useEventData } from './useEventData.ts'
 import { useProposalBundle, type EntityStatus, type EntityPayload } from './useProposalBundle.ts'
 import { applyModifyBlockOps, computeExpectedShas, synthesizeSectionsFromModifyOps } from './proposalMerge.ts'
@@ -15,7 +16,7 @@ import {
   type EventLinks, type PreviewBundleEntry,
 } from './eventPreviewLinks.ts'
 import type { RelationEntry } from '@/components/relation/RelationStrategy.ts'
-import { keyProp, parseNodeRef } from '../../functions/_lib/entity-ref.ts'
+import { parseNodeRef } from '../../functions/_lib/entity-ref.ts'
 
 interface ProposalSidecar {
   bundleId: string
@@ -80,18 +81,9 @@ export function useProposalEventData(bundleId: string, entityId: string) {
 
   /** The event's links in the graph: what its page loaded, and the two it does not (district, parent operation). */
   async function liveLinks(eventSlug: string): Promise<EventLinks> {
-    const label = kind === 'operation' ? 'Operation' : 'Incident'
     const [districts, parents] = await Promise.all([
-      neo4jQuery<{ slug: string; name: string }>(
-        `MATCH (:\`${label}\` {slug: $slug})-[:IN_DISTRICT]->(u:Unit)
-         RETURN u.slug AS slug, coalesce(u.canonicalName, u.title) AS name`,
-        { slug: eventSlug },
-      ),
-      neo4jQuery<{ slug: string; name: string }>(
-        `MATCH (p:Operation|Incident)-[:RELATED_TO {kind:'contains'}]->(:\`${label}\` {slug: $slug})
-         RETURN p.slug AS slug, coalesce(p.codeName, p.canonicalName, p.title) AS name`,
-        { slug: eventSlug },
-      ),
+      readQuery<{ slug: string; name: string }>('admin.eventDistricts', { slug: eventSlug }),
+      readQuery<{ slug: string; name: string }>('admin.eventParents', { slug: eventSlug }),
     ])
     const entry = (r: { slug: string; name: string }): RelationEntry =>
       ({ targetSlug: r.slug, targetName: r.name, startDate: null, endDate: null, sections: [], hasDescription: false })
@@ -139,13 +131,10 @@ export function useProposalEventData(bundleId: string, entityId: string) {
     }
     const names = new Map<string, string>()
     await Promise.all([...byKind].map(async ([k, keys]) => {
-      const key = keyProp(k)
-      const rows = await neo4jQuery<{ key: string; name: string | null }>(
-        `MATCH (n:\`${k}\`) WHERE n.${key} IN $keys
-         RETURN n.${key} AS key, coalesce(n.codeName, n.canonicalName, n.title, n.name) AS name`,
-        { keys },
-      )
-      for (const row of rows) names.set(`${k}:${row.key}`, row.name ?? row.key)
+      const what = ENTITY_NAME_QUERIES[k]
+      if (!what) throw new Error(`No name query for the kind «${k}»`)   // a hole in our table, not a page that is missing
+      const rows = await readQuery<{ slug: string; name: string | null }>(`entityname.${what}`, { slugs: keys })
+      for (const row of rows) names.set(`${k}:${row.slug}`, row.name ?? row.slug)
     }))
     return names
   }
