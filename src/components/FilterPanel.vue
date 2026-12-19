@@ -117,6 +117,11 @@
         <hr class="divider" />
 
         <!-- Visningsfilter -->
+        <section v-if="draftsAvailable" class="filter-section">
+          <div class="section-label">Status</div>
+          <DraftFilter />
+        </section>
+
         <section class="filter-section">
           <div class="section-label">Visningsfilter</div>
           <label class="toggle-row">
@@ -148,6 +153,8 @@
 </template>
 
 <script setup lang="ts">
+import DraftFilter from '@/components/DraftFilter.vue'
+import { useDraftFilter } from '@/composables/useDraftFilter.ts'
 import { ref, watch } from 'vue'
 
 const props = defineProps<{
@@ -182,6 +189,8 @@ const emit = defineEmits<{
   'update:showLocations': [value: boolean]
   'update:showStations': [value: boolean]
 }>()
+
+const { available: draftsAvailable } = useDraftFilter()
 
 const orgsOpen = ref(false)
 const districtsOpen = ref(false)

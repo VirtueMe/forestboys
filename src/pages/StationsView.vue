@@ -10,6 +10,7 @@
         autocorrect="off"
         spellcheck="false"
       />
+      <DraftFilter class="draft-row" />
     </div>
 
     <div
@@ -19,8 +20,8 @@
     >
       <div v-if="loading" class="status">Laster stasjoner…</div>
 
-      <div v-else-if="filtered.length === 0 && query.length >= 2" class="status">
-        Ingen treff for «{{ query }}»
+      <div v-else-if="filtered.length === 0 && (query.length >= 2 || drafts.narrowing.value)" class="status">
+        <template v-if="query.length >= 2">Ingen treff for «{{ query }}»</template><template v-else>Ingen treff.</template>
       </div>
 
       <div v-else :style="{ height: totalHeight + 'px', position: 'relative' }">
@@ -50,7 +51,7 @@
     </div>
 
     <div class="count-bar">
-      <span v-if="query.length >= 2">
+      <span v-if="query.length >= 2 || drafts.narrowing.value">
         Viser {{ fmt(filtered.length) }} av {{ fmt(stations.length) }} stasjoner
       </span>
       <span v-else>Viser {{ fmt(stations.length) }} stasjoner</span>
@@ -62,9 +63,12 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useLocationCache } from '../composables/useLocationCache.ts'
+import { useDraftFilter } from '../composables/useDraftFilter.ts'
+import DraftFilter from '../components/DraftFilter.vue'
 import { aliasHint, matchingName } from '../utils/stationNames.ts'
 
 const { stations, loading, init } = useLocationCache()
+const drafts = useDraftFilter()
 
 onMounted(async () => {
   await init()
@@ -83,9 +87,10 @@ const sorted = computed(() =>
 )
 
 const filtered = computed(() => {
-  if (query.value.length < 2) return sorted.value
+  const listed = drafts.apply(sorted.value)
+  if (query.value.length < 2) return listed
   const q = query.value.toLowerCase()
-  return sorted.value.filter(s =>
+  return listed.filter(s =>
     s.title.toLowerCase().includes(q) ||
     (s.type ?? '').toLowerCase().includes(q) ||
     matchingName(q, s.names) !== null,
@@ -145,6 +150,8 @@ function fmt(n: number): string {
   border-bottom: 1px solid var(--rule);
   background: var(--paper-raised);
 }
+
+.draft-row { margin-top: 8px; }
 
 .search-input {
   width: 100%;

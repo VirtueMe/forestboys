@@ -2,6 +2,7 @@ import { ref, computed, reactive, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useLocationCache } from './useLocationCache.ts'
 import { cacheVersion } from './cacheFreshness.ts'
+import { useDraftFilter } from './useDraftFilter.ts'
 import { useEventsList, fetchEventDetailFromNeo4j } from './useEventsList.ts'
 import { resolveSlug } from '../utils/slugResolver.ts'
 import type { IdbEvent, IdbEventDetail } from '../types/idb.ts'
@@ -46,6 +47,7 @@ export function eventHash(hash: string | undefined): string {
 }
 
 export function useEventsContext() {
+  const drafts = useDraftFilter()
   const route  = useRoute()
   const router = useRouter()
   // Events list now comes from Neo4j; orgColors/districtColors stay
@@ -181,12 +183,13 @@ export function useEventsContext() {
   const availableDistricts = computed(() => districtsFor(org.value))
 
   const hasFilter = computed(() =>
-    searchQuery.value.length > 0 ||
+    searchQuery.value.length > 0 || drafts.narrowing.value ||
     (!isDetail.value && (!!selectedOrg.value || selectedDistricts.value.length > 0)),
   )
 
   function resetFilters() {
     searchQuery.value = ''
+    drafts.reset()
     if (!isDetail.value) {
       selectedOrg.value       = ''
       selectedDistricts.value = []
@@ -196,7 +199,7 @@ export function useEventsContext() {
   // ── Filtered events (drives timeline and list) ────────────────────────────
   const filteredEvents = computed<IdbEvent[]>(() => {
     if (isDetail.value) {
-      let r = events.value
+      let r = drafts.apply(events.value)
       if (detailOrg.value)            r = r.filter(e => e.organization === detailOrg.value)
       if (detailDistricts.value.length) r = r.filter(e => detailDistricts.value.includes(e.district ?? ''))
       if (searchQuery.value.length >= 2) {
@@ -205,7 +208,7 @@ export function useEventsContext() {
       }
       return r
     }
-    let r = events.value
+    let r = drafts.apply(events.value)
     if (selectedOrg.value)       r = r.filter(e => e.organization === selectedOrg.value)
     if (selectedDistricts.value.length) r = r.filter(e => selectedDistricts.value.includes(e.district ?? ''))
     if (searchQuery.value.length >= 2) {

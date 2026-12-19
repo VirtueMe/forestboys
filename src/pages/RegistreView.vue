@@ -18,6 +18,7 @@
         :multiple="true"
         @update:model-value="selectedTypes = ($event as string[])"
       />
+      <DraftFilter class="draft-row" />
       <RegistreCreateButton v-if="isAdmin" class="create-row" />
     </div>
 
@@ -30,7 +31,7 @@
       <div v-if="loading" class="status">Laster registre…</div>
 
       <div v-else-if="filtered.length === 0" class="status">
-        <span v-if="query || selectedTypes.length < TYPE_OPTIONS.length">Ingen treff.</span>
+        <span v-if="query || selectedTypes.length < TYPE_OPTIONS.length || drafts.narrowing.value">Ingen treff.</span>
         <span v-else>Ingen oppføringer funnet.</span>
       </div>
 
@@ -56,7 +57,7 @@
             <span class="entry-type" :style="{ background: TYPE_COLORS[item.label] }">{{ item.label.slice(0, 1) }}</span>
             <span class="entry-name">
               {{ item.name }}
-              <DraftBadge v-if="item.draft" />
+              <DraftBadge v-if="item.state === 'draft'" />
               <span v-if="aliasFor(item)" class="entry-alias">· {{ aliasFor(item) }}</span>
             </span>
           </RouterLink>
@@ -66,7 +67,7 @@
 
     <!-- Count bar -->
     <div class="count-bar">
-      <span v-if="query || selectedTypes.length < TYPE_OPTIONS.length">
+      <span v-if="query || selectedTypes.length < TYPE_OPTIONS.length || drafts.narrowing.value">
         Viser {{ fmt(filtered.length) }} av {{ fmt(allEntries.length) }} oppføringer
       </span>
       <span v-else>{{ fmt(allEntries.length) }} oppføringer</span>
@@ -82,9 +83,12 @@ import { useAuth } from '../composables/useAuth.ts'
 import CustomSelect from '../components/CustomSelect.vue'
 import type { EntityState } from '../types/idb.ts'
 import DraftBadge from '../components/DraftBadge.vue'
+import DraftFilter from '../components/DraftFilter.vue'
+import { useDraftFilter } from '../composables/useDraftFilter.ts'
 import RegistreCreateButton from '../components/registre/RegistreCreateButton.vue'
 
 const { user } = useAuth()
+const drafts = useDraftFilter()
 const isAdmin = computed(() => user.value?.role === 'admin')
 
 // Registre runs entirely on Neo4j — no Sanity, no useLocationCache.
@@ -184,8 +188,8 @@ interface Entry {
   slug:         string
   route:        string
   thumbnailUrl?: string
-  /** A draft, in an editor's list (#373). */
-  draft?:       boolean
+  /** `draft` in an editor's list (#373). */
+  state?:       EntityState
   /** Other names (stations): the entry also matches a search on these. */
   aliases?:     string[]
 }
@@ -205,32 +209,32 @@ const allEntries = computed<Entry[]>(() => {
   const entries: Entry[] = [
     ...neoOrgs.value.map(o => ({
       type: 'organization', label: 'Organisasjon',
-      name: o.name, slug: o.slug, draft: o.state === 'draft', route: `/organization/${o.slug}`,
+      name: o.name, slug: o.slug, state: o.state, route: `/organization/${o.slug}`,
     })),
     ...neoUnits.value.map(u => ({
       type: 'district', label: 'Avdeling',
-      name: u.name, slug: u.slug, draft: u.state === 'draft', route: `/district/${u.slug}`,
+      name: u.name, slug: u.slug, state: u.state, route: `/district/${u.slug}`,
     })),
     ...neoStations.value.map(s => ({
       type: 'station', label: 'Stasjon',
-      name: s.name, slug: s.slug, draft: s.state === 'draft', route: `/station/${s.slug}`,
+      name: s.name, slug: s.slug, state: s.state, route: `/station/${s.slug}`,
       aliases: s.aliases ?? undefined,
     })),
     ...neoLocations.value.map(l => ({
       type: 'location', label: 'Sted',
-      name: l.name, slug: l.slug, draft: l.state === 'draft', route: `/location/${l.slug}`,
+      name: l.name, slug: l.slug, state: l.state, route: `/location/${l.slug}`,
     })),
     ...neoPeople.value.map(p => ({
       type: 'person', label: 'Person',
-      name: p.name, slug: p.slug, draft: p.state === 'draft', route: `/person/${p.slug}`,
+      name: p.name, slug: p.slug, state: p.state, route: `/person/${p.slug}`,
     })),
     ...neoTransport.value.map(t => ({
       type: 'transport', label: 'Fremkomstmiddel',
-      name: t.name, slug: t.slug, draft: t.state === 'draft', route: `/transport/${t.slug}`,
+      name: t.name, slug: t.slug, state: t.state, route: `/transport/${t.slug}`,
     })),
     ...neoInformasjon.value.map(i => ({
       type: 'outline', label: 'Informasjon',
-      name: i.name, slug: i.slug, draft: i.state === 'draft', route: informasjonRoute(i),
+      name: i.name, slug: i.slug, state: i.state, route: informasjonRoute(i),
     })),
   ]
   return entries.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'nb'))
@@ -252,7 +256,7 @@ function aliasFor(e: Entry): string | null {
 
 const filtered = computed<Entry[]>(() => {
   const activeKeys = new Set(selectedTypes.value.map(t => TYPE_KEY[t]))
-  let r = allEntries.value.filter(e => activeKeys.has(e.type))
+  let r = drafts.apply(allEntries.value.filter(e => activeKeys.has(e.type)))
   if (query.value.length >= 2) {
     const tokens = query.value.toLowerCase().split(/\s+/).filter(Boolean)
     r = r.filter(e => [e.name, ...(e.aliases ?? [])].some(c => matchesTokens(c, tokens)))
