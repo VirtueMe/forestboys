@@ -17,7 +17,6 @@ async function serve(page: Page, n = 0) {
   }
   const sorted = () => [...server.list].sort((a, b) => a.order - b.order)
   await page.route('**/fake/**', route => route.fulfill({ body: PNG, contentType: 'image/png' }))
-  await page.route('**/api/neo4j/query', route => route.fulfill({ json: { rows: [] } }))
   await page.route('**/api/admin/person/harness/images', async route => {
     const req = route.request()
     const method = req.method()

@@ -4,7 +4,7 @@
  * Body: { slug, canonicalName, abbreviation?, tier?, countries?, branchSlug? }
  * `branchSlug` links the rank to its service branch via
  * (:Rank)-[:IN]->(:Organization). Collision is scoped to :Rank.
- * Reads go through neo4jQuery on the client; only writes live here.
+ * Reads go through readQuery on the client; only writes live here.
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'

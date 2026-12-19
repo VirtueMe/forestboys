@@ -24,7 +24,7 @@ import {
   getActiveAnnotations, getFocusTextBlock, getSelectedTextBlocks, getSelectedValue, getSelection, isActiveDecorator, isActiveListItem, isActiveStyle, isSelectionExpanded,
 } from '@portabletext/editor/selectors'
 import React from 'react'
-import { neo4jQuery } from '@/composables/useNeo4j.ts'
+import { readQuery } from '@/composables/useNeo4j.ts'
 import { linkTextRange, selectionTextRange, splitMarks, type SpanPoint, type TextRange } from '@/utils/linkText.ts'
 import { findNode, siblingLists, walkBlocks, type PathSegment } from '@/utils/blockTree.ts'
 import { tablesFromClipboard } from '@/utils/pastedTable.ts'
@@ -460,13 +460,7 @@ function PersonAnnotationButton() {
     if (!open || query.length < 2) { setResults([]); return }
     const t = setTimeout(async () => {
       try {
-        const rows = await neo4jQuery<PersonHit>(`
-          MATCH (p:Person)
-          WHERE toLower(p.canonicalName) CONTAINS toLower($q)
-          RETURN p.slug AS slug, p.canonicalName AS name
-          ORDER BY p.canonicalName
-          LIMIT 12
-        `, { q: query })
+        const rows = await readQuery<PersonHit>('picker.personSearch', { q: query })
         setResults(rows)
       } catch { setResults([]) }
     }, 150)

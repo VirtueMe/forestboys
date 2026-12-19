@@ -7,7 +7,7 @@
  *   node scripts/e2e/record-fixtures.ts --only <slug> [--write]   # one page, when the others should stay as they are
  *
  * It opens each page in a browser, as a visitor who is not logged in, and keeps every
- * `POST /api/neo4j/query` with its answer. A page that has an edit mode
+ * `POST /api/neo4j/read` with its answer. A page that has an edit mode
  * is then opened again as an admin (`/auth/me` answered with role `admin`, no login) with «Rediger» chosen, and
  * what the edit mode asks for is kept in the same recording (#140). The registry-wide queries
  * the app runs on start-up (no parameters, thousands of rows) are kept to their first rows, and say so
@@ -21,7 +21,7 @@ import { createHmac } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { chromium, type Response } from '@playwright/test'
 import { fixturePath, PAGES, type PageTarget } from '../../e2e/pages.ts'
-import { capNamedRows, capRows, namedRequestKey, requestKey, STAND_IN_ADMIN, type PageRecording, type RecordedQuery } from './replay-key.ts'
+import { capNamedRows, namedRequestKey, STAND_IN_ADMIN, type PageRecording, type RecordedQuery } from './replay-key.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..')
 const BASE = process.env.RECORD_BASE ?? 'http://localhost:8788'
@@ -67,13 +67,6 @@ async function record(target: PageTarget, browser: Browser): Promise<PageRecordi
       const req = r.request()
       const url = new URL(r.url())
       if (url.origin !== BASE) return
-      if (req.method() === 'POST' && url.pathname === '/api/neo4j/query') {
-        pending.push((async () => {
-          const body = req.postDataJSON() as { query: string; params?: Record<string, unknown> }
-          const json = (await r.json()) as { rows?: unknown[] }
-          if (r.ok() && json.rows) queries.set(requestKey(body.query, body.params), capRows(body.query, body.params ?? {}, json.rows, slug))
-        })())
-      }
       if (req.method() === 'POST' && url.pathname === '/api/neo4j/read') {
         pending.push((async () => {
           const body = req.postDataJSON() as { name: string; params?: Record<string, unknown> }

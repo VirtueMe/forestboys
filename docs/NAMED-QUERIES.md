@@ -1,8 +1,7 @@
 # Named queries — the server owns the browser's reads
 
 Named queries (#371), built first for Source and Article in #377 (registry skeleton and one pattern view). Part of the
-draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `unit.*`, `organization.*`, `event.*`, `transport.*`, `equipment.*`, `location.*`, `station.*`, `outline.*`, `registre.*`, `sitecache.*`, `eventlist.*`, `eventday.*`, `page.*`, `role.*`, `entityname.*`, `relation.*`, `picker.*`, `slug.*` and `admin.*`; the rest of the site's reads move area by area
-(the slug resolver, the proposal preview, the person search of the text editor) and the free-form endpoint goes in #382.** The last section is the how-to.
+draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `unit.*`, `organization.*`, `event.*`, `transport.*`, `equipment.*`, `location.*`, `station.*`, `outline.*`, `registre.*`, `sitecache.*`, `eventlist.*`, `eventday.*`, `page.*`, `role.*`, `entityname.*`, `relation.*`, `picker.*`, `slug.*` and `admin.*`: every read of the browser is a named query, and the free-form endpoint was removed in #382.** The last section is the how-to.
 
 ---
 
@@ -12,8 +11,9 @@ draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `uni
 it hides nothing: anyone can post their own query, so no filter in the app can keep a draft (#372) away from a
 visitor. The server has to own the Cypher and decide from the session what a request may see.
 
-The browser's Cypher today: 40 files, about 154 call sites, all through `neo4jQuery()` in
-`src/composables/useNeo4j.ts` (inventory in the comment on #371). None of it writes.
+The browser's Cypher was 40 files and about 154 call sites, all through a free-form `neo4jQuery()` in
+`src/composables/useNeo4j.ts` (inventory in the comment on #371). None of it wrote. All of it has moved to
+`functions/_queries/`, and `neo4jQuery` and the endpoint are gone (#382).
 
 ---
 
@@ -32,7 +32,9 @@ readQuery('source.byId',   →   POST /api/neo4j/read                 →  Query
                         ←        { rows }
 ```
 
-The old endpoint stays until every site has moved (#382), so the migration can go one area at a time.
+The old endpoint stayed until every site had moved, so the migration could go one area at a time. #382 removed it:
+`/api/neo4j/query` now answers `410 Gone` to every method (`functions/api/neo4j/query.ts`, `query.test.ts`), so a page from
+a cached older bundle gets a clear error and nobody can post their own Cypher.
 
 ### The endpoint
 
@@ -135,7 +137,7 @@ editor and a visitor, and a POST is not cached in any case, so this documents th
 
 ### The client
 
-`src/composables/useNeo4j.ts` gets one more function next to `neo4jQuery`:
+`src/composables/useNeo4j.ts` holds one function, the only way the browser reads the graph:
 
 ```ts
 export async function readQuery<T = Record<string, unknown>>(name: string, params: Record<string, unknown> = {}): Promise<T[]>
@@ -144,27 +146,24 @@ export async function readQuery<T = Record<string, unknown>>(name: string, param
 Same `{ rows }` back, same error handling, so a composable changes one call and keeps its row types:
 
 ```ts
-// before
+// the old way, free-form (removed in #382)
 neo4jQuery<SourceNode>(`MATCH (s:Source {id: $id}) RETURN …`, { id })
-// after
+// now
 readQuery<SourceNode>('source.byId', { id })
 ```
 
-The Cypher moves out of `src/` into `functions/_queries/`. `neo4jQuery` stays, marked as the old way, until #382
-removes it.
+The Cypher moved out of `src/` into `functions/_queries/`.
 
 ---
 
 ## The e2e record and replay
 
-Recorded pages are found again by the query and its parameters (`scripts/e2e/replay-key.ts`). For the new endpoint the
-key is the **name** and the parameters:
+Recorded pages are found again by the **name** of the query and its parameters (`scripts/e2e/replay-key.ts`):
 
-- `requestKey(name, params)` for a named query is `read:<name>\0<stable params>`; the key of a Cypher query stays as
-  it is, so a fixture that has not moved keeps working.
-- A recording holds `{ name, params, rows }` for a named query and `{ query, params, rows }` for an old one, in the
-  same list. `record-fixtures.ts` listens for both endpoints; `e2e/helpers/replay.ts` answers both.
-- Registry-wide queries without parameters are cut to the first rows as before (`capRows`), under either key.
+- `namedRequestKey(name, params)` is `@read:<name>\0<stable params>`, with the keys of the parameters sorted.
+- A recording holds `{ name, params, rows }` per query. `record-fixtures.ts` listens for `POST /api/neo4j/read` and
+  `e2e/helpers/replay.ts` answers it; a request to any other `/api/` path is a miss and fails the test.
+- Registry-wide queries without parameters are cut to the first rows (`capNamedRows`).
 
 **No recorded page uses Source or Article** (nine fixtures: equipment, event, events list, location, organization,
 person, station, transport, unit). So #377 re-records no fixture, and the new replay path is covered by a unit test of
@@ -172,7 +171,7 @@ the key and the recorder, not by a real page. The first fixtures to move are in 
 re-record the issue asks for lands. I would rather say that than re-record pages that did not change.
 
 `src/composables/cacheFreshness.ts`: an admin write invalidates the cache, a read does not. `isAdminWrite` is false for
-the old endpoint; the new path gets the same case in `cacheFreshness.test.ts`.
+the read endpoint, a case in `cacheFreshness.test.ts`.
 
 ---
 
@@ -281,8 +280,10 @@ the page and to the target of an alias, so neither a link nor an old address nam
 (now with the code name first) serve the event proposal preview (`useProposalEventData`). `slug-public.neo4j.test.ts` and
 `admin-editor.neo4j.test.ts` run them. The sitemap and the redirect in `_middleware.ts` still list a draft: #374.
 
-Left: the person search of the text editor, removing the free-form endpoint (#382), the `state` property and its backfill
-(#372), the buttons (#373), the sitemap and caches (#374).
+Built in #382: the free-form endpoint is removed, and the last free-form read moved first: `picker.personSearch`, the «@» person search of the text editor (editor only, `LIMIT 12`, drafts included for an editor). Nothing under `src/` calls `neo4jQuery` any more (it is deleted), the
+replay key and the recorder know only named queries, and `/api/neo4j/query` answers `410 Gone`.
+
+Left: the `state` property and its backfill (#372), the buttons (#373), the sitemap and caches (#374).
 
 ---
 
@@ -305,7 +306,7 @@ Left: the person search of the text editor, removing the free-form endpoint (#38
 
 ## Decisions
 
-1. **Endpoint name:** `POST /api/neo4j/read` (beside the old one, so the old one's removal is one file). Alternative:
+1. **Endpoint name:** `POST /api/neo4j/read` (it began beside the old free-form one, which #382 removed). Alternative:
    `/api/q/<name>` with the name in the path, which logs and rate limits per query more easily. I prefer the first:
    one route, one place for the checks.
 2. **Hand-written schema,** not a library: about 60 lines, nothing new to ship in the Worker. A library

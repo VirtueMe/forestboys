@@ -6,7 +6,6 @@ import { expect, test } from '@playwright/test'
 type Page = import('@playwright/test').Page
 // The page asks for the role texts (useRoles); the harness has no graph, so that is answered with no rows.
 const open = async (page: Page, query = '') => {
-  await page.route('**/api/neo4j/query', route => route.fulfill({ json: { rows: [] } }))
   await page.goto(`/e2e/harness/relation-list.html${query}`)
 }
 const scroller = (page: import('@playwright/test').Page) => page.locator('.list-scroll')

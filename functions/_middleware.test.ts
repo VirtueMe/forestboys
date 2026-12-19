@@ -12,7 +12,7 @@ describe('pageStatus', () => {
   })
   it('is 404 for an unknown entity', () => { expect(pageStatus('/person/nope', known)).toBe(404) })
   it('is 200 for what is not an entity page, and for the create form', () => {
-    for (const p of ['/', '/people', '/api/neo4j/query', '/auth/me', '/admin/users', '/person/new']) expect(pageStatus(p, known)).toBe(200)
+    for (const p of ['/', '/people', '/api/neo4j/read', '/auth/me', '/admin/users', '/person/new']) expect(pageStatus(p, known)).toBe(200)
   })
   it('fails open without a list', () => { expect(pageStatus('/person/nope', null)).toBe(200) })
 })

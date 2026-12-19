@@ -69,6 +69,13 @@ export const pickerQueries = defineQueries('picker', {
       MATCH (e:EquipmentType) WHERE e.slug IS NOT NULL
       RETURN e.slug AS slug, trim(e.canonicalName) AS name
       ORDER BY name`),
+  // The «@» of the text editor: people whose name contains what was typed (the editor sends at least two letters).
+  personSearch: { access: 'editor', params: { q: 'string' }, cypher: `
+      MATCH (p:Person)
+      WHERE toLower(p.canonicalName) CONTAINS toLower($q)
+      RETURN p.slug AS slug, p.canonicalName AS name
+      ORDER BY p.canonicalName
+      LIMIT 12` },
   ranks: picker(`
       MATCH (r:Rank)
       RETURN r.slug AS slug, r.canonicalName AS name

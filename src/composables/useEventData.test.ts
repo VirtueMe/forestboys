@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('./useNeo4j.ts', () => ({ neo4jQuery: vi.fn(), readQuery: vi.fn() }))
+vi.mock('./useNeo4j.ts', () => ({ readQuery: vi.fn() }))
 
-import { neo4jQuery, readQuery } from './useNeo4j.ts'
+import { readQuery } from './useNeo4j.ts'
 import { useEventData } from './useEventData.ts'
 
 type Row = Record<string, unknown>
@@ -17,7 +17,6 @@ interface Graph {
 
 /** A pretend graph: each named query of the loader is answered by its name; the relation lists (#383) are empty. */
 function graph(g: Graph | null) {
-  vi.mocked(neo4jQuery).mockResolvedValue([])
   vi.mocked(readQuery).mockImplementation((name: string) => {
     if (!g) return Promise.resolve([])
     if (name === 'event.bySlug')           return Promise.resolve([{ kind: 'operation', name: 'Operasjon X', date: '1944-01-02' }])
@@ -31,7 +30,7 @@ function graph(g: Graph | null) {
 }
 
 describe('useEventData: the page shows what the graph holds, and nothing else', () => {
-  beforeEach(() => { vi.mocked(neo4jQuery).mockReset(); vi.mocked(readQuery).mockReset() })
+  beforeEach(() => { vi.mocked(readQuery).mockReset() })
 
   const full: Graph = {
     from:        [{ slug: 'oslo', title: 'Oslo', lat: 59.9, lng: 10.7 }],
