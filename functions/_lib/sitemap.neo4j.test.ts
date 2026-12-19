@@ -14,7 +14,7 @@ const neo = {
   NEO4J_URI: E.NEO4J_URI ?? '', NEO4J_HTTP_URI: E.NEO4J_HTTP_URI,
   NEO4J_USERNAME: E.NEO4J_USERNAME ?? '', NEO4J_PASSWORD: E.NEO4J_PASSWORD ?? '',
 } as Neo4jEnv
-const kv = { put: () => Promise.resolve() } as unknown as KVNamespace
+const kv = { put: () => Promise.resolve(), getWithMetadata: () => Promise.resolve({ value: null, metadata: null }) } as unknown as KVNamespace
 
 const RUN = Math.random().toString(36).slice(2, 8)
 const S = (k: string) => `zz-test-${RUN}-${k}`
@@ -30,11 +30,11 @@ describe.skipIf(!ENABLED)('the list of pages leaves drafts out, against the loca
     await cleanup()
     await runCypher(neo, `
       CREATE (:Person {slug: $pub, state: 'published'}), (:Person {slug: $none}), (:Person {slug: $draft, state: 'draft'}),
-             (:Location {slug: $loc, state: 'draft'}),
+             (:Location {slug: $loc, state: 'draft'}), (:Operation {slug: $op, state: 'draft'}), (:Operation {slug: $opPub, state: 'published'}),
              (pp:Person {slug: $pubTarget, state: 'published'}), (pd:Person {slug: $draftTarget, state: 'draft'}),
              (:SlugAlias {route: '/person/', slug: $oldPub})-[:ALIAS_OF]->(pp),
              (:SlugAlias {route: '/person/', slug: $oldDraft})-[:ALIAS_OF]->(pd)`,
-    { pub: S('pub'), none: S('none'), draft: S('draft'), loc: S('loc'), pubTarget: S('pt'), draftTarget: S('dt'), oldPub: S('oldpub'), oldDraft: S('olddraft') })
+    { pub: S('pub'), none: S('none'), draft: S('draft'), loc: S('loc'), op: S('op'), opPub: S('oppub'), pubTarget: S('pt'), draftTarget: S('dt'), oldPub: S('oldpub'), oldDraft: S('olddraft') })
   })
   afterAll(cleanup)
 
@@ -44,6 +44,8 @@ describe.skipIf(!ENABLED)('the list of pages leaves drafts out, against the loca
     expect(known.has(canonicalPath('/person/', S('none')))).toBe(true)
     expect(known.has(canonicalPath('/person/', S('draft')))).toBe(false)
     expect(known.has(canonicalPath('/map/', S('loc')))).toBe(false)
+    expect(known.has(canonicalPath('/events/', S('op')))).toBe(false)
+    expect(known.has(canonicalPath('/events/', S('oppub')))).toBe(true)
   })
 
   it('keeps an old address of a published page, and drops one that leads to a draft', async () => {
