@@ -89,6 +89,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
     await runCypher(env, `
       CREATE (o:Organization {
         slug:          $slug,
+        state:         'draft',
         canonicalName: $name,
         formalName:    $formalName,
         abbreviation:  $abbreviation,

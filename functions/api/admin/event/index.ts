@@ -68,7 +68,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     if (await aliasTaken(env, label, slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
     await runCypher(env, `
-      CREATE (n:${label} { slug: $slug, ${nameProp}: $name, date: $date })
+      CREATE (n:${label} { slug: $slug, ${nameProp}: $name, date: $date, state: 'draft' })
       WITH n
       OPTIONAL MATCH (p:Person {slug: $forPerson})
       FOREACH (_ IN CASE WHEN p IS NOT NULL THEN [1] ELSE [] END |
