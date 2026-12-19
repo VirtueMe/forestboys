@@ -1,5 +1,6 @@
 import { ref, onMounted } from 'vue'
 import { isAdminWrite, markCacheStale } from './cacheFreshness.ts'
+import { getToken, storeToken } from './authToken.ts'
 
 export interface AuthUser {
   id:    string
@@ -8,19 +9,13 @@ export interface AuthUser {
   role:  'pending' | 'editor' | 'admin' | 'denied'
 }
 
-const TOKEN_KEY = 'milorg_access_token'
-
 const user    = ref<AuthUser | null>(null)
 const loading = ref(true)
-const token   = ref<string | null>(
-  typeof localStorage !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null,
-)
+const token   = ref<string | null>(getToken())
 
 function setToken(next: string | null) {
+  storeToken(next)
   token.value = next
-  if (typeof localStorage === 'undefined') return
-  if (next) localStorage.setItem(TOKEN_KEY, next)
-  else      localStorage.removeItem(TOKEN_KEY)
 }
 
 /**
