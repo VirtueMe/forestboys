@@ -82,6 +82,24 @@ describe.skipIf(!ENABLED)('slug checks and admin queries, against the local Neo4
     expect(await ask('picker.personSearch', { q: s('none') })).toEqual([])
   })
 
+  it('the state of an entity; one without state is published (#373)', async () => {
+    expect(await ask('admin.entityState', { kind: 'person', slug: s('p') })).toEqual([{ state: 'draft' }])
+    expect(await ask('admin.entityState', { kind: 'event', slug: s('op') })).toEqual([{ state: 'published' }])
+    expect(await ask('admin.entityState', { kind: 'person', slug: s('free') })).toEqual([])
+  })
+
+  it('counts the published entities that link to one, not the drafts (#373)', async () => {
+    await runCypher(env, `
+      MATCH (op:Operation {slug: $op})
+      CREATE (:Person {slug: $a, state: 'published'})-[:PARTICIPATED_IN]->(op)
+      CREATE (:Person {slug: $b})-[:PARTICIPATED_IN]->(op)
+      CREATE (:Person {slug: $c, state: 'draft'})-[:PARTICIPATED_IN]->(op)`,
+      { op: s('op'), a: s('lp1'), b: s('lp2'), c: s('lp3') })
+    const rows = await ask('admin.entityLinkedFrom', { kind: 'event', slug: s('op') })
+    expect(rows).toHaveLength(1)
+    expect(Number(rows[0].linked)).toBe(2)   // the draft unit, the draft parent and the draft person do not count
+  })
+
   it('every other query runs', async () => {
     for (const kind of ['unit', 'organization', 'location', 'station', 'transport', 'equipment', 'outline']) {
       await ask(`slug.${kind}`, { slug: s('none') })

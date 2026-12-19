@@ -15,7 +15,7 @@
         :reserve="displayReserve"
       />
 
-      <AdminViewTabs v-model="mode" :proposal-count="bundlesPanel.openBundles.value.length" />
+      <AdminViewTabs v-model="mode" kind="transport" :proposal-count="bundlesPanel.openBundles.value.length" />
 
       <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
         <BundleReviewPanel

@@ -14,6 +14,7 @@
       <AdminViewTabs
         v-if="isAdmin"
         v-model="mode"
+        kind="outline"
         :proposal-count="openBundles.length"
         :proposal-running="botRunning"
       />

@@ -7,8 +7,9 @@
     </div>
 
     <AdminViewTabs
-      v-if="isAdmin"
-      v-model="mode"
+      v-if="isAdmin" v-model="mode"
+      kind="event"
+      :slug="event.slug"
       :proposal-count="bundlesPanel.openBundles.value.length"
     />
 

@@ -53,6 +53,7 @@
           :title="ev.title"
           :subtitle="ev.date ?? ''"
           :tags="[ev.organization, ev.district].filter(Boolean) as string[]"
+          :draft="ev.state === 'draft'"
           @select="emit('select-event', ev)"
         />
       </template>

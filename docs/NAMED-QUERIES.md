@@ -3,6 +3,9 @@
 Named queries (#371), built first for Source and Article in #377 (registry skeleton and one pattern view). Part of the
 draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `unit.*`, `organization.*`, `event.*`, `transport.*`, `equipment.*`, `location.*`, `station.*`, `outline.*`, `registre.*`, `sitecache.*`, `eventlist.*`, `eventday.*`, `page.*`, `role.*`, `entityname.*`, `relation.*`, `picker.*`, `slug.*` and `admin.*`: every read of the browser is a named query, and the free-form endpoint was removed in #382.** The last section is the how-to.
 
+
+Publish and unpublish (#373): `admin.entityState` and `admin.entityLinkedFrom` (editor only, one branch per kind) feed the badge and the confirmation in the edit header; the write is `PUT /api/admin/<kind>/<slug>/state`.
+
 ---
 
 ## Why
@@ -237,7 +240,7 @@ sends its own Cypher (#383, #384).
 `useLocationCache` fetches the lists once and keeps them in IndexedDB. A named query gives an editor the drafts and a visitor
 none, so one stored list would carry an editor's drafts to a visitor on the same device. Therefore:
 
-- The key is `v20-audience:visitor` or `v20-audience:editor` (`audienceFor(role)` in `cacheFreshness.ts`: `editor` for
+- The key is `v21-audience:visitor` or `v21-audience:editor` (v21 added `state`, so a draft can be marked, #373) (`audienceFor(role)` in `cacheFreshness.ts`: `editor` for
   `editor` and `admin`, `visitor` for everyone else).
 - `init()` waits for `/auth/me` before it reads or writes anything. A list is never stored under an audience the server did not
   fetch it for; if the role changes while the lists are on their way, they are dropped and fetched again.

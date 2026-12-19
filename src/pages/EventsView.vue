@@ -95,7 +95,7 @@
               />
               <span v-else class="event-thumb-placeholder"></span>
               <span class="event-date">{{ fmtDate(event.date) }}</span>
-              <span class="event-title">{{ event.title }}</span>
+              <span class="event-title">{{ event.title }} <DraftBadge v-if="event.state === 'draft'" /></span>
               <span class="event-tags">
                 <span
                   v-if="event.organization"
@@ -127,6 +127,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter, RouterLink, onBeforeRouteUpdate } from 'vue-router'
 import { eventHash, useEventsContext } from '../composables/useEventsContext.ts'
 import EventPanel from '../components/EventPanel.vue'
+import DraftBadge from '../components/DraftBadge.vue'
 import AppModal   from '../components/AppModal.vue'
 import DatePanel  from '../components/DatePanel.vue'
 import CustomSelect from '../components/CustomSelect.vue'

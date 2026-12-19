@@ -5,7 +5,7 @@
       <div v-else class="thumb-placeholder" :style="{ background: accentColor }"></div>
     </div>
     <div class="body">
-      <p class="name">{{ title }}</p>
+      <p class="name"><DraftBadge v-if="draft" class="badge" />{{ title }}</p>
       <p v-if="subtitle" class="subtitle">{{ subtitle }}</p>
       <div v-if="tags.length" class="tags">
         <span v-for="tag in tags" :key="tag" class="tag">{{ tag }}</span>
@@ -15,12 +15,16 @@
 </template>
 
 <script setup lang="ts">
+import DraftBadge from '@/components/DraftBadge.vue'
+
 withDefaults(defineProps<{
   title: string
   subtitle?: string
   thumb?: string
   tags?: string[]
   accentColor?: string
+  /** A draft, in an editor's list (#373). */
+  draft?: boolean
 }>(), {
   tags: () => [],
   accentColor: 'var(--rule)',
@@ -79,6 +83,7 @@ const emit = defineEmits<{ select: [] }>()
   text-overflow: ellipsis;
   color: var(--ink);
 }
+.badge { margin-right: var(--space-xs); vertical-align: 1px; }
 .subtitle {
   font-family: var(--font-sans);
   font-size: var(--size-label);

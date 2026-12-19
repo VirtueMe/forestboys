@@ -26,6 +26,7 @@
       Forslag<span v-if="proposalCount"> ({{ proposalCount }})</span>
       <span v-if="proposalRunning" class="tab-spinner" aria-label="Forslag jobber" title="Forslag jobber">⏳</span>
     </button>
+    <PublishControl v-if="kind && entitySlug" :kind="kind" :slug="entitySlug" />
   </div>
 </template>
 
@@ -33,11 +34,24 @@
 import { computed, inject } from 'vue'
 import { useAuth } from '@/composables/useAuth.ts'
 import { ProposalPreviewKey } from '@/composables/proposalDataInjection.ts'
+import { useDetailSlug } from '@/composables/useDetailSlug.ts'
+import PublishControl from '@/components/PublishControl.vue'
 
 export type AdminViewMode = 'preview' | 'edit' | 'proposals'
 
-defineProps<{ modelValue: AdminViewMode; proposalCount?: number; proposalRunning?: boolean }>()
+const props = defineProps<{
+  modelValue: AdminViewMode
+  proposalCount?: number
+  proposalRunning?: boolean
+  /** The URL kind of the entity (`person`, `event`, …): with it the header shows the state and Publish / Unpublish (#373). */
+  kind?: string
+  /** The entity's slug, when the page does not take it from the URL. */
+  slug?: string
+}>()
 const emit = defineEmits<{ 'update:modelValue': [mode: AdminViewMode] }>()
+
+const detailSlug = useDetailSlug()
+const entitySlug = computed(() => props.slug ?? detailSlug.value)
 
 const { user } = useAuth()
 const isAdmin = computed(() => user.value?.role === 'admin')

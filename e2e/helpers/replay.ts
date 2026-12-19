@@ -50,6 +50,9 @@ export async function replayPage(page: Page, target: PageTarget, options: Replay
   await page.route('**/api/site-settings/site', route => route.fulfill({ json: { name: 'Milorg 2 Utforsker', shortName: 'Milorg 2' } }))
   await page.route('**/api/neo4j/read', route => {
     const body = route.request().postDataJSON() as { name: string; params?: Record<string, unknown> }
+    // The state of the entity the edit header shows (#373) is not part of a page's content: an admin's page asks, the answer is «published».
+    if (options.as === 'admin' && body.name === 'admin.entityState')      return route.fulfill({ json: { rows: [{ state: 'published' }] } })
+    if (options.as === 'admin' && body.name === 'admin.entityLinkedFrom') return route.fulfill({ json: { rows: [{ linked: 0 }] } })
     const hit = queries.get(namedRequestKey(body.name, body.params))
     if (!hit) { misses.push(`neo4j: ${describeNamed(body.name, body.params)}`); return route.fulfill({ json: { rows: [] } }) }
     return route.fulfill({ json: { rows: hit.rows } })

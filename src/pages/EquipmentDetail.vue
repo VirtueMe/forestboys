@@ -17,7 +17,7 @@
 
       <!-- No Forslag tab: there is no per-entity proposal list for
            EquipmentType. Bundles preview it through EquipmentDataKey. -->
-      <AdminViewTabs v-model="mode" />
+      <AdminViewTabs v-model="mode" kind="equipment" />
 
       <EquipmentEditPane
         v-if="isAdmin"

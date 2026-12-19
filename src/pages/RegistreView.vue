@@ -56,6 +56,7 @@
             <span class="entry-type" :style="{ background: TYPE_COLORS[item.label] }">{{ item.label.slice(0, 1) }}</span>
             <span class="entry-name">
               {{ item.name }}
+              <DraftBadge v-if="item.draft" />
               <span v-if="aliasFor(item)" class="entry-alias">· {{ aliasFor(item) }}</span>
             </span>
           </RouterLink>
@@ -79,6 +80,8 @@ import { RouterLink } from 'vue-router'
 import { readQuery } from '../composables/useNeo4j.ts'
 import { useAuth } from '../composables/useAuth.ts'
 import CustomSelect from '../components/CustomSelect.vue'
+import type { EntityState } from '../types/idb.ts'
+import DraftBadge from '../components/DraftBadge.vue'
 import RegistreCreateButton from '../components/registre/RegistreCreateButton.vue'
 
 const { user } = useAuth()
@@ -88,7 +91,7 @@ const isAdmin = computed(() => user.value?.role === 'admin')
 // Each category gets its own small query; "Informasjon" unions the
 // four outline-descended types (Article / Operation / EquipmentType / Source).
 
-interface NeoRow { name: string; slug: string; color?: string | null; entityType?: string; aliases?: string[] | null }
+interface NeoRow { name: string; slug: string; color?: string | null; entityType?: string; aliases?: string[] | null; state?: EntityState }
 
 const neoOrgs         = ref<NeoRow[]>([])
 const neoUnits        = ref<NeoRow[]>([])
@@ -181,6 +184,8 @@ interface Entry {
   slug:         string
   route:        string
   thumbnailUrl?: string
+  /** A draft, in an editor's list (#373). */
+  draft?:       boolean
   /** Other names (stations): the entry also matches a search on these. */
   aliases?:     string[]
 }
@@ -200,32 +205,32 @@ const allEntries = computed<Entry[]>(() => {
   const entries: Entry[] = [
     ...neoOrgs.value.map(o => ({
       type: 'organization', label: 'Organisasjon',
-      name: o.name, slug: o.slug, route: `/organization/${o.slug}`,
+      name: o.name, slug: o.slug, draft: o.state === 'draft', route: `/organization/${o.slug}`,
     })),
     ...neoUnits.value.map(u => ({
       type: 'district', label: 'Avdeling',
-      name: u.name, slug: u.slug, route: `/district/${u.slug}`,
+      name: u.name, slug: u.slug, draft: u.state === 'draft', route: `/district/${u.slug}`,
     })),
     ...neoStations.value.map(s => ({
       type: 'station', label: 'Stasjon',
-      name: s.name, slug: s.slug, route: `/station/${s.slug}`,
+      name: s.name, slug: s.slug, draft: s.state === 'draft', route: `/station/${s.slug}`,
       aliases: s.aliases ?? undefined,
     })),
     ...neoLocations.value.map(l => ({
       type: 'location', label: 'Sted',
-      name: l.name, slug: l.slug, route: `/location/${l.slug}`,
+      name: l.name, slug: l.slug, draft: l.state === 'draft', route: `/location/${l.slug}`,
     })),
     ...neoPeople.value.map(p => ({
       type: 'person', label: 'Person',
-      name: p.name, slug: p.slug, route: `/person/${p.slug}`,
+      name: p.name, slug: p.slug, draft: p.state === 'draft', route: `/person/${p.slug}`,
     })),
     ...neoTransport.value.map(t => ({
       type: 'transport', label: 'Fremkomstmiddel',
-      name: t.name, slug: t.slug, route: `/transport/${t.slug}`,
+      name: t.name, slug: t.slug, draft: t.state === 'draft', route: `/transport/${t.slug}`,
     })),
     ...neoInformasjon.value.map(i => ({
       type: 'outline', label: 'Informasjon',
-      name: i.name, slug: i.slug, route: informasjonRoute(i),
+      name: i.name, slug: i.slug, draft: i.state === 'draft', route: informasjonRoute(i),
     })),
   ]
   return entries.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'nb'))
