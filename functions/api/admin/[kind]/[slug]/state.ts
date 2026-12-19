@@ -5,20 +5,22 @@
  *
  * An unpublished entity leaves the public view and keeps its edits (no separate copy). The current
  * state is read through the named query `admin.entityState`, which an editor may call.
+ * Publishing or unpublishing rebuilds the list of pages (`_lib/sitemap.ts`), so a draft's address answers 404.
  * Editors and admins.
  */
 
 import { requireEditor } from '~/_lib/require-editor.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { isEntityState, setStateQuery, STATE_KIND_LABELS } from '~/_lib/entity-state.ts'
 
-interface Env extends Neo4jEnv {
+interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string
 }
 
 const SLUG_RE = /^[a-z0-9-]+$/
 
-export const onRequestPut: PagesFunction<Env> = async ({ request, env, params }) => {
+export const onRequestPut: PagesFunction<Env> = async ({ request, env, params, waitUntil }) => {
   const guard = await requireEditor(request, env)
   if (guard instanceof Response) return guard
 
@@ -34,6 +36,8 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env, params })
   try {
     const rows = await runCypher<{ state: string }>(env, setStateQuery(labels), { slug, state: body.state })
     if (!rows.length) return json({ error: 'Not found' }, 404)
+    // The page is in the list of pages when it is published and not otherwise (#374).
+    waitUntil(invalidateSitemap(env))
     return json({ ok: true, state: rows[0].state })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)

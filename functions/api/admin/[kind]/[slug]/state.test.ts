@@ -2,20 +2,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('~/_lib/require-editor.ts', () => ({ requireEditor: vi.fn(() => Promise.resolve({ id: 'u', role: 'editor' })) }))
 vi.mock('~/_lib/neo4j.ts', () => ({ runCypher: vi.fn() }))
+vi.mock('~/_lib/sitemap.ts', () => ({ invalidateSitemap: vi.fn(() => Promise.resolve()) }))
 
 const { requireEditor } = await import('~/_lib/require-editor.ts')
 const { runCypher } = await import('~/_lib/neo4j.ts')
+const { invalidateSitemap } = await import('~/_lib/sitemap.ts')
 const route = await import('./state.ts')
 
 type Ctx = (c: never) => Promise<Response>
 const put = (kind: string, slug: string, body: unknown) =>
   (route.onRequestPut as unknown as Ctx)({
     request: new Request('https://x/api', { method: 'PUT', body: typeof body === 'string' ? body : JSON.stringify(body) }),
-    env: {}, params: { kind, slug },
+    env: {}, params: { kind, slug }, waitUntil: () => {},
   } as never)
 
 beforeEach(() => {
   vi.mocked(runCypher).mockReset()
+  vi.mocked(invalidateSitemap).mockClear()
   vi.mocked(runCypher).mockImplementation((_e, _q, p) => Promise.resolve([{ state: (p as { state: string }).state }]))
 })
 
@@ -27,6 +30,19 @@ describe('PUT /api/admin/<kind>/<slug>/state', () => {
       expect(await res.json()).toEqual({ ok: true, state })
     }
     expect(vi.mocked(runCypher).mock.calls[0][2]).toEqual({ slug: 'berit', state: 'published' })
+  })
+
+  it('rebuilds the list of pages, so a draft leaves it and a published entity enters it (#374)', async () => {
+    await put('person', 'berit', { state: 'draft' })
+    await put('person', 'berit', { state: 'published' })
+    expect(invalidateSitemap).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not rebuild when nothing changed or the request was refused', async () => {
+    vi.mocked(runCypher).mockResolvedValue([])
+    await put('person', 'nobody', { state: 'draft' })
+    await put('source', 'x', { state: 'draft' })
+    expect(invalidateSitemap).not.toHaveBeenCalled()
   })
 
   it('an event is an Operation or an Incident', async () => {

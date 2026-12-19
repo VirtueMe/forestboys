@@ -281,12 +281,12 @@ Built in #507: `slug.resolve` and `slug.aliasTarget`, the two public ones. `reso
 the page and to the target of an alias, so neither a link nor an old address names a draft to a visitor. `admin.eventDistricts` and
 `admin.eventParents` (editor only; an Operation and an Incident share one address space, so no label is sent) and `entityname.*`
 (now with the code name first) serve the event proposal preview (`useProposalEventData`). `slug-public.neo4j.test.ts` and
-`admin-editor.neo4j.test.ts` run them. The sitemap and the redirect in `_middleware.ts` still list a draft: #374.
+`admin-editor.neo4j.test.ts` run them. The sitemap and the redirect in `_middleware.ts` leave a draft out (#374, `functions/_lib/sitemap.neo4j.test.ts`).
 
 Built in #382: the free-form endpoint is removed, and the last free-form read moved first: `picker.personSearch`, the «@» person search of the text editor (editor only, `LIMIT 12`, drafts included for an editor). Nothing under `src/` calls `neo4jQuery` any more (it is deleted), the
 replay key and the recorder know only named queries, and `/api/neo4j/query` answers `410 Gone`.
 
-Left: the `state` property and its backfill (#372), the buttons (#373), the sitemap and caches (#374).
+Left: the `state` property and its backfill (#372), the buttons (#373), the browser's caches (#374).
 
 ---
 

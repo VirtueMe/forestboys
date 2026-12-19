@@ -11,7 +11,7 @@
  */
 
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
-import { ALIAS_ROWS, routeOf } from '~/_lib/slug-alias.ts'
+import { PUBLIC_ALIAS_ROWS, routeOf } from '~/_lib/slug-alias.ts'
 
 export interface SitemapBinding {
   SITEMAP?: KVNamespace
@@ -72,12 +72,17 @@ export function canonicalPath(prefix: string, slug: string): string {
   return prefix + encodeURIComponent(slug)
 }
 
-/** Every public entity slug, as canonical paths. */
+/**
+ * Every public entity slug, as canonical paths. A draft is left out (#374): the list is public (`/sitemap.txt`), and a
+ * page that is not in it answers 404 to everyone, so a visitor learns nothing of a draft's existence. A node without
+ * `state` counts as published (docs/SCHEMA.md, *Publication state*).
+ */
 async function entityPaths(env: Neo4jEnv): Promise<string[]> {
   const labels = Object.keys(ENTITY_ROUTES)
   const rows = await runCypher<{ labels: string[]; slug: string }>(
     env,
     `MATCH (n) WHERE n.slug IS NOT NULL AND any(l IN labels(n) WHERE l IN $labels)
+       AND coalesce(n.state, 'published') = 'published'
      RETURN labels(n) AS labels, n.slug AS slug`,
     { labels },
     'Read',
@@ -90,9 +95,9 @@ async function entityPaths(env: Neo4jEnv): Promise<string[]> {
   return out
 }
 
-/** Every old slug and the canonical path of the page it leads to now. */
+/** Every old slug and the canonical path of the page it leads to now; none that leads to a draft (#374). */
 async function aliasLines(env: Neo4jEnv): Promise<string[]> {
-  const rows = await runCypher<{ label: string; slug: string; target: string }>(env, ALIAS_ROWS, {}, 'Read')
+  const rows = await runCypher<{ label: string; slug: string; target: string }>(env, PUBLIC_ALIAS_ROWS, {}, 'Read')
   const out: string[] = []
   for (const r of rows) {
     const route = routeOf(r.label)

@@ -23,6 +23,9 @@ export const labelsOnRoute = (route: string): string[] => Object.keys(KIND_ROUTE
 /** The aliases as slug rows for the link checker: `target` is the slug the alias now leads to. */
 export const ALIAS_ROWS = `MATCH (a:SlugAlias)-[:ALIAS_OF]->(n) RETURN labels(n)[0] AS label, a.slug AS slug, n.slug AS target`
 
+/** The same, for the sitemap: an alias whose target is a draft is left out, so the redirect does not point at a page that is not found (#374). */
+export const PUBLIC_ALIAS_ROWS = `MATCH (a:SlugAlias)-[:ALIAS_OF]->(n) WHERE coalesce(n.state, 'published') = 'published' RETURN labels(n)[0] AS label, a.slug AS slug, n.slug AS target`
+
 /** Where an old slug leads now, or null when `slug` is no alias on that route. */
 export async function findAlias(env: Neo4jEnv, route: string, slug: string): Promise<{ label: string; slug: string } | null> {
   const [row] = await runCypher<{ label: string; slug: string }>(env, `
