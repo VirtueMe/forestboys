@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import { readQuery } from './useNeo4j.ts'
 import { audienceFor, cacheState, type Audience } from './cacheFreshness.ts'
 import { currentRole, ensureUser } from './useAuth.ts'
-import type { IdbLocation, IdbStation, IdbPerson, IdbEvent, IdbTransport, IdbOutline, IdbCache, SavedPosition, SavedMapState } from '../types/idb.ts'
+import type { EntityState, IdbLocation, IdbStation, IdbPerson, IdbEvent, IdbTransport, IdbOutline, IdbCache, SavedPosition, SavedMapState } from '../types/idb.ts'
 
 interface MilorgDB extends DBSchema {
   cache: {
@@ -26,9 +26,9 @@ const STORE = 'cache' as const
 // The cached lists are kept per audience (#381): an editor's hold drafts, a visitor's do not. The key bumped when
 // they were split. v19 was one list for everyone, written by whoever opened the app: an editor's device may hold
 // drafts in it, so it is deleted, not read.
-const CACHE_KEY_PREFIX = 'v20-audience'
+const CACHE_KEY_PREFIX = 'v21-audience'
 const cacheKeyFor = (audience: Audience) => `${CACHE_KEY_PREFIX}:${audience}`
-const OLD_CACHE_KEYS = ['v19-station-names']
+const OLD_CACHE_KEYS = ['v19-station-names', 'v20-audience:editor', 'v20-audience:visitor']
 
 // Store the Promise, not the resolved value — safe against concurrent callers.
 // Reset to null on rejection so the next caller can retry.
@@ -123,6 +123,7 @@ interface IncidentRow {
   date: string | null
   organization: string | null
   district: string | null
+  state?: EntityState
 }
 
 /** Neo4j returns null for a missing value; the cache's shapes use optional fields. */
@@ -130,6 +131,7 @@ function toIdbEvent(e: IncidentRow): IdbEvent {
   return {
     _id: e._id, title: e.title, slug: e.slug,
     date: e.date ?? undefined, organization: e.organization ?? undefined, district: e.district ?? undefined,
+    state: e.state,
   }
 }
 
@@ -150,10 +152,10 @@ async function buildCache(): Promise<IdbCache> {
     rawLocations, rawStations, rawPeople, rawTransport,
     rawEvents, rawOrgs, rawDistricts,
   ] = await Promise.all([
-    readQuery<{ _id: string; slug: string; title: string; lat: number; lng: number; events: IncidentRow[] }>('sitecache.locations'),
-    readQuery<{ _id: string; slug: string; title: string; type: string | null; names: string[]; lat: number; lng: number; events: IncidentRow[] }>('sitecache.stations'),
-    readQuery<{ _id: string; slug: string; name: string; secretName: string | null; home: string | null; birthYear: number | null; events: IncidentRow[] }>('sitecache.people'),
-    readQuery<{ _id: string; slug: string; name: string; type: string | null; unit: string | null; regser: string | null; reserve: string | null; events: IncidentRow[] }>('sitecache.transport'),
+    readQuery<{ _id: string; state?: EntityState; slug: string; title: string; lat: number; lng: number; events: IncidentRow[] }>('sitecache.locations'),
+    readQuery<{ _id: string; state?: EntityState; slug: string; title: string; type: string | null; names: string[]; lat: number; lng: number; events: IncidentRow[] }>('sitecache.stations'),
+    readQuery<{ _id: string; state?: EntityState; slug: string; name: string; secretName: string | null; home: string | null; birthYear: number | null; events: IncidentRow[] }>('sitecache.people'),
+    readQuery<{ _id: string; state?: EntityState; slug: string; name: string; type: string | null; unit: string | null; regser: string | null; reserve: string | null; events: IncidentRow[] }>('sitecache.transport'),
     // Lean events — for the global event list (timeline, filters, etc.).
     readQuery<IncidentRow>('sitecache.events'),
     readQuery<{ name: string; color: string | null }>('sitecache.orgColors'),
@@ -172,6 +174,7 @@ async function buildCache(): Promise<IdbCache> {
     organization: e.organization ?? undefined,
     district: e.district ?? undefined,
     thumbnailUrl: undefined,
+    state: e.state,
   }))
 
   return {
@@ -180,7 +183,7 @@ async function buildCache(): Promise<IdbCache> {
     locations: rawLocations
       .filter(l => isValidCoord(l.lat, l.lng))
       .map((l): IdbLocation => ({
-        _id: l._id, title: l.title, slug: l.slug,
+        _id: l._id, state: l.state, title: l.title, slug: l.slug,
         lat: l.lat, lng: l.lng,
         events: l.events.map(toIdbEvent),
         organizations: [...new Set(l.events.map(e => e.organization).filter((x): x is string => Boolean(x)))],
@@ -189,13 +192,13 @@ async function buildCache(): Promise<IdbCache> {
     stations: rawStations
       .filter(s => isValidCoord(s.lat, s.lng))
       .map((s): IdbStation => ({
-        _id: s._id, title: s.title, slug: s.slug, type: s.type ?? undefined,
+        _id: s._id, state: s.state, title: s.title, slug: s.slug, type: s.type ?? undefined,
         names: s.names?.length ? s.names : undefined,
         lat: s.lat, lng: s.lng,
         events: s.events.map(toIdbEvent),
       })),
     people: rawPeople.map(p => ({
-      _id: p._id, name: p.name, slug: p.slug,
+      _id: p._id, state: p.state, name: p.name, slug: p.slug,
       secretName: p.secretName ?? undefined,
       home: p.home ?? undefined,
       birthYear: p.birthYear ?? undefined,
@@ -206,7 +209,7 @@ async function buildCache(): Promise<IdbCache> {
     events,
     transport: rawTransport
       .map(t => ({
-        _id: t._id, name: t.name, slug: t.slug, type: t.type ?? undefined,
+        _id: t._id, state: t.state, name: t.name, slug: t.slug, type: t.type ?? undefined,
         unit: t.unit ?? undefined,
         regser: t.regser ?? undefined,
         reserve: t.reserve ?? undefined,

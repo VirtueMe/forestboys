@@ -19,7 +19,7 @@
       />
       <PersonRanksPreview v-if="person.type === 'soldier'" :known="knownRank" :history="rankHistory" />
 
-      <AdminViewTabs v-model="mode" :proposal-count="bundlesPanel.openBundles.value.length" />
+      <AdminViewTabs v-model="mode" kind="person" :proposal-count="bundlesPanel.openBundles.value.length" />
 
       <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
         <BundleReviewPanel

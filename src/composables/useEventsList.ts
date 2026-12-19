@@ -10,7 +10,7 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
-import type { IdbEvent, IdbEventDetail } from '../types/idb.ts'
+import type { EntityState, IdbEvent, IdbEventDetail } from '../types/idb.ts'
 
 interface EventRow {
   slug:         string
@@ -19,6 +19,7 @@ interface EventRow {
   organization: string | null
   district:     string | null
   thumbnailUrl: string | null
+  state?:       EntityState
 }
 
 export function useEventsList() {
@@ -41,6 +42,7 @@ export function useEventsList() {
           organization: r.organization ?? undefined,
           district:     r.district     ?? undefined,
           thumbnailUrl: r.thumbnailUrl ?? undefined,
+          state:        r.state,
         }))
       loaded.value = true
     } finally {

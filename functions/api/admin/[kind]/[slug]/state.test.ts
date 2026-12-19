@@ -1,0 +1,59 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('~/_lib/require-editor.ts', () => ({ requireEditor: vi.fn(() => Promise.resolve({ id: 'u', role: 'editor' })) }))
+vi.mock('~/_lib/neo4j.ts', () => ({ runCypher: vi.fn() }))
+
+const { requireEditor } = await import('~/_lib/require-editor.ts')
+const { runCypher } = await import('~/_lib/neo4j.ts')
+const route = await import('./state.ts')
+
+type Ctx = (c: never) => Promise<Response>
+const put = (kind: string, slug: string, body: unknown) =>
+  (route.onRequestPut as unknown as Ctx)({
+    request: new Request('https://x/api', { method: 'PUT', body: typeof body === 'string' ? body : JSON.stringify(body) }),
+    env: {}, params: { kind, slug },
+  } as never)
+
+beforeEach(() => {
+  vi.mocked(runCypher).mockReset()
+  vi.mocked(runCypher).mockImplementation((_e, _q, p) => Promise.resolve([{ state: (p as { state: string }).state }]))
+})
+
+describe('PUT /api/admin/<kind>/<slug>/state', () => {
+  it('publishes and unpublishes', async () => {
+    for (const state of ['published', 'draft']) {
+      const res = await put('person', 'berit', { state })
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({ ok: true, state })
+    }
+    expect(vi.mocked(runCypher).mock.calls[0][2]).toEqual({ slug: 'berit', state: 'published' })
+  })
+
+  it('an event is an Operation or an Incident', async () => {
+    await put('event', 'x', { state: 'draft' })
+    expect(vi.mocked(runCypher).mock.calls[0][1]).toContain('`Operation`|`Incident`')
+  })
+
+  it('refuses a visitor', async () => {
+    vi.mocked(requireEditor).mockResolvedValueOnce(new Response('{}', { status: 403 }))
+    expect((await put('person', 'berit', { state: 'draft' })).status).toBe(403)
+    expect(runCypher).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['an unknown kind',  'source', 'berit', { state: 'draft' }],
+    ['a kind from the prototype chain', 'constructor', 'berit', { state: 'draft' }],
+    ['a bad slug',       'person', 'Be rit', { state: 'draft' }],
+    ['a bad state',      'person', 'berit', { state: 'archived' }],
+    ['no state',         'person', 'berit', {}],
+    ['a body that is not JSON', 'person', 'berit', 'nope'],
+  ])('refuses %s', async (_n, kind, slug, body) => {
+    expect((await put(kind, slug, body)).status).toBe(400)
+    expect(runCypher).not.toHaveBeenCalled()
+  })
+
+  it('answers 404 when there is no such entity', async () => {
+    vi.mocked(runCypher).mockResolvedValue([])
+    expect((await put('person', 'nobody', { state: 'draft' })).status).toBe(404)
+  })
+})

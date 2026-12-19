@@ -6,8 +6,35 @@
  */
 
 import { defineQueries } from './define.ts'
+import { STATE_KIND_LABELS, STATE_LABELS } from '../_lib/entity-state.ts'
+
+const KINDS = Object.keys(STATE_KIND_LABELS)
+const linkedLabels = STATE_LABELS.map(l => `'${l}'`).join(', ')
+
+/** One branch per kind: a label cannot be a parameter, so `$kind` picks the branch (the label list is fixed, never input). */
+const perKind = (body: (labels: string) => string) =>
+  Object.entries(STATE_KIND_LABELS)
+    .map(([kind, labels]) => `MATCH (e:${labels} {slug: $slug}) WHERE $kind = '${kind}'\n${body(labels)}`)
+    .join('\nUNION ALL\n')
 
 export const adminQueries = defineQueries('admin', {
+  // The state of the entity an edit header shows (#373); a node without `state` is published (docs/SCHEMA.md).
+  entityState: {
+    access: 'editor',
+    params: { kind: { enum: KINDS }, slug: 'string' },
+    cypher: perKind(() => `RETURN coalesce(e.state, 'published') AS state`),
+  },
+  // How many published entities link straight to this one: what a visitor stops seeing when it is unpublished (#373).
+  entityLinkedFrom: {
+    access: 'editor',
+    params: { kind: { enum: KINDS }, slug: 'string' },
+    cypher: `CALL {
+${perKind(() => `MATCH (e)--(m)
+WHERE m <> e AND any(l IN labels(m) WHERE l IN [${linkedLabels}]) AND coalesce(m.state, 'published') = 'published'
+RETURN count(DISTINCT m) AS linked`)}
+}
+RETURN sum(linked) AS linked`,
+  },
   eventDistricts: {
     access: 'editor',
     params: { slug: 'string' },

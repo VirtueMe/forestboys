@@ -22,7 +22,8 @@ export const eventlistQueries = defineQueries('eventlist', {
              e.date AS date,
              org.canonicalName AS organization,
              dist.canonicalName AS district,
-             firstImg.url AS thumbnailUrl
+             firstImg.url AS thumbnailUrl,
+             coalesce(e.state, 'published') AS state
       ORDER BY e.date ASC, title ASC`,
   },
 })

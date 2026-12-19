@@ -80,6 +80,7 @@
             :tags="itemTags(item)"
             :thumb="itemThumb(item)"
             :accent-color="itemAccent(item)"
+            :draft="item.state === 'draft'"
             @select="selectItem(item)"
           />
         </template>

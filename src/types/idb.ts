@@ -1,5 +1,10 @@
+/** Whether visitors see an entity (docs/SCHEMA.md, Publication state). Absent counts as published. */
+export type EntityState = 'draft' | 'published'
+
 export interface IdbEvent {
   _id: string
+  /** `draft` only for an editor's list; absent counts as published (#373). */
+  state?: EntityState
   title: string
   slug: string
   date?: string
@@ -22,6 +27,7 @@ export interface IdbLink {
 
 export interface IdbLocation {
   _id: string
+  state?: EntityState
   title: string
   slug: string
   lat: number
@@ -41,6 +47,7 @@ export interface IdbLocation {
 
 export interface IdbStation {
   _id: string
+  state?: EntityState
   title: string
   slug: string
   type?: string
@@ -60,6 +67,7 @@ export interface IdbStation {
 
 export interface IdbPerson {
   _id: string
+  state?: EntityState
   name: string
   slug: string
   secretName?: string
@@ -91,6 +99,7 @@ export interface IdbOutline {
 
 export interface IdbTransport {
   _id: string
+  state?: EntityState
   name: string
   slug: string
   type?: string
