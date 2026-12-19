@@ -58,11 +58,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onActivated, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useLocationCache } from '../composables/useLocationCache.ts'
 
-const { outlines, loading, init } = useLocationCache()
+const { outlines, loading, init, refreshIfStale } = useLocationCache()
+
+// Kept alive: a draft made or edited elsewhere shows when the list is shown again, not only after a reload.
+onActivated(() => { void refreshIfStale() })
 
 onMounted(async () => {
   await init()

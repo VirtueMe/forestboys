@@ -90,7 +90,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onActivated, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import AppMap from '../components/AppMap.vue'
 import AppDrawer from '../components/AppDrawer.vue'
@@ -113,7 +113,7 @@ type MapItem = IdbLocation | IdbStation
 
 const router = useRouter()
 const route = useRoute()
-const { locations, stations, people, orgColors, districtColors, loading, init } = useLocationCache()
+const { locations, stations, people, orgColors, districtColors, loading, init, refreshIfStale } = useLocationCache()
 const { position, denied, init: geoInit, request: geoRequest } = useGeolocation()
 const mapRef = ref<InstanceType<typeof AppMap> | null>(null)
 const drawerRef = ref<InstanceType<typeof AppDrawer> | null>(null)
@@ -418,6 +418,9 @@ watch(denied, isDenied => {
   centred.value = true
   mapRef.value?.fitLocations()
 })
+
+// Kept alive: a draft made or edited elsewhere shows when the list is shown again, not only after a reload.
+onActivated(() => { void refreshIfStale() })
 
 onMounted(async () => {
   // ── Priority chain ─────────────────────────────────────────────────────

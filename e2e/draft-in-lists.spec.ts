@@ -65,3 +65,34 @@ test('a visitor has no status filter', async ({ page }) => {
   await expect(page.locator('.entry-row')).toHaveCount(3)
   await expect(page.getByTestId('draft-filter')).toHaveCount(0)
 })
+
+// A list stays mounted when the reader goes to another page (keep-alive), so a write made elsewhere (a duplicate, a new
+// draft) has to be read again when the list is shown, not only after a reload (#375).
+test('the registre reads again after an admin write made on another page', async ({ page }) => {
+  let reads = 0
+  await stubRegistre(page, 'admin')
+  await page.route('**/api/neo4j/read', route => {
+    const { name } = route.request().postDataJSON() as { name: string }
+    if (name !== 'registre.people') return route.fallback()
+    reads++
+    const rows = [{ name: 'Anna Utkast', slug: 'anna-utkast', state: 'draft' }]
+    if (reads > 1) rows.push({ name: 'Kopi Av Anna', slug: 'kopi-av-anna', state: 'draft' })
+    return route.fulfill({ json: { rows } })
+  })
+  await page.route('**/api/admin/person/anna-utkast/duplicate', route => route.fulfill({ json: { ok: true, slug: 'kopi-av-anna' } }))
+  await page.goto('/registre')
+  await expect(page.locator('.entry-row', { hasText: 'Anna Utkast' })).toBeVisible()
+  await expect(page.locator('.entry-row', { hasText: 'Kopi Av Anna' })).toHaveCount(0)
+
+  await page.locator('a[href="/about"]').first().click()
+  await expect(page).toHaveURL(/\/about$/)
+  // The write goes through the app's own fetch helper, as the Dupliser button's does.
+  await page.evaluate(async () => {
+    const path = '/src/composables/useAuth.ts'
+    const { authFetch } = await import(/* @vite-ignore */ path) as { authFetch: typeof fetch }
+    await authFetch('/api/admin/person/anna-utkast/duplicate', { method: 'POST', body: '{}' })
+  })
+  await page.locator('a[href="/registre"]').first().click()
+  await expect(page.locator('.entry-row', { hasText: 'Kopi Av Anna' })).toBeVisible()
+  expect(reads).toBe(2)
+})

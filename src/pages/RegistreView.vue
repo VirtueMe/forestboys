@@ -76,10 +76,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onActivated, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { readQuery } from '../composables/useNeo4j.ts'
 import { useAuth } from '../composables/useAuth.ts'
+import { lastAdminWriteAt } from '../composables/cacheFreshness.ts'
 import CustomSelect from '../components/CustomSelect.vue'
 import type { EntityState } from '../types/idb.ts'
 import DraftBadge from '../components/DraftBadge.vue'
@@ -106,8 +107,12 @@ const neoTransport    = ref<NeoRow[]>([])
 const neoInformasjon  = ref<NeoRow[]>([])
 const loading         = ref(true)
 
-onMounted(async () => {
+// When the lists were read. The page is kept alive, so an admin write since then (a new draft, an edit) is read again when it is shown.
+let loadedAt = 0
+
+async function load() {
   try {
+    loadedAt = Date.now()
     const [orgs, units, stations, locations, people, transport, articles, operations, equipment, sources, outlines] = await Promise.all([
       // Top-level Organizations only (sub-orgs surfaced via PART_OF* on demand).
       readQuery<NeoRow>('registre.organizations'),
@@ -140,6 +145,12 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+}
+
+onActivated(() => { if (loadedAt && lastAdminWriteAt() > loadedAt) void load() })
+
+onMounted(async () => {
+  await load()
   if (containerRef.value) {
     ro = new ResizeObserver(entries => {
       containerHeight.value = entries[0].contentRect.height
