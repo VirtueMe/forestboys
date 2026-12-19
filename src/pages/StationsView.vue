@@ -60,15 +60,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onActivated, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useLocationCache } from '../composables/useLocationCache.ts'
 import { useDraftFilter } from '../composables/useDraftFilter.ts'
 import DraftFilter from '../components/DraftFilter.vue'
 import { aliasHint, matchingName } from '../utils/stationNames.ts'
 
-const { stations, loading, init } = useLocationCache()
+const { stations, loading, init, refreshIfStale } = useLocationCache()
 const drafts = useDraftFilter()
+
+// Kept alive: a draft made or edited elsewhere shows when the list is shown again, not only after a reload.
+onActivated(() => { void refreshIfStale() })
 
 onMounted(async () => {
   await init()

@@ -27,6 +27,7 @@
       <span v-if="proposalRunning" class="tab-spinner" aria-label="Forslag jobber" title="Forslag jobber">⏳</span>
     </button>
     <PublishControl v-if="kind && entitySlug" :kind="kind" :slug="entitySlug" />
+    <DuplicateButton v-if="kind && entitySlug" :kind="kind" :slug="entitySlug" @duplicated="emit('update:modelValue', 'edit')" />
   </div>
 </template>
 
@@ -36,6 +37,7 @@ import { useAuth } from '@/composables/useAuth.ts'
 import { ProposalPreviewKey } from '@/composables/proposalDataInjection.ts'
 import { useDetailSlug } from '@/composables/useDetailSlug.ts'
 import PublishControl from '@/components/PublishControl.vue'
+import DuplicateButton from '@/components/DuplicateButton.vue'
 
 export type AdminViewMode = 'preview' | 'edit' | 'proposals'
 

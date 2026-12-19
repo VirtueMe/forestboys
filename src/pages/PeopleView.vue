@@ -76,12 +76,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onActivated, onUnmounted } from 'vue'
 import { useLocationCache } from '../composables/useLocationCache.ts'
 import { useDraftFilter } from '../composables/useDraftFilter.ts'
 import DraftFilter from '../components/DraftFilter.vue'
 
-const { people, loading, init } = useLocationCache()
+const { people, loading, init, refreshIfStale } = useLocationCache()
 const drafts = useDraftFilter()
 
 const query = ref('')
@@ -140,6 +140,9 @@ function fmt(n: number): string {
 }
 
 let ro: ResizeObserver | null = null
+
+// Kept alive: a draft made or edited elsewhere shows when the list is shown again, not only after a reload.
+onActivated(() => { void refreshIfStale() })
 
 onMounted(async () => {
   if (containerRef.value) {

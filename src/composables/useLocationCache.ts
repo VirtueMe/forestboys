@@ -1,7 +1,7 @@
 import { openDB, type IDBPDatabase, type DBSchema } from 'idb'
 import { ref, watch } from 'vue'
 import { readQuery } from './useNeo4j.ts'
-import { audienceFor, cacheState, type Audience } from './cacheFreshness.ts'
+import { audienceFor, cacheState, lastAdminWriteAt, type Audience } from './cacheFreshness.ts'
 import { currentRole, ensureUser } from './useAuth.ts'
 import type { EntityState, IdbLocation, IdbStation, IdbPerson, IdbEvent, IdbTransport, IdbOutline, IdbCache, SavedPosition, SavedMapState } from '../types/idb.ts'
 
@@ -258,6 +258,15 @@ export function useLocationCache() {
     outlines.value  = data.outlines ?? []
     orgColors.value = data.orgColors ?? {}
     districtColors.value = data.districtColors ?? {}
+    appliedAt = Date.now()
+  }
+
+  // When the lists on screen were last set. A view kept alive does not mount again, so it asks `refreshIfStale` when it is shown.
+  let appliedAt = 0
+
+  /** A view that is kept alive calls this when it is shown again: an admin write since the lists were set (a new draft, an edit) means fetching them again. */
+  async function refreshIfStale() {
+    if (loadedAudience && lastAdminWriteAt() > appliedAt) await init()
   }
 
   // The audience the lists on screen were fetched for; null until init knows the role.
@@ -343,5 +352,5 @@ export function useLocationCache() {
     }
   })
 
-  return { locations, stations, people, events, transport, outlines, orgColors, districtColors, loading, error, init }
+  return { locations, stations, people, events, transport, outlines, orgColors, districtColors, loading, error, init, refreshIfStale }
 }

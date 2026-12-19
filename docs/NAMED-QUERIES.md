@@ -6,6 +6,8 @@ draft/published epic #376. **Built for `source.*`, `article.*`, `person.*`, `uni
 
 Publish and unpublish (#373): `admin.entityState` and `admin.entityLinkedFrom` (editor only, one branch per kind) feed the badge and the confirmation in the edit header; the write is `PUT /api/admin/<kind>/<slug>/state`.
 
+Duplicate (#375) is a write, not a read: `POST /api/admin/<kind>/<slug>/duplicate` (`functions/_lib/duplicate.ts`) makes a `draft` of the same kind with the original's scalar properties and `HAS_CONTENT` sections. It does not copy relations, images or source links (`CITES`, `SOURCED_FROM`), nor `slug`, `sanityId`, the Sanity bookkeeping (`*_sha`, `*_graphSha`, `sanityUpdatedAt`) or the claim provenance (`*_sourceRef`, `*_state`), which describe the original's history in the archive. The copy's name (`canonicalName`, or `codeName` for an event) gets « (kopi)» and its slug is made from that name, the first free of `x`, `x-2`, …; a slug in the body is used as given or refused with 409. Admins only, like the create endpoints. The edit header's *Dupliser* button calls it and opens the copy in edit mode.
+
 ---
 
 ## Why
