@@ -36,7 +36,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
     if (claim === 'live')  return json({ error: `Slug finnes allerede for en informasjonsside: ${slug}` }, 409)
     if (claim === 'alias') return json({ error: aliasTakenMessage(slug) }, 409)
 
-    await runCypher(env, `CREATE (o:Outline {slug: $slug, canonicalName: $name})`, { slug, name })
+    await runCypher(env, `CREATE (o:Outline {slug: $slug, canonicalName: $name, state: 'draft'})`, { slug, name })
     waitUntil(invalidateSitemap(env))
     return json({ ok: true, slug })
   } catch (e) {

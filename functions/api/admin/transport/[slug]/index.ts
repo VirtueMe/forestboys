@@ -58,6 +58,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
     await runCypher(env, `
       CREATE (t:Transport {
         slug:          $slug,
+        state:         'draft',
         canonicalName: $canonicalName,
         type:          $type,
         kind:          $kind

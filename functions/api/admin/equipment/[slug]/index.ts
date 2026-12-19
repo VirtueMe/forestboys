@@ -82,7 +82,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
     if (hit?.exists) return json({ error: `Slug finnes allerede for utstyr: ${slug}` }, 409)
     if (await aliasTaken(env, 'EquipmentType', slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
-    await runCypher(env, `CREATE (e:EquipmentType {slug: $slug}) SET e += $props`, { slug, props: fields })
+    await runCypher(env, `CREATE (e:EquipmentType {slug: $slug, state: 'draft'}) SET e += $props`, { slug, props: fields })
     waitUntil(invalidateSitemap(env))
     return json({ ok: true, slug })
   } catch (e) {

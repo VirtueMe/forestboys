@@ -211,7 +211,7 @@ as their owner: `Description`, the sections and cards under it, `Name`, `SlugAli
 | Value       | Who sees it                      | How an entity gets it |
 |-------------|----------------------------------|-----------------------|
 | `published` | everyone                         | the migration for what exists; the Sanity sync for what it creates; an editor or admin publishing it |
-| `draft`     | editors and admins, not visitors | an accepted proposal bundle for what it creates; an editor or admin unpublishing it (the entity leaves the public view, its edits stay as they are, with no separate copy); a duplicate (#375) |
+| `draft`     | editors and admins, not visitors | an accepted proposal bundle for what it creates; an editor or admin unpublishing it (the entity leaves the public view, its edits stay as they are, with no separate copy); a duplicate (#375); an entity made in the editor at `/<kind>/new` (#513) |
 
 - **A node without `state` counts as `published`.** The server reads `coalesce(n.state, 'published')`, so the rule is safe
   before the migration has run and for a kind the migration missed.
@@ -934,4 +934,4 @@ These edges accept any first-citizen target — readers MUST verify the label in
 6. **`Event` → `Incident` consolidation.** Both labels coexist; the legacy `Event` import is read-only.
 7. **Outline ingestion for documentary outlines.** Lift `description` to `HAS_CONTENT`, `gallery` to `HAS_IMAGE`, `links` to `REFERENCED_IN`, `people` to `MENTIONS`. The `Outline` node currently carries the legacy properties verbatim.
 8. **`Transport.type` (free text) → `OF_CLASS` (`VesselClass` node).** *Not planned any more: #458 added `Transport.kind` (aircraft or vessel), guessed once from `type`, and left `type` as it is.* Build the one-shot mapping table from observed `type` strings (`Bomber`, `MTB`, `Fishing boat`, …) to canonical class slugs from the seed taxonomy, run it once, then drop the property. Editor must reject unmapped vessel classes — Jan adds new ones via admin instead of free-texting.
-9. **The state of an entity made in the editor (`/<kind>/new`).** The epic names only bundles and duplicates as drafts. Until it is decided, an entity made there is `published`, as today.
+9. ~~**The state of an entity made in the editor (`/<kind>/new`).**~~ Decided (#513): every kind with a `/<kind>/new` (Person, Unit, Organization, Station, Transport, Location, EquipmentType, Outline, Operation, Incident) is created as `draft`, so an editor can write the whole entry and press *Publiser* when it is ready. See *Publication state*.
