@@ -161,6 +161,12 @@ The app uses `createWebHistory`. There is no `404.html`: Cloudflare Pages answer
 `/events/:slug`, `/map/:slug`): 200 when the slug is in the list of pages that exist, 404 when it is not (the app still
 renders `NotFoundView`), and 200 when there is no list. The same list is `/sitemap.txt`. See `functions/_lib/sitemap.ts`.
 
+A **draft** is not in the list (#374), so its address answers 404 to everyone, a visitor and an editor alike, and `/sitemap.txt` and the
+redirects leave it out: an old address that leads to a draft is not listed either. An editor still sees the page, because the app
+renders it from the same `index.html` and asks the server for drafts. Publishing and unpublishing rebuild the list
+(`PUT /api/admin/<kind>/<slug>/state`), and so does the daily age limit; a draft made in the editor or accepted from a bundle
+is not in it until it is published.
+
 An unknown slug that is the old address of a renamed page (a `SlugAlias`, docs/SCHEMA.md; #96) is a **302** to the page,
 not a 404: `/person/old/medlemmer` → `/person/new/medlemmer`, keeping the prefix the reader used (`/location/` stays
 `/location/`), the rest of the path and the query. The middleware reads the old addresses from the same KV list (a line
