@@ -10,6 +10,8 @@
  * Pages Functions.
  */
 
+import { bearerHeader } from './authToken.ts'
+
 /**
  * A named query (functions/_queries/): the server owns the Cypher and decides from the
  * session what the request may see, drafts included. Docs: docs/NAMED-QUERIES.md.
@@ -18,9 +20,11 @@ export async function readQuery<T = Record<string, unknown>>(
   name: string,
   params: Record<string, unknown> = {},
 ): Promise<T[]> {
+  // The bearer token goes along: a direct login is a token and no cookie, and without it the server reads the
+  // request as a visitor's and refuses an editor-only query with «Not authenticated».
   const res = await fetch('/api/neo4j/read', {
     method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...bearerHeader() },
     body:    JSON.stringify({ name, params }),
   })
   const body = await res.json().catch(() => ({})) as { rows?: T[]; error?: string }
