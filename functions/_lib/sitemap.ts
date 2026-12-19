@@ -110,10 +110,16 @@ async function aliasLines(env: Neo4jEnv): Promise<string[]> {
 export async function buildSitemap(env: SitemapEnv): Promise<Sitemap> {
   if (!env.SITEMAP) throw new Error('SITEMAP KV binding missing')
   if (!env.NEO4J_URI || !env.NEO4J_USERNAME || !env.NEO4J_PASSWORD) throw new Error('Neo4j is not configured')
+  const startedAt = Date.now()
   const paths = [...new Set([...STATIC_ROUTES, ...await entityPaths(env as Neo4jEnv)])].sort()
   const aliases = (await aliasLines(env as Neo4jEnv)).sort()
-  await env.SITEMAP.put(SITEMAP_KEY, [...paths, ...aliases].join('\n'), { metadata: { builtAt: Date.now() } })
-  return parse([...paths, ...aliases].join('\n'))
+  const value = [...paths, ...aliases].join('\n')
+  // Two rebuilds can overlap (publish, then unpublish): the one that read the graph first must not write last. A list stored
+  // after this one began is newer, so it stays. Not atomic (KV is not), but it closes the common case.
+  const stored = await env.SITEMAP.getWithMetadata<{ builtAt?: number }>(SITEMAP_KEY)
+  if ((stored.metadata?.builtAt ?? 0) > startedAt) return parse(stored.value ?? value)
+  await env.SITEMAP.put(SITEMAP_KEY, value, { metadata: { builtAt: startedAt } })
+  return parse(value)
 }
 
 /** Called by every write that changes the set of URLs; pass it to `waitUntil` so the response is not delayed. */
@@ -123,7 +129,7 @@ export async function invalidateSitemap(env: SitemapEnv): Promise<void> {
 
 /** True when applying these bundle ops adds, removes or renames a page. */
 export function opsChangeUrls(ops: { op: string; props?: object }[]): boolean {
-  return ops.some(o => o.op === 'create-entity' || o.op === 'delete-entity' || (o.op === 'set-props' && !!o.props && 'slug' in o.props))
+  return ops.some(o => o.op === 'create-entity' || o.op === 'delete-entity' || (o.op === 'set-props' && !!o.props && ('slug' in o.props || 'state' in o.props)))
 }
 
 export interface Sitemap {

@@ -154,7 +154,7 @@ describe.skipIf(!ENABLED)('slug rename, against the local Neo4j', () => {
     expect(await aliasRedirect(`/events/${P}old`)).toBeNull()                           // live: not an alias
 
     let stored = ''
-    const kv = { put: (_k: string, v: string) => { stored = v; return Promise.resolve() } } as unknown as KVNamespace
+    const kv = { put: (_k: string, v: string) => { stored = v; return Promise.resolve() }, getWithMetadata: () => Promise.resolve({ value: null, metadata: null }) } as unknown as KVNamespace
     const sm = await buildSitemap({ ...env, SITEMAP: kv })
     expect(sm.aliases.get(`/events/${P}newer`)).toBe(`/events/${P}old`)
     expect(sm.known.has(`/events/${P}old`)).toBe(true)

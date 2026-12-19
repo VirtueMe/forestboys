@@ -71,6 +71,9 @@ describe('opsChangeUrls', () => {
     expect(opsChangeUrls([{ op: 'add-edge' }, { op: 'delete-entity' }])).toBe(true)
     expect(opsChangeUrls([{ op: 'set-props', props: { slug: { from: 'a', to: 'b' } } }])).toBe(true)
   })
+  it('is true for a change of state, which moves a page in or out of the list (#374)', () => {
+    expect(opsChangeUrls([{ op: 'set-props', props: { state: { from: 'draft', to: 'published' } } }])).toBe(true)
+  })
   it('is false for edits that leave the set of URLs alone', () => {
     expect(opsChangeUrls([{ op: 'modify-block' }, { op: 'set-kind' }, { op: 'obsolete-outline' }])).toBe(false)
     expect(opsChangeUrls([{ op: 'set-props', props: { date: { from: null, to: '1944' } } }])).toBe(false)
