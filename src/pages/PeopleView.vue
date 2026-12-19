@@ -11,6 +11,7 @@
         autocorrect="off"
         spellcheck="false"
       />
+      <DraftFilter class="draft-row" />
     </div>
 
     <!-- Virtual scroll container -->
@@ -23,8 +24,8 @@
       <div v-if="loading" class="status">Laster personer…</div>
 
       <!-- No results -->
-      <div v-else-if="filteredPeople.length === 0 && query.length >= 2" class="status">
-        Ingen treff for «{{ query }}»
+      <div v-else-if="filteredPeople.length === 0 && (query.length >= 2 || drafts.narrowing.value)" class="status">
+        <template v-if="query.length >= 2">Ingen treff for «{{ query }}»</template><template v-else>Ingen treff.</template>
       </div>
 
       <!-- Virtual list -->
@@ -66,7 +67,7 @@
 
     <!-- Count bar -->
     <div class="count-bar">
-      <span v-if="query.length >= 2">
+      <span v-if="query.length >= 2 || drafts.narrowing.value">
         Viser {{ fmt(filteredPeople.length) }} av {{ fmt(sortedPeople.length) }} personer
       </span>
       <span v-else>Viser {{ fmt(sortedPeople.length) }} personer</span>
@@ -77,8 +78,11 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useLocationCache } from '../composables/useLocationCache.ts'
+import { useDraftFilter } from '../composables/useDraftFilter.ts'
+import DraftFilter from '../components/DraftFilter.vue'
 
 const { people, loading, init } = useLocationCache()
+const drafts = useDraftFilter()
 
 const query = ref('')
 const scrollTop = ref(0)
@@ -93,9 +97,10 @@ const sortedPeople = computed(() =>
 )
 
 const filteredPeople = computed(() => {
-  if (query.value.length < 2) return sortedPeople.value
+  const listed = drafts.apply(sortedPeople.value)
+  if (query.value.length < 2) return listed
   const tokens = query.value.toLowerCase().split(/\s+/).filter(Boolean)
-  return sortedPeople.value.filter(p => {
+  return listed.filter(p => {
     const words = `${p.name} ${p.secretName ?? ''}`.toLowerCase().split(/\s+/).filter(Boolean)
     return tokens.every(t => words.some(w => w.startsWith(t)))
   })
@@ -171,6 +176,8 @@ onUnmounted(() => ro?.disconnect())
   border-bottom: 1px solid var(--rule);
   background: var(--paper-raised);
 }
+
+.draft-row { margin-top: 8px; }
 
 .search-input {
   width: 100%;

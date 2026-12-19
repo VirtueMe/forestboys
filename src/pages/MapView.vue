@@ -95,6 +95,7 @@ import { useRouter, useRoute } from 'vue-router'
 import AppMap from '../components/AppMap.vue'
 import AppDrawer from '../components/AppDrawer.vue'
 import FilterPanel from '../components/FilterPanel.vue'
+import { useDraftFilter } from '../composables/useDraftFilter.ts'
 import ItemCard from '../components/ItemCard.vue'
 import DetailView from '../components/DetailView.vue'
 import type { MapMovePayload, InitialView } from '../components/AppMap.vue'
@@ -150,15 +151,17 @@ const allDistricts = computed(() => {
   return [...set].sort()
 })
 
+const drafts = useDraftFilter()
+
 const filterActive = computed(() =>
-  activeOrgs.value.length > 0 || activeDistricts.value.length > 0 || searchText.value.trim() !== '' ||
+  drafts.narrowing.value || activeOrgs.value.length > 0 || activeDistricts.value.length > 0 || searchText.value.trim() !== '' ||
   !showLocations.value || !showStations.value,
 )
 
 // Filtered data — applied to both map and sidebar
 // Stations have no org/district fields so they pass through those filters
 const filteredLocations = computed(() => {
-  let result = locations.value
+  let result = drafts.apply(locations.value)
   if (activeOrgs.value.length > 0)
     result = result.filter(l => l.organizations?.some(o => activeOrgs.value.includes(o)))
   if (activeDistricts.value.length > 0)
@@ -175,8 +178,9 @@ const filteredLocations = computed(() => {
 
 const filteredStations = computed(() => {
   const q = searchText.value.toLowerCase().trim()
-  if (!q) return stations.value
-  return stations.value.filter(s =>
+  const listed = drafts.apply(stations.value)
+  if (!q) return listed
+  return listed.filter(s =>
     (searchInStations.value && (s.title.toLowerCase().includes(q) || matchingName(q, s.names) !== null)) ||
     (searchInEvents.value && s.events?.some(e => e.title.toLowerCase().includes(q))),
   )
@@ -185,7 +189,7 @@ const filteredStations = computed(() => {
 const filteredPeople = computed(() => {
   const q = searchText.value.toLowerCase().trim()
   if (!q || !searchInPeople.value) return []
-  return people.value.filter(p => p.name.toLowerCase().includes(q))
+  return drafts.apply(people.value).filter(p => p.name.toLowerCase().includes(q))
 })
 
 // Sidebar state driven by map bounds
@@ -285,7 +289,7 @@ function onMoveEnd(move: MapMovePayload) {
 }
 
 // Reset page when filters change or data arrives
-watch([activeOrgs, activeDistricts, searchText], () => drawerRef.value?.resetPage())
+watch([activeOrgs, activeDistricts, searchText, drafts.active], () => drawerRef.value?.resetPage())
 watch([locations, stations], () => { if (lastMove.value) drawerRef.value?.resetPage() })
 
 // Encode chip state in URL whenever it changes
@@ -367,6 +371,7 @@ function resetFilters() {
   searchInPeople.value = true
   showLocations.value = true
   showStations.value = true
+  drafts.reset()
   replaceQuery()
 }
 

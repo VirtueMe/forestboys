@@ -30,6 +30,8 @@
         :multiple="true"
         @update:model-value="setDistricts($event as string[])"
       />
+
+      <DraftFilter />
     </div>
 
     <!-- The link that brought you here named something that does not exist -->
@@ -128,6 +130,7 @@ import { useRoute, useRouter, RouterLink, onBeforeRouteUpdate } from 'vue-router
 import { eventHash, useEventsContext } from '../composables/useEventsContext.ts'
 import EventPanel from '../components/EventPanel.vue'
 import DraftBadge from '../components/DraftBadge.vue'
+import DraftFilter from '../components/DraftFilter.vue'
 import AppModal   from '../components/AppModal.vue'
 import DatePanel  from '../components/DatePanel.vue'
 import CustomSelect from '../components/CustomSelect.vue'
