@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.25.0](https://github.com/VirtueMe/forestboys/compare/v0.24.0...v0.25.0) (2026-12-19)
+
+
+### Features
+
+* **crew:** check a crew role against the transport's kind ([bbc0c26](https://github.com/VirtueMe/forestboys/commit/bbc0c26c1d4cfe6cebe38523d846e72a6951fa15)), refs [#458](https://github.com/VirtueMe/forestboys/issues/458)
+* **editor:** a new entity made in the editor starts as a draft ([#513](https://github.com/VirtueMe/forestboys/issues/513)) ([820290d](https://github.com/VirtueMe/forestboys/commit/820290d65362687c0ed8cef115f59a60f4a92658))
+* **editor:** filter the lists by status: all, drafts or published ([#373](https://github.com/VirtueMe/forestboys/issues/373)) ([e233b84](https://github.com/VirtueMe/forestboys/commit/e233b8460ca492ab01255dadf2ac877f87815dfb))
+* **editor:** publish and unpublish buttons, and drafts marked in lists ([#373](https://github.com/VirtueMe/forestboys/issues/373)) ([4882aea](https://github.com/VirtueMe/forestboys/commit/4882aea2530356c1da9200aec41308e9888fb488))
+* **migrations:** set published on every entity ([#372](https://github.com/VirtueMe/forestboys/issues/372)) ([95d2cd6](https://github.com/VirtueMe/forestboys/commit/95d2cd6674df5323a90c021b80d5537321c48ea0))
+* **proposals:** a bundle creates drafts and cannot set the state ([#372](https://github.com/VirtueMe/forestboys/issues/372)) ([1447558](https://github.com/VirtueMe/forestboys/commit/14475584b5bd51532f6e8798260787a90307b29a))
+* **queries:** lists, registries and start-up caches read by name ([#381](https://github.com/VirtueMe/forestboys/issues/381)) ([2758ba5](https://github.com/VirtueMe/forestboys/commit/2758ba5bd60f3726a4ffed365f016f7849962f7c))
+* **queries:** location, station and outline pages read by name ([#380](https://github.com/VirtueMe/forestboys/issues/380)) ([5a1d7e6](https://github.com/VirtueMe/forestboys/commit/5a1d7e6761d22481df49541b02aa127540fbff41))
+* **queries:** POST /api/neo4j/read runs a named query ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([acb6f09](https://github.com/VirtueMe/forestboys/commit/acb6f09549ec3c68c7ed16ba65b667480d24fe64))
+* **queries:** registry helpers for named queries ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([ec62259](https://github.com/VirtueMe/forestboys/commit/ec6225904d686e6c7e05d0d173fa043616f4e336))
+* **queries:** scalar editors, pickers and admin views read by name ([#384](https://github.com/VirtueMe/forestboys/issues/384)) ([32189d3](https://github.com/VirtueMe/forestboys/commit/32189d3bea1aa8d6e88725c0f11367498bd13d7e))
+* **queries:** source and article queries, readQuery, composables moved ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([eb18806](https://github.com/VirtueMe/forestboys/commit/eb188067b33344773e8ea50e4a04daae3041de53))
+* **queries:** the editor relation strategies read by name ([#383](https://github.com/VirtueMe/forestboys/issues/383)) ([c369a07](https://github.com/VirtueMe/forestboys/commit/c369a074e5ad014ea6b3505792e2f2f4f00291fe))
+* **sync:** the sync creates entities as published and keeps their state ([#372](https://github.com/VirtueMe/forestboys/issues/372)) ([34bf4a6](https://github.com/VirtueMe/forestboys/commit/34bf4a638503f92fe5aacff4dcfb3319af1e8c81))
+* **transport:** list the crew of the events a vessel was used in ([7fce970](https://github.com/VirtueMe/forestboys/commit/7fce9702c3a6a27eed3fcc206aa5003fa4a648d2)), refs [#463](https://github.com/VirtueMe/forestboys/issues/463)
+
+
+### Bug fixes
+
+* **auth:** a direct login's bearer token goes with every named read ([#373](https://github.com/VirtueMe/forestboys/issues/373)) ([173df07](https://github.com/VirtueMe/forestboys/commit/173df079eb708f4758a8d393dcb7b9def6b09986))
+* **bundles:** keep custom metadata when pulling bundles ([5835d82](https://github.com/VirtueMe/forestboys/commit/5835d82c89f41fc0f78776686e958f35670b1b7d)), refs [#453](https://github.com/VirtueMe/forestboys/issues/453)
+
+
+### Refactoring
+
+* **queries:** event, transport and equipment pages read by name ([ab216a5](https://github.com/VirtueMe/forestboys/commit/ab216a538d398befab32089919f985378ffa12ad)), refs [#379](https://github.com/VirtueMe/forestboys/issues/379)
+* **queries:** person, unit and organization pages read by name ([c4e5676](https://github.com/VirtueMe/forestboys/commit/c4e5676c2ca65c9ea85d4fb860643334dcc4d46c)), refs [#378](https://github.com/VirtueMe/forestboys/issues/378)
+* **queries:** remove the free-form neo4j endpoint ([#382](https://github.com/VirtueMe/forestboys/issues/382)) ([56a941c](https://github.com/VirtueMe/forestboys/commit/56a941c2a57b2a337247de0054be49e7198c5b3f))
+* **queries:** the slug resolver, the alias redirect and the event preview read by name ([#507](https://github.com/VirtueMe/forestboys/issues/507)) ([bceaee4](https://github.com/VirtueMe/forestboys/commit/bceaee419c8907dd5039a463beef1e8d598dc9c3))
+
+
+### Documentation
+
+* **queries:** design named queries, the server owns the browser's reads ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([79743db](https://github.com/VirtueMe/forestboys/commit/79743db33379b0bcd23b17de175befa8edc90b98))
+* **queries:** how to add a named query, read path in AGENTS.md ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([58194a3](https://github.com/VirtueMe/forestboys/commit/58194a36fbea9b1b3cd939263ea27f85f93fdff2))
+* **schema:** a relation to a draft is not shown to visitors ([#372](https://github.com/VirtueMe/forestboys/issues/372)) ([415dfdc](https://github.com/VirtueMe/forestboys/commit/415dfdc194233a80b2917005edba8b51e64d4d76))
+* **schema:** publication state, who may publish ([#372](https://github.com/VirtueMe/forestboys/issues/372)) ([e3c5983](https://github.com/VirtueMe/forestboys/commit/e3c598369017778db1e99f9cba2153a327ef95cf))
+
 ## [0.24.0](https://github.com/VirtueMe/forestboys/compare/v0.23.0...v0.24.0) (2026-11-29)
 
 
