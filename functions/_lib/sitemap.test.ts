@@ -20,7 +20,7 @@ describe('entityPath', () => {
   })
   it('treats /location/ as /map/', () => { expect(entityPath('/location/foo')).toBe('/map/foo') })
   it('ignores everything that is not an entity page', () => {
-    for (const p of ['/', '/people', '/api/neo4j/query', '/auth/me', '/admin/users', '/assets/a.js', '/person', '/events']) {
+    for (const p of ['/', '/people', '/api/neo4j/read', '/auth/me', '/admin/users', '/assets/a.js', '/person', '/events']) {
       expect(entityPath(p)).toBeNull()
     }
   })

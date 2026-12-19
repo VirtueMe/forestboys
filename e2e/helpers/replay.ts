@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
-import { describeNamed, describeRequest, recordedKey, namedRequestKey, requestKey, STAND_IN_ADMIN, type PageRecording } from '../../scripts/e2e/replay-key.ts'
+import { describeNamed, recordedKey, namedRequestKey, STAND_IN_ADMIN, type PageRecording } from '../../scripts/e2e/replay-key.ts'
 import { fixturePath, type PageTarget } from '../pages.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..')
@@ -48,12 +48,6 @@ export async function replayPage(page: Page, target: PageTarget, options: Replay
   })
   // The site's name (#153) is not part of a page's content, so it is not recorded: every page gets the defaults.
   await page.route('**/api/site-settings/site', route => route.fulfill({ json: { name: 'Milorg 2 Utforsker', shortName: 'Milorg 2' } }))
-  await page.route('**/api/neo4j/query', route => {
-    const body = route.request().postDataJSON() as { query: string; params?: Record<string, unknown> }
-    const hit = queries.get(requestKey(body.query, body.params))
-    if (!hit) { misses.push(`neo4j: ${describeRequest(body.query, body.params)}`); return route.fulfill({ json: { rows: [] } }) }
-    return route.fulfill({ json: { rows: hit.rows } })
-  })
   await page.route('**/api/neo4j/read', route => {
     const body = route.request().postDataJSON() as { name: string; params?: Record<string, unknown> }
     const hit = queries.get(namedRequestKey(body.name, body.params))

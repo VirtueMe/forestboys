@@ -37,7 +37,7 @@ describe.skipIf(!ENABLED)('slug checks and admin queries, against the local Neo4
     if (!/^(localhost|127\.0\.0\.1|::1)$/.test(host)) throw new Error(`NEO4J_URI points at ${host}: this test only runs against localhost`)
     await cleanup()
     await runCypher(env, `
-      CREATE (:Person {slug: $person, state: 'draft'})
+      CREATE (:Person {slug: $person, state: 'draft', canonicalName: 'Zz Searchable Draft'})
       CREATE (inc:Incident {slug: $inc, state: 'published'})
       CREATE (op:Operation {slug: $op, codeName: 'Zz Code'})
       CREATE (op)-[:IN_DISTRICT]->(:Unit {slug: $unit, canonicalName: 'Zz District', state: 'draft'})
@@ -75,6 +75,11 @@ describe.skipIf(!ENABLED)('slug checks and admin queries, against the local Neo4
   it('an event is named by its code name first', async () => {
     expect(await ask('entityname.operation', { slugs: [s('op'), s('parent')] })).toEqual(
       expect.arrayContaining([{ slug: s('op'), name: 'Zz Code' }, { slug: s('parent'), name: 'Zz Parent' }]))
+  })
+
+  it('the person search of the text editor finds a person by part of the name, drafts too, in name order', async () => {
+    expect(await ask('picker.personSearch', { q: 'ZZ SEARCHABLE' })).toEqual([{ slug: s('p'), name: 'Zz Searchable Draft' }])
+    expect(await ask('picker.personSearch', { q: s('none') })).toEqual([])
   })
 
   it('every other query runs', async () => {

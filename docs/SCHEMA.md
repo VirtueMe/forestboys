@@ -217,7 +217,7 @@ as their owner: `Description`, the sections and cards under it, `Name`, `SlugAli
   before the migration has run and for a kind the migration missed.
 - **Enforced on the server, not in the browser.** A named query (`docs/NAMED-QUERIES.md`) reads `visible('n')`, which
   is `($drafts OR coalesce(n.state, 'published') = 'published')`. The server sets `$drafts` to true for an editor or admin
-  and nothing in a request can change it. The free-form `/api/neo4j/query` enforces nothing, which is why #371 comes first.
+  and nothing in a request can change it. The old free-form `/api/neo4j/query` enforced nothing; it is gone (#382) and answers `410`, so no request can run its own Cypher.
 - **Who may publish and unpublish:** editors and admins (`docs/PROJECT.md`, *User roles*). A visitor never writes.
 - **The sync never overwrites it.** `scripts/sync/` writes `published` on a node it creates and leaves `state` alone on one
   that exists, so a draft made in the graph stays a draft through the nightly run.
