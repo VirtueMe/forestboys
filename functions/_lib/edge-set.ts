@@ -12,9 +12,13 @@
  *   added    new edges get `state: 'verified', sourceRef: 'admin-edit'`
  *
  * One edge per (anchor, target) pair — the lists don't hold duplicates.
+ *
+ * The save is an edit of the anchor and goes through the entity facade (#198): it is logged as `edge:<rel>` in the transaction,
+ * and an anchor that is not there writes nothing (`missing`).
  */
 
-import { runCypherTx, type Neo4jEnv } from './neo4j.ts'
+import type { Neo4jEnv } from './neo4j.ts'
+import { updateEntity, type Actor, type Channel, type UpdateResult } from './entity-facade.ts'
 import { DROP_STRAY_CREW } from './event-crew-cypher.ts'
 
 export interface EdgeSetSpec {
@@ -27,11 +31,13 @@ export interface EdgeSetSpec {
   /** Narrows which targets belong to this list — Cypher on `t`, e.g. `coalesce(t.type, '') <> 'course'`. */
   targetWhere?: string
   items:       { slug: string; props?: Record<string, unknown> }[]
+  actor:       Actor
+  via:         Channel
 }
 
 export const ADMIN_EDGE = { state: 'verified', sourceRef: 'admin-edit' } as const
 
-export async function saveEdgeSet(env: Neo4jEnv, spec: EdgeSetSpec): Promise<void> {
+export async function saveEdgeSet(env: Neo4jEnv, spec: EdgeSetSpec): Promise<UpdateResult> {
   const a = `(a:\`${spec.anchor.label}\` {slug: $anchor})`
   const t = `(t:\`${spec.targetLabel}\`)`
   const edge = spec.direction === 'out' ? `${a}-[r:\`${spec.rel}\`]->${t}` : `${a}<-[r:\`${spec.rel}\`]-${t}`
@@ -39,22 +45,25 @@ export async function saveEdgeSet(env: Neo4jEnv, spec: EdgeSetSpec): Promise<voi
   const merge = spec.direction === 'out' ? `(a)-[r:\`${spec.rel}\`]->(t)` : `(a)<-[r:\`${spec.rel}\`]-(t)`
   const items = spec.items.map(i => ({ slug: i.slug, props: i.props ?? {} }))
 
-  await runCypherTx(env, [
-    {
-      statement:  `MATCH ${edge} WHERE ${where}NOT t.slug IN $slugs DELETE r`,
-      parameters: { anchor: spec.anchor.slug, slugs: items.map(i => i.slug) },
-    },
-    {
-      statement: `
-        MATCH ${a}
-        UNWIND $items AS x
-        MATCH (t:\`${spec.targetLabel}\` {slug: x.slug})${spec.targetWhere ? ` WHERE ${spec.targetWhere}` : ''}
-        MERGE ${merge}
-          ON CREATE SET r = $created, r += x.props
-          ON MATCH  SET r += x.props`,
-      parameters: { anchor: spec.anchor.slug, items, created: ADMIN_EDGE },
-    },
-    // Someone taken off an event's people loses their crew assignments there.
-    ...(spec.rel === 'PARTICIPATED_IN' || spec.rel === 'INVOLVED_IN' ? [{ statement: DROP_STRAY_CREW }] : []),
-  ])
+  return updateEntity(env, {
+    labels: [spec.anchor.label], slug: spec.anchor.slug, actor: spec.actor, via: spec.via, summary: [`edge:${spec.rel}`],
+    extra: [
+      {
+        statement:  `MATCH ${edge} WHERE ${where}NOT t.slug IN $slugs DELETE r`,
+        parameters: { anchor: spec.anchor.slug, slugs: items.map(i => i.slug) },
+      },
+      {
+        statement: `
+          MATCH ${a}
+          UNWIND $items AS x
+          MATCH (t:\`${spec.targetLabel}\` {slug: x.slug})${spec.targetWhere ? ` WHERE ${spec.targetWhere}` : ''}
+          MERGE ${merge}
+            ON CREATE SET r = $created, r += x.props
+            ON MATCH  SET r += x.props`,
+        parameters: { anchor: spec.anchor.slug, items, created: ADMIN_EDGE },
+      },
+      // Someone taken off an event's people loses their crew assignments there.
+      ...(spec.rel === 'PARTICIPATED_IN' || spec.rel === 'INVOLVED_IN' ? [{ statement: DROP_STRAY_CREW }] : []),
+    ],
+  })
 }

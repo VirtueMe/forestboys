@@ -9,7 +9,9 @@
  * empty section list clears the note (also fine for an edge that is gone).
  */
 
-import { runCypher, runCypherTx, type Neo4jEnv } from './neo4j.ts'
+import { runCypher, type Neo4jEnv } from './neo4j.ts'
+import { updateEntity, type Actor, type Channel } from './entity-facade.ts'
+import { SECTION_SOURCES } from './section-statements.ts'
 
 export interface EdgeNoteKind {
   /** Relationship type of the edge the note is about, e.g. 'STATIONED_AT'. */
@@ -50,7 +52,7 @@ export function parseSections(body: unknown): SectionInput[] | string {
 }
 
 export async function writeEdgeNote(
-  env: Neo4jEnv, kind: EdgeNoteKind, edgeId: string, sections: SectionInput[],
+  env: Neo4jEnv, kind: EdgeNoteKind, edgeId: string, sections: SectionInput[], by: { actor: Actor; via: Channel },
 ): Promise<{ ok: true; count: number } | { error: string; status: number }> {
   const payload = sections.map(s => ({
     id:            `${kind.idPrefix}:${edgeId}:${s.order}`,
@@ -60,42 +62,35 @@ export async function writeEdgeNote(
     sourcedFromId: typeof s.sourcedFromId === 'string' ? s.sourcedFromId : null,
   }))
 
+  // The note is an edit of the person it hangs on: the one with the edge, or, once the edge is gone, the one holding the note.
+  const [owner] = await runCypher<{ slug: string; hasEdge: boolean }>(env, `
+    MATCH (p:Person)
+    WHERE EXISTS { (p)-[:${kind.edge} {id: $edgeId}]->() } OR EXISTS { (p)-[:${kind.noteEdge}]->(:Description {${kind.keyProp}: $edgeId}) }
+    RETURN p.slug AS slug, EXISTS { (p)-[:${kind.edge} {id: $edgeId}]->() } AS hasEdge LIMIT 1`, { edgeId }, 'Read')
+  if (payload.length && !owner?.hasEdge) return { error: `${kind.noun} finnes ikke: ${edgeId}`, status: 404 }
+  if (!owner) return { ok: true, count: 0 }   // no edge and no note: nothing to write and nothing to clear
+
   const wipe = {
     statement:  `MATCH (:Person)-[:${kind.noteEdge}]->(d:Description {${kind.keyProp}: $edgeId}) DETACH DELETE d`,
     parameters: { edgeId },
   }
-
-  if (!payload.length) {
-    await runCypher(env, wipe.statement, wipe.parameters)
-    return { ok: true, count: 0 }
-  }
-
-  const found = await runCypher(env,
-    `MATCH (:Person)-[r:${kind.edge} {id: $edgeId}]->() RETURN r.id AS id`, { edgeId })
-  if (!found.length) return { error: `${kind.noun} finnes ikke: ${edgeId}`, status: 404 }
-
-  await runCypherTx(env, [wipe, {
+  const create = {
     statement: `
       MATCH (p:Person)-[:${kind.edge} {id: $edgeId}]->(target)
       UNWIND $sections AS s
       CREATE (p)-[:${kind.noteEdge}]->(d:Description {
         id: s.id, ${kind.keyProp}: $edgeId, order: s.order, content: s.content
       })
-      CREATE (d)-[:${kind.aboutEdge}]->(target)
-      WITH d, s
-      OPTIONAL MATCH (fromSrc:Source {id: s.sourcedFromId})
-      FOREACH (_ IN CASE WHEN s.sourcedFromId IS NOT NULL AND fromSrc IS NOT NULL THEN [1] ELSE [] END |
-        CREATE (d)-[:SOURCED_FROM]->(fromSrc)
-      )
-      WITH d, s
-      UNWIND (CASE WHEN size(s.citations) > 0 THEN s.citations ELSE [null] END) AS cite
-      OPTIONAL MATCH (citeSrc:Source {id: cite.sourceId})
-      FOREACH (_ IN CASE WHEN cite IS NOT NULL AND citeSrc IS NOT NULL THEN [1] ELSE [] END |
-        CREATE (d)-[:CITES {inline: cite.inline}]->(citeSrc)
-      )
-    `,
+      CREATE (d)-[:${kind.aboutEdge}]->(target)${SECTION_SOURCES}
+      RETURN count(d) AS n`,
+    guard: true,
     parameters: { edgeId, sections: payload },
-  }])
+  }
+  const res = await updateEntity(env, {
+    labels: ['Person'], slug: owner.slug, actor: by.actor, via: by.via, summary: [`note:${kind.noteEdge}`],
+    extra: payload.length ? [wipe, create] : [wipe],
+  })
+  if (res === 'missing') return { error: `${kind.noun} finnes ikke: ${edgeId}`, status: 404 }
   return { ok: true, count: payload.length }
 }
 

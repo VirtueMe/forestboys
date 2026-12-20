@@ -58,7 +58,7 @@ export const personNoteHandler = (kind: PersonNoteKind): PagesFunction<Env> => a
 
   try {
     const res = await updateEntity(env, {
-      labels: ['Person'], slug: personSlug, actor: actorOf(guard), via: 'editor', summary: [`${kind.idKind}-note`], extra,
+      labels: ['Person'], slug: personSlug, actor: actorOf(guard), via: 'editor', summary: [`note:${kind.noteEdge}`], extra,
     })
     if (res === 'missing') return json({ error: `Finnes ikke: person ${personSlug} eller ${kind.targetLabel} ${target}` }, 404)
     return json({ ok: true, count: sections.length })

@@ -17,7 +17,8 @@
  * as `<kind>:<slug>`.
  */
 
-import { runCypher, runCypherTx, type Neo4jEnv } from './neo4j.ts'
+import { runCypher, type Neo4jEnv } from './neo4j.ts'
+import { updateEntity, type Actor, type Channel } from './entity-facade.ts'
 import { findInvalidRole } from './role-scopes.ts'
 import { periodError } from './period.ts'
 import { STAY_NOTE, repointNoteStatements } from './edge-note.ts'
@@ -117,6 +118,7 @@ export async function replaceStays(
   env:   Neo4jEnv,
   scope: StayScope,
   stays: Stay[],
+  by:    { actor: Actor; via: Channel },
 ): Promise<{ ids: string[] } | { error: string; status: number }> {
   const badRole = await findInvalidRole(env, 'stationed', stays.map(s => s.role))
   if (badRole) return { error: `Ukjent rolle for denne koblingen: ${badRole}`, status: 400 }
@@ -184,13 +186,18 @@ export async function replaceStays(
        WHERE NOT d.stayId IN $ids DETACH DELETE d`
 
   const params = { ...scopeParams(scope), items, ids }
-  await runCypherTx(env, [
+  // The edit is of the end the save is made from: the person, or the place.
+  const anchor = scope.side === 'person'
+    ? { label: 'Person', slug: scope.personSlug }
+    : { label: PLACE_LABEL[scope.placeKind], slug: scope.placeSlug }
+  const res = await updateEntity(env, { labels: [anchor.label], slug: anchor.slug, actor: by.actor, via: by.via, summary: ['stays'], extra: [
     { statement: `MATCH ${scopeMatch(scope)} DELETE r`, parameters: params },
     { statement: create('location'), parameters: params },
     { statement: create('station'),  parameters: params },
     // A kept stay may have changed person or place; its note follows the edge.
     ...repointNoteStatements(STAY_NOTE).map(statement => ({ statement, parameters: params })),
     { statement: pruneNotes,         parameters: params },
-  ])
+  ] })
+  if (res === 'missing') return { error: `Finnes ikke: ${anchor.label.toLowerCase()}:${anchor.slug}`, status: 404 }
   return { ids }
 }

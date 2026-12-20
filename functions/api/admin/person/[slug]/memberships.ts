@@ -9,6 +9,7 @@
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import { saveEdgeSet } from '~/_lib/edge-set.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
 import { findInvalidRole } from '~/_lib/role-scopes.ts'
 
 interface Env extends Neo4jEnv {
@@ -56,7 +57,8 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   }
 
   try {
-    await saveEdgeSet(env, {
+    const res = await saveEdgeSet(env, {
+      actor: actorOf(guard), via: 'editor',
       anchor: { label: 'Person', slug }, rel: 'MEMBER_OF', direction: 'out', targetLabel: 'Unit',
       targetWhere: "coalesce(t.type, '') <> 'course'",
       items: memberships.map(m => ({
@@ -68,6 +70,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
         },
       })),
     })
+    if (res === 'missing') return json({ error: 'Finnes ikke: person ' + slug }, 404)
 
     return json({ ok: true, count: memberships.length })
   } catch (e) {

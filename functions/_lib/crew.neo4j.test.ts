@@ -9,6 +9,7 @@ import { replaceCrew } from './crew.ts'
 const E = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
 const ENABLED = E.NEO4J_TEST === '1'
 
+const BY = { actor: { id: 'zz-test-user' }, via: 'editor' as const }
 const env = {
   NEO4J_URI: E.NEO4J_URI ?? '', NEO4J_HTTP_URI: E.NEO4J_HTTP_URI,
   NEO4J_USERNAME: E.NEO4J_USERNAME ?? '', NEO4J_PASSWORD: E.NEO4J_PASSWORD ?? '',
@@ -50,7 +51,7 @@ describe.skipIf(!ENABLED)('crew save, against the local Neo4j', () => {
     ids(await replaceCrew(env, boat, [
       { personSlug: ola, role, startDate: '1942', endDate: '1943-05' },
       { personSlug: ola, startDate: '1944-01-02' },
-    ]))
+    ], BY))
     expect((await edges()).map(e => [e.role, e.from, e.to, e.state])).toEqual([
       [role, '1942', '1943-05', 'verified'],
       [null, '1944-01-02', null, 'verified'],
@@ -65,25 +66,25 @@ describe.skipIf(!ENABLED)('crew save, against the local Neo4j', () => {
     const [{ key }] = await runCypher<{ key: string }>(env,
       `MATCH (:Person {slug: $ola})-[r:CREW_OF]->() RETURN elementId(r) AS key`, { ola })
 
-    const [id] = ids(await replaceCrew(env, boat, [{ id: key, personSlug: ola }]))
+    const [id] = ids(await replaceCrew(env, boat, [{ id: key, personSlug: ola }], BY))
     expect(await edges()).toEqual([{ id, person: ola, role: null, from: null, to: null, state: 'candidate', sourceRef: 'import', extra: 'kept' }])
     expect(id).not.toContain(':')
 
-    expect(ids(await replaceCrew(env, boat, [{ id, personSlug: ola, startDate: '1943' }]))).toEqual([id])
+    expect(ids(await replaceCrew(env, boat, [{ id, personSlug: ola, startDate: '1943' }], BY))).toEqual([id])
     expect(await edges()).toMatchObject([{ id, from: '1943', state: 'verified', sourceRef: 'import', extra: 'kept' }])
 
-    ids(await replaceCrew(env, boat, []))
+    ids(await replaceCrew(env, boat, [], BY))
     expect(await edges()).toEqual([])
   })
 
   it('rejects an unknown role, a bad period and an unknown person, and writes nothing', async () => {
-    ids(await replaceCrew(env, boat, [{ personSlug: ola, role }]))
+    ids(await replaceCrew(env, boat, [{ personSlug: ola, role }], BY))
     for (const bad of [
       { personSlug: kari, role: `${P}admiral` },
       { personSlug: kari, startDate: '1944', endDate: '1943' },
       { personSlug: `${P}nobody` },
     ]) {
-      expect(await replaceCrew(env, boat, [bad])).toMatchObject({ status: 400 })
+      expect(await replaceCrew(env, boat, [bad], BY)).toMatchObject({ status: 400 })
     }
     expect(await edges()).toMatchObject([{ person: ola, role }])
   })

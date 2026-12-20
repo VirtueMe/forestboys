@@ -90,7 +90,7 @@ describe.skipIf(!ENABLED)('the person editor writes through the entity facade, a
     expect(Number((await note())[0].n)).toBe(1)
     expect((await put(0)).body).toMatchObject({ ok: true, count: 0 })
     expect(Number((await note())[0].n)).toBe(0)
-    expect((await changes(slug)).pop()).toMatchObject({ action: 'edited', summary: ['membership-note'] })
+    expect((await changes(slug)).pop()).toMatchObject({ action: 'edited', summary: ['note:HAS_MEMBERSHIP_NOTE'] })
     expect((await call(operation.onRequestPatch, 'PATCH', { slug: `${P}nobody`, operationSlug: `${P}op` }, { sections: [] })).status).toBe(404)
 
     // A target that is not there: 404, the old note stays and nothing is logged.
