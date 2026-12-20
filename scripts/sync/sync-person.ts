@@ -61,6 +61,7 @@ import { deletionStmts, deletionSummary, planDeletions } from '../lib/person-del
 import { writeStampUndo } from '../lib/stamp-undo.ts'
 import { PERSON_RENAME_ALIASES, DROP_DANGLING_ALIASES, dropShadowedAliases } from '../../functions/_lib/slug-alias-cypher.ts'
 import { isSanityImage } from '../lib/sanity-image.ts'
+import { tombstonedIds } from '../lib/tombstones.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -397,7 +398,8 @@ async function main() {
     const changed = [...graph.values()]
       .map(g => sanity.get(g.sanityId) ? planChanged(g, sanity.get(g.sanityId)!, april.get(g.sanityId), skipped, renames, blocked) : null)
       .filter((p): p is Plan => !!p)
-    const created = sanityDocs.filter(d => !graph.has(d._id)).map(planNew)
+    const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
+    const created = sanityDocs.filter(d => !graph.has(d._id) && !dead.has(d._id)).map(planNew)
     const deletions = await planDeletions(driver, new Map([...graph.values()].map(g => [g.sanityId, g.slug])), sanity)
     const deleted = deletions.filter(d => acceptDelete.has(d.slug))
     for (const slug of acceptDelete) {

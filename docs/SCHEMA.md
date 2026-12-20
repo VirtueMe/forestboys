@@ -540,6 +540,18 @@ Migration target: `Event` → `Incident`, normalize `DEPARTED_FROM_STATION` → 
 
 ---
 
+### Tombstone
+
+An entity an editor deleted into the trash (#519, docs/TRASH.md). One small node, so a slug and a Sanity id stay claimed while the entity is gone; the content is in R2, not here.
+
+**Identity**: `label` + `slug` · **Properties**: `kind` (the URL kind), `route` (the address space, null for a kind with no page of its own), `sanityId` (when the entity had one), `deletedAt`, `at` (the snapshot's stamp), `purged`.
+
+- While `purged` is false the slug is held: `slugClaim` answers like for an alias, so nothing can be created or renamed onto it and a restore always fits.
+- The syncs skip a `sanityId` that has a tombstone (`scripts/lib/tombstones.ts`); without it the nightly run would create the entity again.
+- Restoring deletes the tombstone. Deleting for good marks it `purged`, or removes it when there is no `sanityId`. It goes with the syncs at the Sanity cutover.
+
+---
+
 ### SlugAlias
 
 **Identity**: `route` + `slug` (unique together; constraint `slug_alias_route_slug`, `scripts/migrations/add-slug-alias-constraint.cypher`)

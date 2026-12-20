@@ -30,6 +30,7 @@ import {
   propsFor, sanityField, sanityImages, stampsFor, type FieldVerdict, type GraphTransport, type TransportFieldName,
   type TransportVerdict,
 } from '../lib/transport-sync.ts'
+import { tombstonedIds } from '../lib/tombstones.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -106,7 +107,8 @@ async function main() {
     }
 
     // New in Sanity.
-    const created = docs.filter(d => !graph.has(d._id))
+    const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
+    const created = docs.filter(d => !graph.has(d._id) && !dead.has(d._id))
     const taken = new Set((await read.run(`MATCH (n:Transport) RETURN n.slug AS slug`)).records.map(r => r.get('slug') as string))
     for (const d of created) {
       if (!slugOf(d)) errors.push(`no slug: ${d._id}`)

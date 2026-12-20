@@ -34,11 +34,12 @@ import { originStamp, sourceIndexKey, type BundleOriginFields, type DerivedFrom 
 import { bundleCounts } from '../../../../src/utils/bundleStatus.ts'
 import type { MissingLink } from '../../../../src/utils/refusalText.ts'
 import { ENTITY_ID_RE, keyProp, nodePattern, parseNodeRef } from '~/_lib/entity-ref.ts'
+import { deleteOwnedStatement } from '~/_lib/entity-owned.ts'
 import { DEMOTE_TO_INCIDENT, PROMOTE_TO_OPERATION } from '~/_lib/event-kind.ts'
 import { judgeStored, storedContents, type LinkProblem } from '~/_lib/link-guard.ts'
 import { setRecordStatusSafe } from '~/_lib/entity-records.ts'
 
-export { ENTITY_ID_RE }
+export { ENTITY_ID_RE, deleteOwnedStatement }
 export const BLOCK_PATH_RE = /^section\.([a-z0-9-]+)\.block\.([A-Za-z0-9_-]+)$/
 
 export type BundleOp =
@@ -120,40 +121,6 @@ export function archiveOutlineStatement(a: { slug: string; at: string; reason: s
     statement: `MATCH (o:Outline {slug: $slug})
                 SET o.archivedAt = $at, o.archivedReason = $reason, o.absorbedSha = $sha, o.absorbedBundle = $bundle`,
     parameters: { slug: a.slug, at: a.at, reason: a.reason, sha: a.sha ?? null, bundle: a.bundleId },
-  }
-}
-
-/**
- * What an entity owns and so goes with it when it is deleted (#187). `DETACH DELETE` removes a node and its
- * relationships, not the nodes at the other end, so without this every deleted entity with a text left its
- * Descriptions in the graph with no connection, still holding the old text.
- *
- * - Owned: the Descriptions an entity points at with `HAS_CONTENT` or one of the relation notes
- *   (`HAS_MEMBERSHIP_NOTE`, `HAS_STATIONED_NOTE`, …), and its `Name` nodes (`HAS_NAME`).
- * - Notes about it: a relation note on another entity whose `ABOUT_*` edge ends at this one (a person's membership
- *   note about the unit). The relation is deleted with the entity, so the note has nothing to be about. Only when
- *   this entity is the note's only subject.
- *
- * Not deleted: anything shared (Sources, Ranks, images, other entities), and a Description that merely mentions the
- * entity (`MENTIONS`, `CITES`).
- */
-const OWNED_EDGES = ['HAS_CONTENT', 'HAS_MEMBERSHIP_NOTE', 'HAS_INCIDENT_NOTE', 'HAS_OPERATION_NOTE', 'HAS_STATIONED_NOTE',
-  'HAS_RANK_NOTE', 'HAS_ATTENDANCE_NOTE', 'HAS_MEMBER_UNIT_NOTE', 'HAS_NAME'].join('|')
-const ABOUT_EDGES = ['ABOUT', 'ABOUT_UNIT', 'ABOUT_INCIDENT', 'ABOUT_OPERATION', 'ABOUT_PLACE', 'ABOUT_RANK'].join('|')
-
-export function deleteOwnedStatement(kind: string, slug: string): { statement: string; parameters: Record<string, unknown> } {
-  return {
-    statement: `MATCH ${nodePattern('n', kind, 'slug')}
-                OPTIONAL MATCH (n)-[:${OWNED_EDGES}]->(o) WHERE o:Description OR o:Name
-                WITH n, collect(DISTINCT o) AS owned
-                OPTIONAL MATCH (a:Description)-[:${ABOUT_EDGES}]->(n)
-                  WHERE NOT EXISTS { (a)-[:${ABOUT_EDGES}]->(m) WHERE m <> n }
-                WITH owned, collect(DISTINCT a) AS about
-                WITH owned + about AS gone
-                UNWIND gone AS x
-                WITH DISTINCT x
-                DETACH DELETE x`,
-    parameters: { slug },
   }
 }
 

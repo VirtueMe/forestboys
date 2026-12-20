@@ -1,0 +1,71 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 'u', name: 'Jan', role: 'admin' })) }))
+vi.mock('~/_lib/sitemap.ts', () => ({ invalidateSitemap: vi.fn(() => Promise.resolve()) }))
+vi.mock('~/_lib/trash.ts', async () => {
+  const real = await vi.importActual<typeof import('~/_lib/trash.ts')>('~/_lib/trash.ts')
+  return { ...real, planDelete: vi.fn(), deleteToTrash: vi.fn(), restoreFromTrash: vi.fn(), purgeFromTrash: vi.fn(), listTrash: vi.fn() }
+})
+
+const { requireAdmin } = await import('~/_lib/require-admin.ts')
+const trash = await import('~/_lib/trash.ts')
+const del   = await import('../[kind]/[slug]/delete.ts')
+const list  = await import('./index.ts')
+const restore = await import('./[kind]/[slug]/[at]/restore.ts')
+const purge   = await import('./[kind]/[slug]/[at]/index.ts')
+
+type Ctx = (c: never) => Promise<Response>
+const call = (h: unknown, params: Record<string, string>, method = 'GET') =>
+  (h as Ctx)({ request: new Request('https://x/api', { method }), env: { PROPOSALS: {} }, params, waitUntil: () => {} } as never)
+
+beforeEach(() => { vi.clearAllMocks(); vi.mocked(requireAdmin).mockResolvedValue({ id: 'u', name: 'Jan', role: 'admin' } as never) })
+
+describe('/api/admin/<kind>/<slug>/delete', () => {
+  it('GET answers with the plan', async () => {
+    vi.mocked(trash.planDelete).mockResolvedValue({ slug: 'berit', blockers: ['published'] } as never)
+    const res = await call(del.onRequestGet, { kind: 'person', slug: 'berit' })
+    expect(await res.json()).toEqual({ ok: true, plan: { slug: 'berit', blockers: ['published'] } })
+  })
+
+  it('POST deletes as the signed-in admin', async () => {
+    vi.mocked(trash.deleteToTrash).mockResolvedValue({ slug: 'berit' } as never)
+    const res = await call(del.onRequestPost, { kind: 'person', slug: 'berit' }, 'POST')
+    expect(res.status).toBe(200)
+    expect(vi.mocked(trash.deleteToTrash).mock.calls[0].slice(1)).toEqual(['person', 'berit', { id: 'u', name: 'Jan' }])
+  })
+
+  it('a refusal keeps its status', async () => {
+    vi.mocked(trash.deleteToTrash).mockRejectedValue(new trash.TrashError(409, 'En publisert side må avpubliseres'))
+    const res = await call(del.onRequestPost, { kind: 'person', slug: 'berit' }, 'POST')
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ error: 'En publisert side må avpubliseres' })
+  })
+
+  it('refuses a bad slug and a non-admin', async () => {
+    expect((await call(del.onRequestPost, { kind: 'person', slug: 'Bad Slug' }, 'POST')).status).toBe(400)
+    vi.mocked(requireAdmin).mockResolvedValueOnce(new Response('no', { status: 403 }))
+    expect((await call(del.onRequestPost, { kind: 'person', slug: 'berit' }, 'POST')).status).toBe(403)
+    expect(trash.deleteToTrash).not.toHaveBeenCalled()
+  })
+})
+
+describe('the trash', () => {
+  it('lists', async () => {
+    vi.mocked(trash.listTrash).mockResolvedValue([{ slug: 'berit' }] as never)
+    expect(await (await call(list.onRequestGet, {})).json()).toEqual({ ok: true, deleted: [{ slug: 'berit' }] })
+  })
+
+  it('restores and deletes for good', async () => {
+    vi.mocked(trash.restoreFromTrash).mockResolvedValue({ ok: true, slug: 'berit', nodes: 3, rels: 4, skipped: [] })
+    vi.mocked(trash.purgeFromTrash).mockResolvedValue()
+    const params = { kind: 'person', slug: 'berit', at: '20261220T181500Z' }
+    expect((await call(restore.onRequestPost, params, 'POST')).status).toBe(200)
+    expect((await call(purge.onRequestDelete, params, 'DELETE')).status).toBe(200)
+    expect(vi.mocked(trash.restoreFromTrash).mock.calls[0].slice(1)).toEqual(['person', 'berit', '20261220T181500Z'])
+  })
+
+  it('a slug that is taken is a 409', async () => {
+    vi.mocked(trash.restoreFromTrash).mockRejectedValue(new trash.TrashError(409, 'Slug finnes allerede: berit'))
+    expect((await call(restore.onRequestPost, { kind: 'person', slug: 'berit', at: 'x' }, 'POST')).status).toBe(409)
+  })
+})

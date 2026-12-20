@@ -28,6 +28,7 @@ import {
   DISTRICT, LEFT_TO_JAN, ORGANIZATION, applyQuery, backupQuery, classifyOrg, createQuery, fetchSanityOrgs, graphQuery, newOrgProps,
   newSlug, planOrg, sanityValue, slugsQuery, type FieldVerdict, type GraphOrg, type OrgFieldName, type OrgKind, type OrgRow, type OrgVerdict,
 } from '../lib/org-sync.ts'
+import { tombstonedIds } from '../lib/tombstones.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -85,7 +86,8 @@ async function syncKind(kind: OrgKind, driver: ReturnType<typeof neo4jDriver>, e
 
   // New in Sanity, and the slugs as they will be.
   const left = docs.filter(d => !graph.has(d._id) && LEFT_TO_JAN.has(d._id))
-  const created = docs.filter(d => !graph.has(d._id) && !LEFT_TO_JAN.has(d._id))
+  const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
+  const created = docs.filter(d => !graph.has(d._id) && !LEFT_TO_JAN.has(d._id) && !dead.has(d._id))
   const used = new Set(taken)
   for (const d of created) {
     const slug = newSlug(kind, d)
