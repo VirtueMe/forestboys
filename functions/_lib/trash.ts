@@ -13,6 +13,7 @@ import { KIND_LABELS } from './duplicate.ts'
 import { DROP_STRAY_CREW } from './event-crew-cypher.ts'
 import { listRecords } from './entity-records.ts'
 import { routeOf } from './slug-alias.ts'
+import { displayKey, DISPLAY_SIZES, isImageId, MASTERS_PREFIX } from './images.ts'
 import {
   KEY_PROPS, TRASH_PREFIX, fromMetadata, sameRef, stampOf, summaryOf, toMetadata, trashKey,
   type KeyProp, type NodeRef, type SnapshotNode, type SnapshotRel, type TrashSnapshot, type TrashSummary,
@@ -193,7 +194,7 @@ function snapshotOf(g: Gathered, kind: string, label: string, slug: string, at: 
 
 // ── Delete ────────────────────────────────────────────────────────────────────────────────────
 
-export interface TrashEnv extends Neo4jEnv { PROPOSALS?: R2Bucket }
+export interface TrashEnv extends Neo4jEnv { PROPOSALS?: R2Bucket; IMAGES?: R2Bucket }
 
 export async function deleteToTrash(env: TrashEnv, kind: string, slug: string, by: { id: string; name: string }, now = new Date()): Promise<TrashSummary> {
   const bucket = env.PROPOSALS
@@ -363,18 +364,65 @@ export async function restoreFromTrash(env: TrashEnv, kind: string, slug: string
 
 // ── Delete for good ───────────────────────────────────────────────────────────────────────────
 
+export interface PurgeResult {
+  /** Only when the photos were asked for. `deleted`: photos removed with their files; `kept`: used elsewhere (or not an image of ours). */
+  images?: { deleted: number; kept: number; files: number }
+}
+
+/** The image id of a `Source` whose url is `/images/<hash>`, or null for any other url. */
+const hashOf = (url: unknown): string | null => {
+  const m = typeof url === 'string' ? /^\/images\/([^/?#]+)$/.exec(url) : null
+  return m && isImageId(m[1]) ? m[1] : null
+}
+
 /**
  * The snapshot is removed and the slug is free again. A tombstone with a Sanity id stays (marked purged), or the nightly sync
- * would create the entity again; one without is deleted. The photos' `Source` nodes and files stay, as when an editor removes
- * a photo from a page.
+ * would create the entity again; one without is deleted.
+ *
+ * The photos' `Source` nodes and files stay, as when an editor removes a photo from a page, unless `images` is asked for (#524):
+ * then a photo that nothing else uses (its `Source` has no relationship left at all, so not another page's photo and not a
+ * citation) is deleted with its files. The nodes go first, in the same transaction as the tombstone; the files after, and a
+ * file that cannot be deleted is only logged: an orphan file is harmless, a photo with no file is not.
  */
-export async function purgeFromTrash(env: TrashEnv, kind: string, slug: string, at: string): Promise<void> {
+export async function purgeFromTrash(env: TrashEnv, kind: string, slug: string, at: string, opts: { images?: boolean } = {}): Promise<PurgeResult> {
   const bucket = env.PROPOSALS
   if (!bucket) throw new TrashError(502, 'PROPOSALS R2 binding missing')
+  if (opts.images && !env.IMAGES) throw new TrashError(502, 'IMAGES R2 binding missing')
   const snap = await readSnapshot(bucket, kind, slug, at)
-  await runCypherTx(env, [
+
+  // Which photos are this entity's own: the Sources its HAS_IMAGE relationships ended at, with nothing else attached now.
+  const photoIds = [...new Set(snap.rels.flatMap(r => {
+    const end = r.type === 'HAS_IMAGE' && r.external === 'to' ? r.to : null
+    return end && !('tmp' in end) && end.prop === 'id' ? [end.value] : []
+  }))]
+  let unused: { id: string; hash: string }[] = []
+  if (opts.images && photoIds.length) {
+    const rows = await runCypher<{ id: string; url: string | null; free: boolean }>(env,
+      `MATCH (s:Source) WHERE s.id IN $ids RETURN s.id AS id, s.url AS url, NOT (s)--() AS free`, { ids: photoIds }, 'Read')
+    unused = rows.flatMap(r => { const hash = hashOf(r.url); return r.free && hash ? [{ id: r.id, hash }] : [] })
+  }
+
+  const statements: CypherStatement[] = [
     { statement: `MATCH (t:Tombstone {label: $label, slug: $slug}) WHERE t.sanityId IS NULL DELETE t`, parameters: { label: snap.label, slug } },
     { statement: `MATCH (t:Tombstone {label: $label, slug: $slug}) SET t.purged = true`, parameters: { label: snap.label, slug } },
-  ])
+  ]
+  // Checked again where it is deleted: a photo another page took up since the read above stays.
+  if (unused.length) statements.push({ statement: `MATCH (s:Source) WHERE s.id IN $ids AND NOT (s)--() WITH s, s.id AS id DETACH DELETE s RETURN id`, parameters: { ids: unused.map(u => u.id) } })
+  const out = await runCypherTx(env, statements)
   await bucket.delete(trashKey(kind, slug, at))
+  if (!opts.images) return {}
+
+  const gone = new Set((unused.length ? out[out.length - 1] : []).map(r => r.id as string))
+  let files = 0
+  for (const u of unused.filter(x => gone.has(x.id))) {
+    try {
+      const masters = await env.IMAGES!.list({ prefix: `${MASTERS_PREFIX}${u.hash}.` })
+      const keys = [...DISPLAY_SIZES.map(size => displayKey(u.hash, size)), ...masters.objects.map(o => o.key)]
+      await env.IMAGES!.delete(keys)
+      files += keys.length
+    } catch (e) {
+      console.error(`photo files of ${u.id} not deleted:`, (e as Error).message)
+    }
+  }
+  return { images: { deleted: gone.size, kept: photoIds.length - gone.size, files } }
 }

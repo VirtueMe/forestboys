@@ -13,11 +13,12 @@ const E = (globalThis as unknown as { process: { env: Record<string, string | un
 const ENABLED = E.NEO4J_TEST === '1'
 
 const R2 = memoryR2()
+const PHOTOS = memoryR2()
 const env = {
   NEO4J_URI: E.NEO4J_URI ?? '', NEO4J_HTTP_URI: E.NEO4J_HTTP_URI,
   NEO4J_USERNAME: E.NEO4J_USERNAME ?? '', NEO4J_PASSWORD: E.NEO4J_PASSWORD ?? '',
-  PROPOSALS: R2 as unknown as R2Bucket,
-} as Neo4jEnv & { PROPOSALS: R2Bucket }
+  PROPOSALS: R2 as unknown as R2Bucket, IMAGES: PHOTOS as unknown as R2Bucket,
+} as Neo4jEnv & { PROPOSALS: R2Bucket; IMAGES: R2Bucket }
 
 const P = `zz-test-${Math.random().toString(36).slice(2, 8)}-`
 const s = (k: string) => `${P}${k}`
@@ -59,7 +60,7 @@ describe.skipIf(!ENABLED)('the trash, against the local Neo4j', () => {
     if (!/^(localhost|127\.0\.0\.1|::1)$/.test(host)) throw new Error(`NEO4J_URI points at ${host}: this test only runs against localhost`)
     await cleanup()
   })
-  beforeEach(async () => { await cleanup(); R2.store.clear() })
+  beforeEach(async () => { await cleanup(); R2.store.clear(); PHOTOS.store.clear() })
   afterAll(cleanup)
 
   it('the plan says what goes, and a published entity or an open bundle blocks it', async () => {
@@ -172,6 +173,66 @@ describe.skipIf(!ENABLED)('the trash, against the local Neo4j', () => {
     await deleteToTrash(env, 'person', s('berit'), by, new Date('2026-12-20T18:15:00Z'))
     await purgeFromTrash(env, 'person', s('berit'), '20261220T181500Z')
     expect(await count(`MATCH (t:Tombstone {slug: $p}) RETURN count(t) AS c`, { p: s('berit') })).toBe(0)
+  })
+
+  describe('delete for good with the photos (#524)', () => {
+    const hash = (n: number) => `${P.replace(/[^0-9a-f]/g, '').padEnd(8, 'a').slice(0, 8)}${String(n).repeat(32)}`.slice(0, 40)
+    const files = (h: string) => [`i/${h}/400.webp`, `i/${h}/900.webp`, `masters/${h}.jpg`]
+
+    /** The person has four photos: her own, one another person also has, one a description cites, and one whose url is not ours. */
+    async function seedPhotos() {
+      await seed()
+      for (const h of [hash(1), hash(2), hash(3)]) for (const k of files(h)) await PHOTOS.put(k, 'x')
+      await q(`
+        MATCH (p:Person {slug: $p})
+        CREATE (p)-[:HAS_IMAGE {order: 2}]->(:Source {id: $own, url: $ownUrl})
+        CREATE (p)-[:HAS_IMAGE {order: 3}]->(shared:Source {id: $shared, url: $sharedUrl})
+        CREATE (:Person {slug: $other, state: 'published', canonicalName: 'Other'})-[:HAS_IMAGE]->(shared)
+        CREATE (p)-[:HAS_IMAGE {order: 4}]->(cited:Source {id: $cited, url: $citedUrl})
+        CREATE (:Description {id: $dc, content: '[]'})-[:CITES]->(cited)
+        CREATE (p)-[:HAS_IMAGE {order: 5}]->(:Source {id: $foreign, url: 'https://example.org/x.jpg'})`,
+      { p: s('berit'), own: s('own'), ownUrl: `/images/${hash(1)}`, shared: s('shared'), sharedUrl: `/images/${hash(2)}`, other: s('other'),
+        cited: s('cited'), citedUrl: `/images/${hash(3)}`, dc: `zz-test-cite-${P}`, foreign: s('foreign') })
+      await deleteToTrash(env, 'person', s('berit'), by, new Date('2026-12-20T18:15:00Z'))
+    }
+    const exists = (id: string) => count(`MATCH (s:Source {id: $id}) RETURN count(s) AS c`, { id })
+
+    it('deletes the photos nothing else uses, with their files, and keeps the rest', async () => {
+      await seedPhotos()
+      const res = await purgeFromTrash(env, 'person', s('berit'), '20261220T181500Z', { images: true })
+      // Five photos in the snapshot: her own goes; the shared, the cited, the foreign url and the base seed's plain `/images/x` stay.
+      expect(res.images).toMatchObject({ deleted: 1 })
+      expect(await exists(s('own'))).toBe(0)
+      expect(PHOTOS.keys()).toEqual([...files(hash(2)), ...files(hash(3))].sort())
+      expect(await exists(s('shared'))).toBe(1)    // another page has it
+      expect(await exists(s('cited'))).toBe(1)     // a description cites it
+      expect(await exists(s('foreign'))).toBe(1)   // not an image of ours
+      expect(res.images!.kept).toBe(4)
+      expect(res.images!.files).toBe(3)
+    })
+
+    it('leaves every photo and file alone when they are not asked for', async () => {
+      await seedPhotos()
+      const res = await purgeFromTrash(env, 'person', s('berit'), '20261220T181500Z')
+      expect(res).toEqual({})
+      expect(await exists(s('own'))).toBe(1)
+      expect(PHOTOS.keys()).toHaveLength(9)
+    })
+
+    it('a file that cannot be deleted does not undo the delete', async () => {
+      await seedPhotos()
+      const failing = { ...env, IMAGES: { list: () => Promise.resolve({ objects: [] }), delete: () => Promise.reject(new Error('r2 down')) } as unknown as R2Bucket }
+      const res = await purgeFromTrash(failing, 'person', s('berit'), '20261220T181500Z', { images: true })
+      expect(res.images).toMatchObject({ deleted: 1, files: 0 })
+      expect(await exists(s('own'))).toBe(0)
+      expect(R2.keys('deleted/')).toEqual([])
+    })
+
+    it('asking for the photos without an IMAGES binding refuses before anything is deleted', async () => {
+      await seedPhotos()
+      await expect(purgeFromTrash({ ...env, IMAGES: undefined }, 'person', s('berit'), '20261220T181500Z', { images: true })).rejects.toMatchObject({ status: 502 })
+      expect(R2.keys('deleted/')).toHaveLength(1)
+    })
   })
 
   it('a failed snapshot deletes nothing', async () => {
