@@ -17,21 +17,23 @@
   </div>
 
   <AppModal v-model="confirming" title="Avpubliser" size="default">
-    <p class="confirm-text" data-testid="unpublish-confirm">
-      Besøkende slutter å se denne siden.
-      <template v-if="linked > 0">
-        {{ linked === 1 ? 'En publisert side lenker' : `${linked} publiserte sider lenker` }} til den.
-        Lenkene vises ikke for besøkende, men redaktører ser dem fortsatt.
-      </template>
-      <template v-else>Ingen publiserte sider lenker til den.</template>
-      Endringene dine beholdes, og du kan publisere siden igjen.
-    </p>
-    <p v-if="error" class="publish-error" role="alert">{{ error }}</p>
-    <div class="confirm-actions">
-      <button type="button" class="publish-btn" @click="confirming = false">Avbryt</button>
-      <button type="button" class="publish-btn is-unpublish" :disabled="busy" data-testid="unpublish-confirm-btn" @click="set('draft')">
-        Avpubliser
-      </button>
+    <div class="confirm-body">
+      <p class="confirm-text" data-testid="unpublish-confirm">
+        Besøkende slutter å se denne siden.
+        <template v-if="linked > 0">
+          {{ linked === 1 ? 'En publisert side lenker' : `${linked} publiserte sider lenker` }} til den.
+          Lenkene vises ikke for besøkende, men redaktører ser dem fortsatt.
+        </template>
+        <template v-else>Ingen publiserte sider lenker til den.</template>
+        Endringene dine beholdes, og du kan publisere siden igjen.
+      </p>
+      <p v-if="error" class="publish-error" role="alert">{{ error }}</p>
+      <div class="confirm-actions">
+        <button type="button" class="publish-btn" @click="confirming = false">Avbryt</button>
+        <button type="button" class="publish-btn is-unpublish" :disabled="busy" data-testid="unpublish-confirm-btn" @click="set('draft')">
+          Avpubliser
+        </button>
+      </div>
     </div>
   </AppModal>
 </template>
@@ -147,6 +149,7 @@ async function set(next: State) {
 .publish-btn:disabled     { opacity: 0.5; cursor: default; }
 
 .publish-error { color: var(--faded-red); font-family: var(--font-sans); font-size: var(--size-label); }
+.confirm-body    { padding: var(--space-md) var(--space-md) 0; }   /* AppModal adds the space under */
 .confirm-text    { margin: 0 0 var(--space-md); font-family: var(--font-serif); }
 .confirm-actions { display: flex; justify-content: flex-end; gap: var(--space-sm); }
 </style>

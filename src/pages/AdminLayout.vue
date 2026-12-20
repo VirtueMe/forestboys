@@ -68,6 +68,17 @@
         </div>
 
         <div class="nav-group">
+          <div class="nav-group-label">Papirkurv</div>
+          <ul class="nav-list">
+            <li>
+              <router-link to="/admin/deleted" class="nav-link nav-link-nested" active-class="active">
+                Slettede sider
+              </router-link>
+            </li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
           <div class="nav-group-label">Tilgang</div>
           <ul class="nav-list">
             <li>
@@ -171,6 +182,7 @@ onMounted(refreshPendingCount)
 const crumb = computed(() => {
   if (route.path.startsWith('/admin/sources'))   return 'Kilder'
   if (route.path.startsWith('/admin/users'))     return 'Brukere'
+  if (route.path.startsWith('/admin/deleted'))   return 'Slettede sider'
   if (route.path.startsWith('/admin/proposals')) return 'Forslag'
   if (route.path.startsWith('/admin/review'))    return 'Gjennomgang'
   if (route.path.startsWith('/admin/quality/html')) return 'Datakvalitet · Oppbygning'

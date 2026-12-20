@@ -12,7 +12,7 @@
  */
 
 import { runCypher, runCypherTx, type Neo4jEnv, type CypherStatement } from './neo4j.ts'
-import { SLUG_RE, routeOf, slugClaim } from './slug-alias.ts'
+import { SLUG_RE, aliasTakenMessage, routeOf, slugClaim } from './slug-alias.ts'
 import { linkTargets, rewriteLink } from '../../src/utils/linkCheck.ts'
 
 export interface RenameRequest { label: string; from: string; to: string }
@@ -56,7 +56,7 @@ export async function planRename(env: Neo4jEnv, req: RenameRequest): Promise<Ren
 
   const claim = await slugClaim(env, route, to, from)
   if (claim === 'live') return { error: `Slug finnes allerede: ${to}`, status: 409 }
-  if (claim === 'alias') return { error: `Slug er et gammelt navn på en annen side: ${to}`, status: 409 }
+  if (claim === 'alias') return { error: aliasTakenMessage(to), status: 409 }
 
   const [back] = await runCypher<{ c: number }>(env, `
     MATCH (:SlugAlias {route: $route, slug: $to})-[:ALIAS_OF]->(n:${lbl(label)} {slug: $from}) RETURN count(*) AS c`, { route, to, from }, 'Read')

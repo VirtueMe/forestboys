@@ -46,7 +46,18 @@ export async function slugClaim(env: Neo4jEnv, route: string, slug: string, owne
     MATCH (a:SlugAlias {route: $route, slug: $slug})-[:ALIAS_OF]->(t)
     WHERE t.slug <> $owner
     RETURN count(a) AS c`, { route, slug, owner: ownerSlug ?? '' }, 'Read')
-  return Number(alias?.c ?? 0) > 0 ? 'alias' : null
+  if (Number(alias?.c ?? 0) > 0) return 'alias'
+  // A deleted entity keeps its slug while it is in the trash, so a restore always fits (#519). It is claimed like an alias:
+  // an address that is not free, though no live page has it.
+  return (await inTrash(env, route, slug)) ? 'alias' : null
+}
+
+/** Is `slug` held by an entity in the trash on `route`? A tombstone that was purged for good holds nothing. */
+export async function inTrash(env: Neo4jEnv, route: string, slug: string): Promise<boolean> {
+  const [row] = await runCypher<{ c: number }>(env, `
+    MATCH (t:Tombstone {route: $route, slug: $slug}) WHERE coalesce(t.purged, false) = false RETURN count(t) AS c`,
+  { route, slug }, 'Read')
+  return Number(row?.c ?? 0) > 0
 }
 
 /** True when `slug` is an old slug of some page on the address space `label` lives in (false for a kind with no route). */
@@ -56,7 +67,7 @@ export async function aliasTaken(env: Neo4jEnv, label: string, slug: string): Pr
 }
 
 /** What the answer to a create with a taken slug says, in the editors' words. */
-export const aliasTakenMessage = (slug: string) => `Slug er et gammelt navn på en annen side: ${slug}`
+export const aliasTakenMessage = (slug: string) => `Slug er et gammelt navn på en annen side, eller ligger i papirkurven: ${slug}`
 
 // The statements the Sanity sync runs live in slug-alias-cypher.ts: pure strings, so a script can import them without the Worker code.
 export { PERSON_RENAME_ALIASES, DROP_DANGLING_ALIASES, dropShadowedAliases } from './slug-alias-cypher.ts'

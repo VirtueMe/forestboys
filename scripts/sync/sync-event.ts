@@ -45,6 +45,7 @@ import {
 } from '../lib/event-rule.ts'
 import { DROP_STRAY_CREW } from '../../functions/_lib/event-crew-cypher.ts'
 import { isSanityImage } from '../lib/sanity-image.ts'
+import { tombstonedIds } from '../lib/tombstones.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -226,7 +227,8 @@ async function main() {
     }
 
     // New in Sanity.
-    const created = sanityDocs.filter(d => !graph.has(d._id)).map(d => ({ doc: d, plan: planEvent(d, l) }))
+    const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
+    const created = sanityDocs.filter(d => !graph.has(d._id) && !dead.has(d._id)).map(d => ({ doc: d, plan: planEvent(d, l) }))
     const taken = new Set((await read.run(`MATCH (e) WHERE e:Operation OR e:Incident RETURN e.slug AS slug`)).records.map(r => r.get('slug') as string))
     for (const c of created) if (taken.has(slugOf(c.doc))) errors.push(`slug taken: ${slugOf(c.doc)}`)
 

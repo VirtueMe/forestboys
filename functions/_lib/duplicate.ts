@@ -12,7 +12,7 @@ import { routeOf, slugClaim, SLUG_RE } from './slug-alias.ts'
 import { slugify } from '../../src/utils/slug.ts'
 
 /** The URL kind → the labels a node of that kind may have. The label of the copy is read from the original and checked against this. */
-export const DUPLICATE_KIND_LABELS: Record<string, readonly string[]> = {
+export const KIND_LABELS: Record<string, readonly string[]> = {
   person:       ['Person'],
   unit:         ['Unit'],
   organization: ['Organization'],
@@ -88,7 +88,7 @@ export type DuplicateResult =
   | { ok: false; status: number; error: string }
 
 export async function duplicateEntity(env: Neo4jEnv, kind: string, slug: string, wanted?: string): Promise<DuplicateResult> {
-  const allowed = Object.hasOwn(DUPLICATE_KIND_LABELS, kind) ? DUPLICATE_KIND_LABELS[kind] : undefined
+  const allowed = Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind] : undefined
   if (!allowed) return { ok: false, status: 400, error: `Unknown kind: ${kind}` }
 
   const [orig] = await runCypher<{ labels: string[]; props: Record<string, unknown> }>(env, `

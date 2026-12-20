@@ -20,6 +20,7 @@ import {
 } from './place-sync.ts'
 import { renameAliases, dropShadowedAliases } from '../../functions/_lib/slug-alias-cypher.ts'
 import { loadBaselineFile } from './baseline.ts'
+import { tombstonedIds } from './tombstones.ts'
 
 const BATCH = 100
 const OUT = resolve(process.cwd(), 'data', 'sanity-delta')
@@ -70,7 +71,8 @@ export async function runPlaceSync(kind: PlaceKind, argv: readonly string[]): Pr
     for (const slug of accept) if (!withReview.has(slug)) errors.push(`--accept-review: ${slug} has no review fields`)
 
     // New in Sanity, and the slugs as they will be after the run: one page per slug.
-    const created = docs.filter(d => !graph.has(d._id))
+    const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
+    const created = docs.filter(d => !graph.has(d._id) && !dead.has(d._id))
     const owner = new Map<string, string>()   // slug → sanityId (or the slug itself for a node not from Sanity)
     const renamed = new Map(plan.renames.map(r => [r.id, r.to]))
     for (const r of slugRows.records) {

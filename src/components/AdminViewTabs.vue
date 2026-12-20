@@ -28,6 +28,7 @@
     </button>
     <PublishControl v-if="kind && entitySlug" :kind="kind" :slug="entitySlug" />
     <DuplicateButton v-if="kind && entitySlug" :kind="kind" :slug="entitySlug" @duplicated="emit('update:modelValue', 'edit')" />
+    <DeleteButton v-if="kind && entitySlug" :kind="kind" :slug="entitySlug" />
   </div>
 </template>
 
@@ -38,6 +39,7 @@ import { ProposalPreviewKey } from '@/composables/proposalDataInjection.ts'
 import { useDetailSlug } from '@/composables/useDetailSlug.ts'
 import PublishControl from '@/components/PublishControl.vue'
 import DuplicateButton from '@/components/DuplicateButton.vue'
+import DeleteButton from '@/components/DeleteButton.vue'
 
 export type AdminViewMode = 'preview' | 'edit' | 'proposals'
 

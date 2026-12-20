@@ -23,6 +23,7 @@ import { loadEnv } from '../lib/env.ts'
 import { imageSources, importableLinks, linkSource, sanMigRef } from '../lib/person-rule.ts'
 import { API, neo4jDriver, type Doc } from '../lib/person-sync.ts'
 import { fetchSanityEvents } from '../lib/event-sync.ts'
+import { tombstonedIds } from '../lib/tombstones.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -90,9 +91,11 @@ async function main() {
   const read = driver.session({ defaultAccessMode: neo4j.session.READ })
   try {
     const plans: { label: string; docs: Doc[] }[] = []
+    const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
     for (const k of KINDS) {
       const have = new Set((await read.run(`MATCH (n:\`${k.label}\`) WHERE n.sanityId IS NOT NULL RETURN n.sanityId AS id`))
         .records.map(r => r.get('id') as string))
+      for (const id of dead) have.add(id)
       const wanted = new Set(events.flatMap(e => k.fields.flatMap(f => (f === 'transport' ? refs(e[f]) : [ref(e[f])]))).filter(Boolean))
       if (k.type === 'station') for (const id of await stationsWithPeople()) wanted.add(id)
       const missing = [...wanted].filter(id => !have.has(id))

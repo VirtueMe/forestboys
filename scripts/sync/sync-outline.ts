@@ -31,6 +31,7 @@ import {
   classifyOutline, fetchSanityOutlines, newOutlineProps, planOutline, sanityImages, sanityPeople, sanitySlug, sanityTitle,
   type GraphOutline, type OutlineFieldName, type OutlineRow, type OutlineVerdict,
 } from '../lib/outline-sync.ts'
+import { tombstonedIds } from '../lib/tombstones.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -70,7 +71,8 @@ async function main() {
     }
 
     // New in Sanity.
-    const created = docs.filter(d => !graph.has(d._id) && !LEFT_ALONE.has(d._id))
+    const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
+    const created = docs.filter(d => !graph.has(d._id) && !LEFT_ALONE.has(d._id) && !dead.has(d._id))
     const used = new Set(taken)
     for (const d of created) {
       const slug = sanitySlug(d)
