@@ -11,6 +11,7 @@
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import { replaceStays, stayFieldError, stayRefs, type StayInput } from '~/_lib/stays.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
@@ -47,7 +48,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   }
 
   try {
-    const out = await replaceStays(env, { side: 'place', placeKind: 'station', placeSlug }, stays)
+    const out = await replaceStays(env, { side: 'place', placeKind: 'station', placeSlug }, stays, { actor: actorOf(guard), via: 'editor' })
     if ('error' in out) return json({ error: out.error }, out.status)
     return json({ ok: true, ids: out.ids })
   } catch (e) {

@@ -11,6 +11,7 @@ import { findMisfitRole } from './crew-kind.ts'
 const E = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
 const ENABLED = E.NEO4J_TEST === '1'
 
+const BY = { actor: { id: 'zz-test-user' }, via: 'editor' as const }
 const env = {
   NEO4J_URI: E.NEO4J_URI ?? '', NEO4J_HTTP_URI: E.NEO4J_HTTP_URI,
   NEO4J_USERNAME: E.NEO4J_USERNAME ?? '', NEO4J_PASSWORD: E.NEO4J_PASSWORD ?? '',
@@ -60,17 +61,17 @@ describe.skipIf(!ENABLED)('crew role against transport kind, against the local N
   })
 
   it('rejects a misfit role on the regular crew, and saves nothing', async () => {
-    const bad = await replaceCrew(env, plane, [{ personSlug: ola, role: skipper }])
+    const bad = await replaceCrew(env, plane, [{ personSlug: ola, role: skipper }], BY)
     expect(bad).toEqual({ error: 'Rollen «skipper» passer ikke for fly', status: 400 })
     const none = await runCypher<{ n: number }>(env, `MATCH (:Person)-[r:CREW_OF]->(:Transport {slug: $plane}) RETURN count(r) AS n`, { plane })
     expect(none[0].n).toBe(0)
 
-    expect('ids' in await replaceCrew(env, plane, [{ personSlug: ola, role: pilot }])).toBe(true)
+    expect('ids' in await replaceCrew(env, plane, [{ personSlug: ola, role: pilot }], BY)).toBe(true)
   })
 
   it('rejects a misfit role on an event crew', async () => {
-    const bad = await replaceEventCrew(env, op, boat, [{ personSlug: ola, role: pilot }])
+    const bad = await replaceEventCrew(env, op, boat, [{ personSlug: ola, role: pilot }], BY)
     expect(bad).toEqual({ error: 'Rollen «pilot» passer ikke for fartøy', status: 400 })
-    expect('ids' in await replaceEventCrew(env, op, boat, [{ personSlug: ola, role: skipper }])).toBe(true)
+    expect('ids' in await replaceEventCrew(env, op, boat, [{ personSlug: ola, role: skipper }], BY)).toBe(true)
   })
 })

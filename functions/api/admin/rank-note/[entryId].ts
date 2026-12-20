@@ -15,6 +15,7 @@
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import { RANK_NOTE, parseSections, writeEdgeNote } from '~/_lib/edge-note.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
@@ -28,7 +29,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   if (typeof sections === 'string') return json({ error: sections }, 400)
 
   try {
-    const out = await writeEdgeNote(env, RANK_NOTE, String(params.entryId), sections)
+    const out = await writeEdgeNote(env, RANK_NOTE, String(params.entryId), sections, { actor: actorOf(guard), via: 'editor' })
     return 'error' in out ? json({ error: out.error }, out.status) : json(out)
   } catch (e) {
     return json({ error: (e as Error).message }, 502)

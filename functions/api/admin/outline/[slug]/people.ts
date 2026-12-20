@@ -10,6 +10,7 @@
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { saveEdgeSet } from '~/_lib/edge-set.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
@@ -42,10 +43,12 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     const unknown = slugs.filter(s => !row.known.includes(s))
     if (unknown.length) return json({ error: `Ukjent person: ${unknown.join(', ')}` }, 400)
 
-    await saveEdgeSet(env, {
+    const res = await saveEdgeSet(env, {
+      actor: actorOf(guard), via: 'editor',
       anchor: { label: 'Outline', slug }, rel: 'MENTIONS', direction: 'out', targetLabel: 'Person',
       items: slugs.map(s => ({ slug: s })),
     })
+    if (res === 'missing') return json({ error: 'Finnes ikke: outline ' + slug }, 404)
 
     return json({ ok: true, count: slugs.length })
   } catch (e) {

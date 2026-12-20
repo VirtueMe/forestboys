@@ -60,6 +60,7 @@ describe('PATCH /api/admin/outline/:slug/people', () => {
     const res = await call({ people: ['a', 'b', 'a'] })
     expect(await res.json()).toEqual({ ok: true, count: 2 })
     expect(saveEdgeSet).toHaveBeenCalledWith(expect.anything(), {
+      actor: { id: 'u' }, via: 'editor',
       anchor: { label: 'Outline', slug: 'linge-medlemmer' }, rel: 'MENTIONS', direction: 'out', targetLabel: 'Person',
       items: [{ slug: 'a' }, { slug: 'b' }],
     })

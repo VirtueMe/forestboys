@@ -11,7 +11,8 @@
  * Adding someone as crew also makes them one of the event's people. Removing them from the crew leaves them there.
  */
 
-import { runCypher, runCypherTx, type Neo4jEnv } from './neo4j.ts'
+import { runCypher, type Neo4jEnv } from './neo4j.ts'
+import { updateEntity, type Actor, type Channel } from './entity-facade.ts'
 import { findInvalidRole } from './role-scopes.ts'
 import { findMisfitRole } from './crew-kind.ts'
 import { ADMIN_EDGE } from './edge-set.ts'
@@ -33,6 +34,7 @@ export async function replaceEventCrew(
   eventSlug:     string,
   transportSlug: string,
   crew:          EventCrewInput[],
+  by:            { actor: Actor; via: Channel },
 ): Promise<{ ids: string[] } | { error: string; status: number }> {
   for (const c of crew) {
     if (typeof c.personSlug !== 'string' || !c.personSlug) return { error: 'Bad personSlug', status: 400 }
@@ -78,7 +80,7 @@ export async function replaceEventCrew(
     return { kept, id: kept ? c.id! : crypto.randomUUID(), personSlug: c.personSlug!, role: c.role || null, order: i + 1 }
   })
 
-  await runCypherTx(env, [
+  const res = await updateEntity(env, { labels: [found[0].label], slug: eventSlug, actor: by.actor, via: by.via, summary: ['crew'], extra: [
     {
       statement: `
         MATCH (a:CrewAssignment)-[:ON_EVENT]->${EVENT}, (a)-[:ABOARD]->(:Transport {slug: $transport})
@@ -114,6 +116,7 @@ export async function replaceEventCrew(
           ON CREATE SET r = $created`,
       parameters: { event: eventSlug, slugs: [...new Set(items.map(i => i.personSlug))], created: ADMIN_EDGE },
     },
-  ])
+  ] })
+  if (res === 'missing') return { error: `Finnes ikke: ${eventSlug}`, status: 404 }
   return { ids: items.map(i => i.id) }
 }

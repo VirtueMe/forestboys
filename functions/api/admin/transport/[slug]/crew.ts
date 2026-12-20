@@ -11,6 +11,7 @@
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import { replaceCrew, type CrewInput } from '~/_lib/crew.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
@@ -29,7 +30,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   if (!Array.isArray(body.crew)) return json({ error: 'crew must be an array' }, 400)
 
   try {
-    const out = await replaceCrew(env, String(params.slug), body.crew)
+    const out = await replaceCrew(env, String(params.slug), body.crew, { actor: actorOf(guard), via: 'editor' })
     if ('error' in out) return json({ error: out.error }, out.status)
     return json({ ok: true, ids: out.ids })
   } catch (e) {

@@ -8,7 +8,8 @@
  * `id` is addressed by its element id and gets one on the first save.
  */
 
-import { runCypher, runCypherTx, type Neo4jEnv } from './neo4j.ts'
+import { runCypher, type Neo4jEnv } from './neo4j.ts'
+import { updateEntity, type Actor, type Channel } from './entity-facade.ts'
 import { findInvalidRole } from './role-scopes.ts'
 import { findMisfitRole } from './crew-kind.ts'
 import { periodError } from './period.ts'
@@ -31,6 +32,7 @@ export async function replaceCrew(
   env:           Neo4jEnv,
   transportSlug: string,
   crew:          CrewInput[],
+  by:            { actor: Actor; via: Channel },
 ): Promise<{ ids: string[] } | { error: string; status: number }> {
   for (const c of crew) {
     if (typeof c.personSlug !== 'string' || !c.personSlug) return { error: 'Bad personSlug', status: 400 }
@@ -79,7 +81,7 @@ export async function replaceCrew(
   const keys = items.flatMap(i => i.key ? [i.key] : [])
   const same = (prop: string) => `coalesce(r.${prop}, '') = coalesce(x.${prop}, '')`
 
-  await runCypherTx(env, [
+  const res = await updateEntity(env, { labels: ['Transport'], slug: transportSlug, actor: by.actor, via: by.via, summary: ['crew'], extra: [
     {
       statement:  `MATCH (:Person)-[r:CREW_OF]->(:Transport {slug: $slug}) WHERE NOT ${KEY} IN $keys DELETE r`,
       parameters: { slug: transportSlug, keys },
@@ -105,6 +107,7 @@ export async function replaceCrew(
         }]->(t)`,
       parameters: { slug: transportSlug, items },
     },
-  ])
+  ] })
+  if (res === 'missing') return { error: `Finnes ikke: transport:${transportSlug}`, status: 404 }
   return { ids: items.map(i => i.id) }
 }

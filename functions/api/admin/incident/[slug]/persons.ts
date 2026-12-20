@@ -11,6 +11,7 @@
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import { saveEdgeSet } from '~/_lib/edge-set.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
@@ -41,10 +42,12 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   }
 
   try {
-    await saveEdgeSet(env, {
+    const res = await saveEdgeSet(env, {
+      actor: actorOf(guard), via: 'editor',
       anchor: { label: 'Incident', slug }, rel: 'INVOLVED_IN', direction: 'in', targetLabel: 'Person',
       items: persons.map((p, i) => ({ slug: p.personSlug, props: { order: i + 1 } })),
     })
+    if (res === 'missing') return json({ error: 'Finnes ikke: incident ' + slug }, 404)
 
     return json({ ok: true, count: persons.length })
   } catch (e) {

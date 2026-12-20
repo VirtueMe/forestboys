@@ -12,7 +12,8 @@
  * Shared by the save endpoint(s); a Station is the only owner so far.
  */
 
-import { runCypher, runCypherTx, type Neo4jEnv } from './neo4j.ts'
+import { runCypher, type Neo4jEnv } from './neo4j.ts'
+import { updateEntity, type Actor, type Channel } from './entity-facade.ts'
 import { DATE_RE, periodError } from './period.ts'
 import { parseSourceRefs, unknownSources } from './source-refs.ts'
 
@@ -105,6 +106,7 @@ export async function replaceStationNames(
   env:   Neo4jEnv,
   slug:  string,
   names: CleanName[],
+  by:    { actor: Actor; via: Channel },
 ): Promise<{ ids: string[] } | { error: string; status: number }> {
   const [station] = await runCypher<{ name: string | null }>(env,
     `MATCH (s:Station {slug: $slug}) RETURN coalesce(s.canonicalName, s.title) AS name`, { slug }, 'Read')
@@ -129,7 +131,7 @@ export async function replaceStationNames(
   })
 
   const params = { slug, items }
-  await runCypherTx(env, [
+  const res = await updateEntity(env, { labels: ['Station'], slug, actor: by.actor, via: by.via, summary: ['names'], extra: [
     { statement: `MATCH (:Station {slug: $slug})-[:HAS_NAME]->(n:Name) DETACH DELETE n`, parameters: params },
     {
       statement: `
@@ -142,6 +144,7 @@ export async function replaceStationNames(
         })`,
       parameters: params,
     },
-  ])
+  ] })
+  if (res === 'missing') return { error: 'Stasjonen finnes ikke', status: 404 }
   return { ids: items.map(i => i.id) }
 }
