@@ -28,6 +28,11 @@ export interface Neo4jEnv {
 export interface CypherStatement {
   statement:   string
   parameters?: Record<string, unknown>
+  /**
+   * In `runCypherTx`: the statement says whether the rest should run. When it returns no row, or a first row whose `n` is 0,
+   * the transaction is rolled back and the statements after it are not run.
+   */
+  guard?:      boolean
 }
 
 export type AccessMode = 'Read' | 'Write'
@@ -113,7 +118,8 @@ export async function runCypher<T = Record<string, unknown>>(
  * function throws — caller can rely on all-or-nothing semantics, which
  * is what proposal-accept relies on for per-entity apply atomicity.
  *
- * Returns the rows for each statement in input order.
+ * Returns the rows for each statement in input order. A statement marked `guard` that finds nothing ends the run early: the
+ * transaction is rolled back and the rows are those up to and including the guard.
  */
 export async function runCypherTx(
   env:        Neo4jEnv,
@@ -126,11 +132,20 @@ export async function runCypherTx(
   if (!id) throw new Neo4jError('Neo4j did not open a transaction', 'Tx.NoId')
   let affinity = opened.affinity
   const out = [rows(opened.data)]
+  const stopped = (s: CypherStatement, r: Record<string, unknown>[]) => !!s.guard && !(Number(r[0]?.n ?? 0) > 0)
   try {
+    if (stopped(first, out[0])) {
+      await post(env, `/tx/${id}`, undefined, affinity, 'DELETE')
+      return out
+    }
     for (const s of rest) {
       const r = await post(env, `/tx/${id}`, { statement: s.statement, parameters: s.parameters ?? {} }, affinity)
       affinity = r.affinity
       out.push(rows(r.data))
+      if (stopped(s, out[out.length - 1])) {
+        await post(env, `/tx/${id}`, undefined, affinity, 'DELETE')
+        return out
+      }
     }
     await post(env, `/tx/${id}/commit`, {}, affinity)
     return out
