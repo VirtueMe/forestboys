@@ -14,6 +14,7 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, createEntity, updateEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding { SESSION_SECRET: string }
@@ -69,31 +70,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   }
 
   try {
-    const [hit] = await runCypher<{ exists: boolean }>(env,
-      `OPTIONAL MATCH (n:Unit {slug: $slug}) RETURN n IS NOT NULL AS exists`,
-      { slug })
-    if (hit?.exists) return json({ error: `Slug finnes allerede for en avdeling: ${slug}` }, 409)
 
-    await runCypher(env, `
-      CREATE (u:Unit {
-        slug:          $slug,
-        state:         'draft',
-        canonicalName: $canonicalName,
-        formalName:    $formalName,
-        color:         $color,
-        country:       $country,
-        foundedDate:   $foundedDate,
-        dissolvedDate: $dissolvedDate
-      })
-    `, {
-      slug,
-      canonicalName: body.canonicalName.trim(),
-      formalName:    norm(body.formalName),
-      color:         norm(body.color),
-      country:       norm(body.country),
-      foundedDate:   body.foundedDate ?? null,
-      dissolvedDate: body.dissolvedDate ?? null,
+    const made = await createEntity(env, {
+      label: 'Unit', slug, actor: actorOf(guard), via: 'editor',
+      props: { state: 'draft', canonicalName: body.canonicalName.trim(), formalName: norm(body.formalName), color: norm(body.color), country: norm(body.country), foundedDate: body.foundedDate ?? null, dissolvedDate: body.dissolvedDate ?? null },
     })
+    if (!made) return json({ error: `Slug finnes allerede for en avdeling: ${slug}` }, 409)
 
     waitUntil(invalidateSitemap(env))
 
@@ -125,38 +107,38 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     }
   }
 
-  const setClauses: string[] = []
-  const params2: Record<string, unknown> = { slug }
+  const props: Record<string, unknown> = {}
 
-  const pushField = (prop: string, key: string, value: unknown, trim = true) => {
-    setClauses.push(`u.${prop} = $${key}`)
-    params2[key] = typeof value === 'string' && trim ? (value.trim() || null) : value
+  const pushField = (prop: string, value: unknown, trim = true) => {
+    props[prop] = typeof value === 'string' && trim ? (value.trim() || null) : value
   }
 
-  if (body.name          !== undefined) { setClauses.push('u.canonicalName = $canonicalName'); params2.canonicalName = body.name.trim() }
-  if (body.formalName    !== undefined) pushField('formalName',    'formalName',    body.formalName)
-  if (body.color         !== undefined) pushField('color',         'color',         body.color)
-  if (body.country       !== undefined) pushField('country',       'country',       body.country)
-  if (body.foundedDate   !== undefined) pushField('foundedDate',   'foundedDate',   body.foundedDate,   false)
-  if (body.dissolvedDate !== undefined) pushField('dissolvedDate', 'dissolvedDate', body.dissolvedDate, false)
+  if (body.name          !== undefined) props.canonicalName = body.name.trim()
+  if (body.formalName    !== undefined) pushField('formalName', body.formalName)
+  if (body.color         !== undefined) pushField('color', body.color)
+  if (body.country       !== undefined) pushField('country', body.country)
+  if (body.foundedDate   !== undefined) pushField('foundedDate', body.foundedDate,   false)
+  if (body.dissolvedDate !== undefined) pushField('dissolvedDate', body.dissolvedDate, false)
 
-  if (!setClauses.length) return json({ ok: true, unchanged: true })
+  if (!Object.keys(props).length) return json({ ok: true, unchanged: true })
 
   try {
+    const res = await updateEntity(env, { labels: ['Unit'], slug, props, actor: actorOf(guard), via: 'editor' })
+    if (res === 'missing') return json({ error: 'Unit not found' }, 404)
+
     const [updated] = await runCypher<{
       name: string | null; formalName: string | null;
       color: string | null; country: string | null;
       foundedDate: string | null; dissolvedDate: string | null;
     }>(env, `
       MATCH (u:Unit {slug: $slug})
-      SET ${setClauses.join(', ')}
       RETURN u.canonicalName AS name,
              u.formalName    AS formalName,
              u.color         AS color,
              u.country       AS country,
              u.foundedDate   AS foundedDate,
              u.dissolvedDate AS dissolvedDate
-    `, params2)
+    `, { slug }, 'Read')
 
     if (!updated) return json({ error: 'Unit not found' }, 404)
     return json({ ok: true, ...updated })

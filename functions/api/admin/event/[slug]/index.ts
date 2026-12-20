@@ -16,6 +16,7 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { planRename, renameSlug } from '~/_lib/slug-rename.ts'
 
@@ -75,19 +76,13 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params,
     }
 
     const nameProp = current.kind === 'operation' ? 'codeName' : 'title'
-    const setClauses: string[] = []
-    const params2: Record<string, unknown> = { slug }
-    if (body.name !== undefined) { setClauses.push(`n.${nameProp} = $name`); params2.name = body.name.trim() }
-    if (body.date !== undefined) { setClauses.push(`n.date = $date`);      params2.date = body.date }
-
-    if (!setClauses.length && !renaming) return json({ ok: true, kind: current.kind, unchanged: true })
-
-    if (setClauses.length) {
-      await runCypher(env, `
-        MATCH (n {slug: $slug})
-        WHERE n:Incident OR n:Operation
-        SET ${setClauses.join(', ')}
-      `, params2)
+    const props: Record<string, unknown> = {}
+    if (body.name !== undefined) props[nameProp] = body.name.trim()
+    if (body.date !== undefined) props.date = body.date
+    if (!Object.keys(props).length && !renaming) return json({ ok: true, kind: current.kind, unchanged: true })
+    if (Object.keys(props).length) {
+      const res = await updateEntity(env, { labels: [label], slug, props, actor: actorOf(guard), via: 'editor' })
+      if (res === 'missing') return json({ error: 'Node not found or not an Incident/Operation' }, 404)
     }
     let renamed: { descriptions: number; links: number; skipped: number } | null = null
     if (renaming) {

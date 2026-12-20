@@ -14,6 +14,7 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, createEntity, updateEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 
@@ -76,13 +77,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   if ('error' in fields) return json({ error: fields.error }, 400)
 
   try {
-    const [hit] = await runCypher<{ exists: boolean }>(env,
-      `OPTIONAL MATCH (e:EquipmentType {slug: $slug}) RETURN e IS NOT NULL AS exists`,
-      { slug })
-    if (hit?.exists) return json({ error: `Slug finnes allerede for utstyr: ${slug}` }, 409)
     if (await aliasTaken(env, 'EquipmentType', slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
-    await runCypher(env, `CREATE (e:EquipmentType {slug: $slug, state: 'draft'}) SET e += $props`, { slug, props: fields })
+    const made = await createEntity(env, { label: 'EquipmentType', slug, props: { state: 'draft', ...fields }, actor: actorOf(guard), via: 'editor' })
+    if (!made) return json({ error: `Slug finnes allerede for utstyr: ${slug}` }, 409)
     waitUntil(invalidateSitemap(env))
     return json({ ok: true, slug })
   } catch (e) {
@@ -103,12 +101,14 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   if (!Object.keys(fields).length) return json({ ok: true, unchanged: true })
 
   try {
+    const res = await updateEntity(env, { labels: ['EquipmentType'], slug, props: { ...fields }, actor: actorOf(guard), via: 'editor' })
+    if (res === 'missing') return json({ error: 'EquipmentType not found' }, 404)
+
     const [updated] = await runCypher<{
       canonicalName: string | null; type: string | null; subtype: string | null;
       country: string | null; period: string | null;
     }>(env, `
       MATCH (e:EquipmentType {slug: $slug})
-      SET e += $props
       RETURN e.canonicalName AS canonicalName, e.type AS type, e.subtype AS subtype,
              e.country AS country, e.period AS period
     `, { slug, props: fields })

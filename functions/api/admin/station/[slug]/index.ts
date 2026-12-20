@@ -14,6 +14,7 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, createEntity, updateEntity } from '~/_lib/entity-facade.ts'
 import { STATION_CATEGORIES, isStationCategory } from '~/_lib/station-category.ts'
 import { parseSourceRefs, unknownSources } from '~/_lib/source-refs.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
@@ -65,31 +66,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   if ('error' in refs) return json({ error: refs.error }, 400)
 
   try {
-    const [hit] = await runCypher<{ exists: boolean }>(env,
-      `OPTIONAL MATCH (n:Station {slug: $slug}) RETURN n IS NOT NULL AS exists`,
-      { slug })
-    if (hit?.exists) return json({ error: `Slug finnes allerede for en stasjon: ${slug}` }, 409)
     if (await aliasTaken(env, 'Station', slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
-    await runCypher(env, `
-      CREATE (s:Station {
-        slug:          $slug,
-        state:         'draft',
-        canonicalName: $canonicalName,
-        type:          $type,
-        category:      $category,
-        sourceRefs:    $sourceRefs,
-        lat:           $lat,
-        lng:           $lng
-      })
-    `, {
-      slug,
-      canonicalName: body.canonicalName.trim(),
-      type:          norm(body.type),
-      category:      body.category ?? null,
-      sourceRefs:    refs.refs,
-      lat, lng,
+    const made = await createEntity(env, {
+      label: 'Station', slug, actor: actorOf(guard), via: 'editor',
+      props: { state: 'draft', canonicalName: body.canonicalName.trim(), type: norm(body.type), category: body.category ?? null, sourceRefs: refs.refs, lat, lng },
     })
+    if (!made) return json({ error: `Slug finnes allerede for en stasjon: ${slug}` }, 409)
 
     waitUntil(invalidateSitemap(env))
 
@@ -154,28 +137,29 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     }
   }
 
-  const setClauses: string[] = []
-  const params2: Record<string, unknown> = { slug }
+  const props: Record<string, unknown> = {}
 
-  if (body.name       !== undefined) { setClauses.push('s.canonicalName = $canonicalName'); params2.canonicalName = body.name.trim() }
-  if (body.type       !== undefined) { setClauses.push('s.type       = $type');       params2.type       = typeof body.type === 'string' ? (body.type.trim() || null) : body.type }
-  if (body.category   !== undefined) { setClauses.push('s.category   = $category');   params2.category   = body.category }
-  if (sourceRefs      !== undefined) { setClauses.push('s.sourceRefs = $sourceRefs');   params2.sourceRefs = sourceRefs }
-  if (body.lat        !== undefined) { setClauses.push('s.lat        = $lat');        params2.lat        = body.lat }
-  if (body.lng        !== undefined) { setClauses.push('s.lng        = $lng');        params2.lng        = body.lng }
-  if (body.activeFrom !== undefined) { setClauses.push('s.activeFrom = $activeFrom'); params2.activeFrom = body.activeFrom }
-  if (body.activeTo   !== undefined) { setClauses.push('s.activeTo   = $activeTo');   params2.activeTo   = body.activeTo }
+  if (body.name       !== undefined) props.canonicalName = body.name.trim()
+  if (body.type       !== undefined) props.type = typeof body.type === 'string' ? (body.type.trim() || null) : body.type
+  if (body.category   !== undefined) props.category = body.category
+  if (sourceRefs      !== undefined) props.sourceRefs = sourceRefs
+  if (body.lat        !== undefined) props.lat = body.lat
+  if (body.lng        !== undefined) props.lng = body.lng
+  if (body.activeFrom !== undefined) props.activeFrom = body.activeFrom
+  if (body.activeTo   !== undefined) props.activeTo = body.activeTo
 
-  if (!setClauses.length) return json({ ok: true, unchanged: true })
+  if (!Object.keys(props).length) return json({ ok: true, unchanged: true })
 
   try {
+    const res = await updateEntity(env, { labels: ['Station'], slug, props, actor: actorOf(guard), via: 'editor' })
+    if (res === 'missing') return json({ error: 'Station not found' }, 404)
+
     const [updated] = await runCypher<{
       name: string | null; type: string | null; category: string | null; sourceRefs: string[] | null;
       lat: number | null; lng: number | null;
       activeFrom: string | null; activeTo: string | null;
     }>(env, `
       MATCH (s:Station {slug: $slug})
-      SET ${setClauses.join(', ')}
       RETURN coalesce(s.canonicalName, s.title) AS name,
              s.type        AS type,
              s.category    AS category,
@@ -184,7 +168,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
              s.lng         AS lng,
              s.activeFrom  AS activeFrom,
              s.activeTo    AS activeTo
-    `, params2)
+    `, { slug }, 'Read')
 
     if (!updated) return json({ error: 'Station not found' }, 404)
     return json({ ok: true, ...updated })

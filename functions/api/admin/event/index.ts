@@ -15,6 +15,7 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, createEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 
@@ -67,19 +68,26 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     if (collision?.exists) return json({ error: `Slug already in use: ${slug}` }, 409)
     if (await aliasTaken(env, label, slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
-    await runCypher(env, `
-      CREATE (n:${label} { slug: $slug, ${nameProp}: $name, date: $date, state: 'draft' })
-      WITH n
-      OPTIONAL MATCH (p:Person {slug: $forPerson})
-      FOREACH (_ IN CASE WHEN p IS NOT NULL THEN [1] ELSE [] END |
-        CREATE (p)-[:${personEdge}]->(n)
-      )
-      WITH n
-      OPTIONAL MATCH (o:Organization {slug: $forOrg})
-      FOREACH (_ IN CASE WHEN o IS NOT NULL THEN [1] ELSE [] END |
-        CREATE (n)-[:ORCHESTRATED_BY]->(o)
-      )
-    `, { slug, name: name.trim(), date: date ?? null, forPerson: forPerson ?? null, forOrg: forOrg ?? null })
+    const made = await createEntity(env, {
+      label, slug, actor: actorOf(guard), via: 'editor', summary: [...(forPerson ? [`edge:${personEdge}`] : []), ...(forOrg ? ['edge:ORCHESTRATED_BY'] : [])],
+      props: { state: 'draft', [nameProp]: name.trim(), date: date ?? null },
+      // The first links, when the editor came from a person or an organization.
+      extra: [{
+        statement: `
+          MATCH (n:${label} {slug: $slug})
+          OPTIONAL MATCH (p:Person {slug: $forPerson})
+          FOREACH (_ IN CASE WHEN p IS NOT NULL THEN [1] ELSE [] END |
+            CREATE (p)-[:${personEdge}]->(n)
+          )
+          WITH n
+          OPTIONAL MATCH (o:Organization {slug: $forOrg})
+          FOREACH (_ IN CASE WHEN o IS NOT NULL THEN [1] ELSE [] END |
+            CREATE (n)-[:ORCHESTRATED_BY]->(o)
+          )`,
+        parameters: { slug, forPerson: forPerson ?? null, forOrg: forOrg ?? null },
+      }],
+    })
+    if (!made) return json({ error: `Slug already in use: ${slug}` }, 409)
 
     waitUntil(invalidateSitemap(env))
 
