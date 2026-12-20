@@ -14,6 +14,7 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, createEntity, updateEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 import { parseKind } from '../../../../../src/utils/transportKind.ts'
@@ -49,26 +50,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   if ('error' in kind) return json({ error: kind.error }, 400)
 
   try {
-    const [hit] = await runCypher<{ exists: boolean }>(env,
-      `OPTIONAL MATCH (n:Transport {slug: $slug}) RETURN n IS NOT NULL AS exists`,
-      { slug })
-    if (hit?.exists) return json({ error: `Slug finnes allerede for et fremkomstmiddel: ${slug}` }, 409)
     if (await aliasTaken(env, 'Transport', slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
-    await runCypher(env, `
-      CREATE (t:Transport {
-        slug:          $slug,
-        state:         'draft',
-        canonicalName: $canonicalName,
-        type:          $type,
-        kind:          $kind
-      })
-    `, {
-      slug,
-      canonicalName: body.canonicalName.trim(),
-      type:          norm(body.type),
-      kind:          kind.kind,
+    const made = await createEntity(env, {
+      label: 'Transport', slug, actor: actorOf(guard), via: 'editor',
+      props: { state: 'draft', canonicalName: body.canonicalName.trim(), type: norm(body.type), kind: kind.kind },
     })
+    if (!made) return json({ error: `Slug finnes allerede for et fremkomstmiddel: ${slug}` }, 409)
 
     waitUntil(invalidateSitemap(env))
 
@@ -116,37 +104,37 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     kind = parsed
   }
 
-  const setClauses: string[] = []
-  const params2: Record<string, unknown> = { slug }
+  const props: Record<string, unknown> = {}
 
-  const pushField = (prop: string, key: string, value: unknown) => {
-    setClauses.push(`t.${prop} = $${key}`)
-    params2[key] = typeof value === 'string' ? (value.trim() || null) : value
+  const pushField = (prop: string, value: unknown) => {
+    props[prop] = typeof value === 'string' ? (value.trim() || null) : value
   }
 
-  if (body.name    !== undefined) { setClauses.push('t.canonicalName = $canonicalName'); params2.canonicalName = body.name.trim() }
-  if (body.type    !== undefined) pushField('type',    'type',    body.type)
-  if (kind) { setClauses.push('t.kind = $kind'); params2.kind = kind.kind }
-  if (body.unit    !== undefined) pushField('unit',    'unit',    body.unit)
-  if (body.regser  !== undefined) pushField('regser',  'regser',  body.regser)
-  if (body.reserve !== undefined) pushField('reserve', 'reserve', body.reserve)
+  if (body.name    !== undefined) props.canonicalName = body.name.trim()
+  if (body.type    !== undefined) pushField('type', body.type)
+  if (kind) props.kind = kind.kind
+  if (body.unit    !== undefined) pushField('unit', body.unit)
+  if (body.regser  !== undefined) pushField('regser', body.regser)
+  if (body.reserve !== undefined) pushField('reserve', body.reserve)
 
-  if (!setClauses.length) return json({ ok: true, unchanged: true })
+  if (!Object.keys(props).length) return json({ ok: true, unchanged: true })
 
   try {
+    const res = await updateEntity(env, { labels: ['Transport'], slug, props, actor: actorOf(guard), via: 'editor' })
+    if (res === 'missing') return json({ error: 'Transport not found' }, 404)
+
     const [updated] = await runCypher<{
       name: string | null; type: string | null; kind: string | null;
       unit: string | null; regser: string | null; reserve: string | null;
     }>(env, `
       MATCH (t:Transport {slug: $slug})
-      SET ${setClauses.join(', ')}
       RETURN coalesce(t.canonicalName, t.name) AS name,
              t.type    AS type,
              t.kind    AS kind,
              t.unit    AS unit,
              t.regser  AS regser,
              t.reserve AS reserve
-    `, params2)
+    `, { slug }, 'Read')
 
     if (!updated) return json({ error: 'Transport not found' }, 404)
     return json({ ok: true, ...updated })

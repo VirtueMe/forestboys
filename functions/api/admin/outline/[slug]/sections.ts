@@ -9,7 +9,9 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
+import { replaceSectionsStatements } from '~/_lib/section-statements.ts'
 import { guardSections } from '~/_lib/link-guard.ts'
 import { guardHeadings } from '~/_lib/heading-guard.ts'
 
@@ -54,45 +56,20 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     }
   }
 
-  const payload = sections.map(s => ({
-    id:            `desc:Outline:${slug}:${s.order}`,
-    order:         s.order,
-    content:       s.content,
-    citations:     s.citations ?? [],
-    sourcedFromId: typeof s.sourcedFromId === 'string' ? s.sourcedFromId : null,
-  }))
-
   try {
     const outline = guardHeadings(sections)
     if (outline) return outline
     const links = await guardSections(env, { labels: ['Outline'], key: slug }, sections.map(s => s.content))
     if (links.blocked) return links.blocked
 
-    await runCypher(env, `
-      MATCH (o:Outline {slug: $slug})-[r:HAS_CONTENT]->(d:Description)
-      DETACH DELETE d
-    `, { slug })
+    // The old sections go and the new ones are written in the one transaction that logs the edit (#198).
+    const res = await updateEntity(env, {
+      labels: ['Outline'], slug, actor: actorOf(guard), via: 'editor', summary: ['sections'],
+      extra: replaceSectionsStatements('Outline', slug, `desc:Outline:${slug}`, sections),
+    })
+    if (res === 'missing') return json({ error: 'Outline not found' }, 404)
 
-    if (payload.length) {
-      await runCypher(env, `
-        MATCH (o:Outline {slug: $slug})
-        UNWIND $sections AS s
-        CREATE (o)-[:HAS_CONTENT]->(d:Description { id: s.id, order: s.order, content: s.content })
-        WITH d, s
-        OPTIONAL MATCH (fromSrc:Source {id: s.sourcedFromId})
-        FOREACH (_ IN CASE WHEN s.sourcedFromId IS NOT NULL AND fromSrc IS NOT NULL THEN [1] ELSE [] END |
-          CREATE (d)-[:SOURCED_FROM]->(fromSrc)
-        )
-        WITH d, s
-        UNWIND (CASE WHEN size(s.citations) > 0 THEN s.citations ELSE [null] END) AS cite
-        OPTIONAL MATCH (citeSrc:Source {id: cite.sourceId})
-        FOREACH (_ IN CASE WHEN cite IS NOT NULL AND citeSrc IS NOT NULL THEN [1] ELSE [] END |
-          CREATE (d)-[:CITES {inline: cite.inline}]->(citeSrc)
-        )
-      `, { slug, sections: payload })
-    }
-
-    return json({ ok: true, count: payload.length, warnings: links.warnings })
+    return json({ ok: true, count: sections.length, warnings: links.warnings })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
   }

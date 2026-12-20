@@ -14,6 +14,7 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, createEntity, updateEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 
@@ -51,25 +52,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   if (Number.isNaN(lat) || Number.isNaN(lng)) return json({ error: 'lat/lng must be numbers or null' }, 400)
 
   try {
-    const [hit] = await runCypher<{ exists: boolean }>(env,
-      `OPTIONAL MATCH (n:Location {slug: $slug}) RETURN n IS NOT NULL AS exists`,
-      { slug })
-    if (hit?.exists) return json({ error: `Slug finnes allerede for et sted: ${slug}` }, 409)
     if (await aliasTaken(env, 'Location', slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
-    await runCypher(env, `
-      CREATE (l:Location {
-        slug:          $slug,
-        state:         'draft',
-        canonicalName: $canonicalName,
-        lat:           $lat,
-        lng:           $lng
-      })
-    `, {
-      slug,
-      canonicalName: body.canonicalName.trim(),
-      lat, lng,
+    const made = await createEntity(env, {
+      label: 'Location', slug, actor: actorOf(guard), via: 'editor',
+      props: { state: 'draft', canonicalName: body.canonicalName.trim(), lat, lng },
     })
+    if (!made) return json({ error: `Slug finnes allerede for et sted: ${slug}` }, 409)
 
     waitUntil(invalidateSitemap(env))
 
@@ -103,23 +92,24 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     }
   }
 
-  const setClauses: string[] = []
-  const params2: Record<string, unknown> = { slug }
+  const props: Record<string, unknown> = {}
 
-  if (body.name !== undefined) { setClauses.push('l.canonicalName = $canonicalName'); params2.canonicalName = body.name.trim() }
-  if (body.lat  !== undefined) { setClauses.push('l.lat = $lat'); params2.lat = body.lat }
-  if (body.lng  !== undefined) { setClauses.push('l.lng = $lng'); params2.lng = body.lng }
+  if (body.name !== undefined) props.canonicalName = body.name.trim()
+  if (body.lat  !== undefined) props.lat = body.lat
+  if (body.lng  !== undefined) props.lng = body.lng
 
-  if (!setClauses.length) return json({ ok: true, unchanged: true })
+  if (!Object.keys(props).length) return json({ ok: true, unchanged: true })
 
   try {
+    const res = await updateEntity(env, { labels: ['Location'], slug, props, actor: actorOf(guard), via: 'editor' })
+    if (res === 'missing') return json({ error: 'Location not found' }, 404)
+
     const [updated] = await runCypher<{ canonicalName: string | null; lat: number | null; lng: number | null }>(env, `
       MATCH (l:Location {slug: $slug})
-      SET ${setClauses.join(', ')}
       RETURN coalesce(l.canonicalName, l.title) AS canonicalName,
              l.lat AS lat,
              l.lng AS lng
-    `, params2)
+    `, { slug }, 'Read')
 
     if (!updated) return json({ error: 'Location not found' }, 404)
     return json({ ok: true, ...updated })

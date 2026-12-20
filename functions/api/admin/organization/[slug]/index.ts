@@ -18,6 +18,7 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, createEntity, updateEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 
@@ -77,39 +78,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   }
 
   try {
-    const [hit] = await runCypher<{ exists: boolean }>(env,
-      `OPTIONAL MATCH (n:Organization {slug: $slug}) RETURN n IS NOT NULL AS exists`,
-      { slug })
-    if (hit?.exists) return json({ error: `Slug finnes allerede for en organisasjon: ${slug}` }, 409)
     if (await aliasTaken(env, 'Organization', slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
     const norm = (s: string | null | undefined): string | null =>
       typeof s === 'string' && s.trim() ? s.trim() : null
 
-    await runCypher(env, `
-      CREATE (o:Organization {
-        slug:          $slug,
-        state:         'draft',
-        canonicalName: $name,
-        formalName:    $formalName,
-        abbreviation:  $abbreviation,
-        sortingName:   $sortingName,
-        color:         $color,
-        country:       $country,
-        foundedDate:   $foundedDate,
-        dissolvedDate: $dissolvedDate
-      })
-    `, {
-      slug,
-      name:          body.name.trim(),
-      formalName:    norm(body.formalName),
-      abbreviation:  norm(body.abbreviation),
-      sortingName:   norm(body.sortingName),
-      color:         norm(body.color),
-      country:       norm(body.country),
-      foundedDate:   body.foundedDate ?? null,
-      dissolvedDate: body.dissolvedDate ?? null,
+    const made = await createEntity(env, {
+      label: 'Organization', slug, actor: actorOf(guard), via: 'editor',
+      props: { state: 'draft', canonicalName: body.name.trim(), formalName: norm(body.formalName), abbreviation: norm(body.abbreviation), sortingName: norm(body.sortingName), color: norm(body.color), country: norm(body.country), foundedDate: body.foundedDate ?? null, dissolvedDate: body.dissolvedDate ?? null },
     })
+    if (!made) return json({ error: `Slug finnes allerede for en organisasjon: ${slug}` }, 409)
 
     waitUntil(invalidateSitemap(env))
 
@@ -141,33 +119,33 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     }
   }
 
-  const setClauses: string[] = []
-  const params2: Record<string, unknown> = { slug }
+  const props: Record<string, unknown> = {}
 
-  const pushField = (prop: string, key: string, value: unknown, trim = true) => {
-    setClauses.push(`o.${prop} = $${key}`)
-    params2[key] = typeof value === 'string' && trim ? (value.trim() || null) : value
+  const pushField = (prop: string, value: unknown, trim = true) => {
+    props[prop] = typeof value === 'string' && trim ? (value.trim() || null) : value
   }
 
-  if (body.name          !== undefined) { setClauses.push('o.canonicalName = $canonicalName'); params2.canonicalName = body.name.trim() }
-  if (body.formalName    !== undefined) pushField('formalName',    'formalName',    body.formalName)
-  if (body.abbreviation  !== undefined) pushField('abbreviation',  'abbreviation',  body.abbreviation)
-  if (body.sortingName   !== undefined) pushField('sortingName',   'sortingName',   body.sortingName)
-  if (body.color         !== undefined) pushField('color',         'color',         body.color)
-  if (body.country       !== undefined) pushField('country',       'country',       body.country)
-  if (body.foundedDate   !== undefined) pushField('foundedDate',   'foundedDate',   body.foundedDate,   false)
-  if (body.dissolvedDate !== undefined) pushField('dissolvedDate', 'dissolvedDate', body.dissolvedDate, false)
+  if (body.name          !== undefined) props.canonicalName = body.name.trim()
+  if (body.formalName    !== undefined) pushField('formalName', body.formalName)
+  if (body.abbreviation  !== undefined) pushField('abbreviation', body.abbreviation)
+  if (body.sortingName   !== undefined) pushField('sortingName', body.sortingName)
+  if (body.color         !== undefined) pushField('color', body.color)
+  if (body.country       !== undefined) pushField('country', body.country)
+  if (body.foundedDate   !== undefined) pushField('foundedDate', body.foundedDate,   false)
+  if (body.dissolvedDate !== undefined) pushField('dissolvedDate', body.dissolvedDate, false)
 
-  if (!setClauses.length) return json({ ok: true, unchanged: true })
+  if (!Object.keys(props).length) return json({ ok: true, unchanged: true })
 
   try {
+    const res = await updateEntity(env, { labels: ['Organization'], slug, props, actor: actorOf(guard), via: 'editor' })
+    if (res === 'missing') return json({ error: 'Organization not found' }, 404)
+
     const [updated] = await runCypher<{
       name: string | null; formalName: string | null; abbreviation: string | null;
       sortingName: string | null; color: string | null; country: string | null;
       foundedDate: string | null; dissolvedDate: string | null;
     }>(env, `
       MATCH (o:Organization {slug: $slug})
-      SET ${setClauses.join(', ')}
       RETURN o.canonicalName AS name,
              o.formalName    AS formalName,
              o.abbreviation  AS abbreviation,
@@ -176,7 +154,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
              o.country       AS country,
              o.foundedDate   AS foundedDate,
              o.dissolvedDate AS dissolvedDate
-    `, params2)
+    `, { slug }, 'Read')
 
     if (!updated) return json({ error: 'Organization not found' }, 404)
     return json({ ok: true, ...updated })

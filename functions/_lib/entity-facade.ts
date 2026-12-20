@@ -96,13 +96,15 @@ export interface CreateInput {
   via:   Channel
   /** Statements to run after the node exists, in the same transaction (its sections, its first edges). */
   extra?: readonly CypherStatement[]
+  /** What `extra` writes, by name (`edge:INVOLVED_IN`); the property names are added by the door. */
+  summary?: readonly string[]
 }
 
 /** Creates the node and logs it. False when there is one with that slug already: nothing is written then, `extra` included. */
 export async function createEntity(env: Neo4jEnv, input: CreateInput): Promise<boolean> {
   checkLabels([input.label])
   const { label, slug } = input
-  const summary = Object.keys(input.props).filter(k => k !== 'slug')
+  const summary = [...Object.keys(input.props).filter(k => k !== 'slug'), ...(input.summary ?? [])]
   const statements: CypherStatement[] = [{
     statement: `OPTIONAL MATCH (x:\`${label}\` {slug: $slug})
                 WITH x WHERE x IS NULL

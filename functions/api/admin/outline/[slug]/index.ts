@@ -10,7 +10,8 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, createEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { slugClaim, aliasTakenMessage, SLUG_RE } from '~/_lib/slug-alias.ts'
 
@@ -36,7 +37,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
     if (claim === 'live')  return json({ error: `Slug finnes allerede for en informasjonsside: ${slug}` }, 409)
     if (claim === 'alias') return json({ error: aliasTakenMessage(slug) }, 409)
 
-    await runCypher(env, `CREATE (o:Outline {slug: $slug, canonicalName: $name, state: 'draft'})`, { slug, name })
+    const made = await createEntity(env, { label: 'Outline', slug, props: { state: 'draft', canonicalName: name }, actor: actorOf(guard), via: 'editor' })
+    if (!made) return json({ error: `Slug finnes allerede for en informasjonsside: ${slug}` }, 409)
     waitUntil(invalidateSitemap(env))
     return json({ ok: true, slug })
   } catch (e) {
