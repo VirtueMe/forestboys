@@ -17,7 +17,8 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, runCypherTx, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 import { periodError } from '~/_lib/period.ts'
 import { RANK_NOTE, repointNoteStatements } from '~/_lib/edge-note.ts'
 import { parseSourceRefs, unknownSources } from '~/_lib/source-refs.ts'
@@ -82,7 +83,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     const ids = items.map(i => i.id)
     const p = { slug, items, ids }
 
-    await runCypherTx(env, [
+    const res = await updateEntity(env, { labels: ['Person'], slug, actor: actorOf(guard), via: 'editor', summary: ['ranks'], extra: [
       { statement: `MATCH (:Person {slug: $slug})-[h:HELD_RANK]->() DELETE h`, parameters: p },
       { statement: `
           MATCH (p:Person {slug: $slug})
@@ -97,7 +98,8 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
           MATCH (:Person {slug: $slug})-[:HAS_RANK_NOTE]->(d:Description)
           WHERE NOT d.rankEntryId IN $ids DETACH DELETE d`,
         parameters: p },
-    ])
+    ] })
+    if (res === 'missing') return json({ error: `Finnes ikke: ${slug}` }, 404)
     return json({ ok: true, ids })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)

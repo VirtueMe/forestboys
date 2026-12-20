@@ -113,6 +113,19 @@ describe.skipIf(!ENABLED)('entity facade, against the local Neo4j', () => {
     expect(await stray(taken)).toEqual([{ n: 0 }])
   })
 
+  it('a guard among the extra statements that finds nothing rolls the whole write back, the log too', async () => {
+    const slug = `${P}c`
+    const before = (await changes(slug)).length
+    const res = await updateEntity(env, {
+      labels: ['Person'], slug, props: { home: 'Stavanger' }, actor, via: 'editor', summary: ['edge:MEMBER_OF'],
+      extra: [{ statement: `MATCH (p:Person {slug: $slug}) MATCH (u:Unit {slug: $none}) CREATE (p)-[:MEMBER_OF]->(u) RETURN count(u) AS n`, guard: true, parameters: { slug, none: `${P}no-unit` } }],
+    })
+    expect(res).toBe('missing')
+    expect(await changes(slug)).toHaveLength(before)
+    const [n] = await q<{ home: string | null }>(`MATCH (p:Person {slug: $slug}) RETURN p.home AS home`, { slug })
+    expect(n.home).toBeNull()
+  })
+
   it('refuses extra statements that are not named', async () => {
     await expect(updateEntity(env, { labels: ['Person'], slug: `${P}a`, actor, via: 'editor', extra: [{ statement: 'RETURN 1' }] })).rejects.toThrow('must name')
   })

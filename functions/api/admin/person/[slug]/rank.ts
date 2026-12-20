@@ -12,7 +12,8 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
@@ -27,17 +28,23 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   if (!body || typeof body.rankSlug !== 'string' || !body.rankSlug) return json({ error: 'Bad rankSlug' }, 400)
 
   try {
-    const rows = await runCypher<{ ok: boolean }>(env, `
-      MATCH (p:Person {slug: $slug})
-      MATCH (rk:Rank {slug: $rankSlug})
-      OPTIONAL MATCH (p)-[old:RANK]->()
-      DELETE old
-      WITH DISTINCT p, rk
-      CREATE (p)-[:RANK {state: 'verified', sourceRef: 'admin-edit'}]->(rk)
-      SET p.type = CASE WHEN p.type_sourceRef = 'admin-edit' THEN p.type ELSE 'soldier' END
-      RETURN true AS ok
-    `, { slug, rankSlug: body.rankSlug })
-    if (!rows.length) return json({ error: `Finnes ikke: person ${slug} eller grad ${body.rankSlug}` }, 404)
+    const res = await updateEntity(env, {
+      labels: ['Person'], slug, actor: actorOf(guard), via: 'editor', summary: ['rank'],
+      extra: [{
+        statement: `
+          MATCH (p:Person {slug: $slug})
+          MATCH (rk:Rank {slug: $rankSlug})
+          OPTIONAL MATCH (p)-[old:RANK]->()
+          DELETE old
+          WITH DISTINCT p, rk
+          CREATE (p)-[:RANK {state: 'verified', sourceRef: 'admin-edit'}]->(rk)
+          SET p.type = CASE WHEN p.type_sourceRef = 'admin-edit' THEN p.type ELSE 'soldier' END
+          RETURN count(rk) AS n`,
+        guard: true,
+        parameters: { slug, rankSlug: body.rankSlug },
+      }],
+    })
+    if (res === 'missing') return json({ error: `Finnes ikke: person ${slug} eller grad ${body.rankSlug}` }, 404)
     return json({ ok: true })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)

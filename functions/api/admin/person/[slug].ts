@@ -12,6 +12,7 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, createEntity, updateEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 
@@ -87,27 +88,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   const home       = typeof body.home       === 'string' && body.home.trim()       ? body.home.trim()       : null
 
   try {
-    const [hit] = await runCypher<{ exists: boolean }>(env,
-      `OPTIONAL MATCH (n:Person {slug: $slug}) RETURN n IS NOT NULL AS exists`,
-      { slug })
-    if (hit?.exists) return json({ error: `Slug finnes allerede for en person: ${slug}` }, 409)
     if (await aliasTaken(env, 'Person', slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
-    await runCypher(env, `
-      CREATE (p:Person {
-        slug:          $slug,
-        state:         'draft',
-        canonicalName: $canonicalName,
-        secretName:    $secretName,
-        home:          $home,
-        birthYear:     $birthYear,
-        type:          $type
-      })
-    `, {
-      slug,
-      canonicalName: body.canonicalName.trim(),
-      secretName, home, birthYear, type,
+    const made = await createEntity(env, {
+      label: 'Person', slug, actor: actorOf(guard), via: 'editor',
+      props: { state: 'draft', canonicalName: body.canonicalName.trim(), secretName, home, birthYear, type },
     })
+    if (!made) return json({ error: `Slug finnes allerede for en person: ${slug}` }, 409)
 
     waitUntil(invalidateSitemap(env))
 
@@ -155,23 +142,17 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
 
   if (!Object.keys(props).length) return json({ error: 'No fields to update' }, 400)
 
-  // Mark before `SET p += $props`, only where the stored value differs.
-  const marks = CLAIM_FIELDS.filter(f => f in props).map(f => `
-      FOREACH (_ IN CASE WHEN p.${f} = $props.${f} OR (p.${f} IS NULL AND $props.${f} IS NULL) THEN [] ELSE [1] END |
-        SET p.${f}_sourceRef = 'admin-edit',
-            p.${f}_state = CASE WHEN $props.${f} IS NULL THEN 'unknown' ELSE 'verified' END)`).join('')
-
   try {
-    const rows = await runCypher<PersonRow>(env, `
-      MATCH (p:Person {slug: $slug})${marks}
-      SET p += $props
+    const res = await updateEntity(env, { labels: ['Person'], slug, props, claims: CLAIM_FIELDS, actor: actorOf(guard), via: 'editor' })
+    if (res === 'missing') return json({ error: 'Person not found' }, 404)
+
+    const [row] = await runCypher<PersonRow>(env, `
+      MATCH (p:Person {slug: $slug})
       RETURN p.slug AS slug, p.canonicalName AS canonicalName,
              p.secretName AS secretName, p.birthYear AS birthYear,
              p.home AS home, p.type AS type
-    `, { slug, props })
-
-    if (!rows.length) return json({ error: 'Person not found' }, 404)
-    return json({ ok: true, ...rows[0] })
+    `, { slug }, 'Read')
+    return json({ ok: true, ...row })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
   }

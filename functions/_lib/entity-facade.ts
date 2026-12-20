@@ -130,13 +130,17 @@ export interface UpdateInput {
   claims?: readonly string[]
   actor:  Actor
   via:    Channel
-  /** Statements that change the entity's sections or edges, run after it is found, in the same transaction. */
+  /**
+   * Statements that change the entity's sections or edges, run after it is found, in the same transaction. One that must find
+   * something (the other end of an edge) is marked `guard` and returns `count(…) AS n`: when it finds nothing, the whole write
+   * is rolled back, the log with it, and the result is `missing`.
+   */
   extra?: readonly CypherStatement[]
   /** What `extra` changes, by name: `sections`, `edge:MEMBER_OF`. The names of the properties that differ are added by the door. */
   summary?: readonly string[]
 }
 
-/** `missing`: no such entity, nothing written, `extra` not run. `unchanged`: nothing differs and nothing is logged. */
+/** `missing`: no such entity, or a guard among `extra` found nothing; nothing is written and nothing logged. `unchanged`: nothing differs and nothing is logged. */
 export type UpdateResult = 'edited' | 'unchanged' | 'missing'
 
 /**
@@ -173,6 +177,8 @@ export async function updateEntity(env: Neo4jEnv, input: UpdateInput): Promise<U
   ])
   const row = out[0]?.[0]
   if (!row) return 'missing'
+  // An `extra` guard that found nothing rolled the whole transaction back, the `:Change` with it.
+  if (extra.some((x, i) => x.guard && !(Number(out[i + 1]?.[0]?.n ?? 0) > 0))) return 'missing'
   return Number(row.logged) > 0 ? 'edited' : 'unchanged'
 }
 
