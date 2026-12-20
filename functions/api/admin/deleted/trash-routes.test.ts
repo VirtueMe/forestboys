@@ -15,8 +15,8 @@ const restore = await import('./[kind]/[slug]/[at]/restore.ts')
 const purge   = await import('./[kind]/[slug]/[at]/index.ts')
 
 type Ctx = (c: never) => Promise<Response>
-const call = (h: unknown, params: Record<string, string>, method = 'GET') =>
-  (h as Ctx)({ request: new Request('https://x/api', { method }), env: { PROPOSALS: {} }, params, waitUntil: () => {} } as never)
+const call = (h: unknown, params: Record<string, string>, method = 'GET', query = '') =>
+  (h as Ctx)({ request: new Request(`https://x/api${query}`, { method }), env: { PROPOSALS: {} }, params, waitUntil: () => {} } as never)
 
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(requireAdmin).mockResolvedValue({ id: 'u', name: 'Jan', role: 'admin' } as never) })
 
@@ -57,11 +57,23 @@ describe('the trash', () => {
 
   it('restores and deletes for good', async () => {
     vi.mocked(trash.restoreFromTrash).mockResolvedValue({ ok: true, slug: 'berit', nodes: 3, rels: 4, skipped: [] })
-    vi.mocked(trash.purgeFromTrash).mockResolvedValue()
+    vi.mocked(trash.purgeFromTrash).mockResolvedValue({})
     const params = { kind: 'person', slug: 'berit', at: '20261220T181500Z' }
     expect((await call(restore.onRequestPost, params, 'POST')).status).toBe(200)
     expect((await call(purge.onRequestDelete, params, 'DELETE')).status).toBe(200)
     expect(vi.mocked(trash.restoreFromTrash).mock.calls[0].slice(1)).toEqual(['person', 'berit', '20261220T181500Z'])
+  })
+
+  it('delete for good leaves the photos unless they are asked for, and reports what went (#524)', async () => {
+    const params = { kind: 'person', slug: 'berit', at: '20261220T181500Z' }
+    vi.mocked(trash.purgeFromTrash).mockResolvedValue({})
+    await call(purge.onRequestDelete, params, 'DELETE')
+    expect(vi.mocked(trash.purgeFromTrash).mock.calls[0][4]).toEqual({ images: false })
+
+    vi.mocked(trash.purgeFromTrash).mockResolvedValue({ images: { deleted: 2, kept: 1, files: 6 } })
+    const res = await call(purge.onRequestDelete, params, 'DELETE', '?images=1')
+    expect(vi.mocked(trash.purgeFromTrash).mock.calls[1][4]).toEqual({ images: true })
+    expect(await res.json()).toEqual({ ok: true, images: { deleted: 2, kept: 1, files: 6 } })
   })
 
   it('a slug that is taken is a 409', async () => {

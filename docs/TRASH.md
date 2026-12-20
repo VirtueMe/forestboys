@@ -25,9 +25,9 @@ works. A relationship to a node with no key at all stops the delete: it could no
 
 The listing reads the object's custom metadata (kind, name, who, when, counts), never a body.
 
-**Photos are not copied.** A photo is a `Source` and its files live under `i/<id>/` in `IMAGES`, possibly shared. A delete removes
+**Photos are not copied.** A photo is a `Source` and its files live under `i/<hash>/` in `IMAGES`, possibly shared. A delete removes
 the `HAS_IMAGE` edge; the snapshot keeps the edge (caption, order, hero) and the Source id, and a restore makes the edge again. The
-`Source` and its files stay, as when an editor removes a photo from a page.
+`Source` and its files stay, as when an editor removes a photo from a page; only *Slett for godt* can delete them, when asked.
 
 ## Restore
 
@@ -43,6 +43,18 @@ failure leaves it in the trash for another try.
 `DELETE /api/admin/deleted/<kind>/<slug>/<at>`. The snapshot is removed and the slug is free. A tombstone with a Sanity id stays,
 marked `purged`, or the nightly sync would create the entity again; one without is deleted. Nothing expires on its own: the list
 shows when each entity was deleted. An R2 lifecycle rule on `deleted/` can add an expiry later without code.
+
+**The photos** stay by default: the `Source` nodes and files are left, as when an editor removes a photo from a page. The dialog has
+a tick box *Slett bildene også* (off every time, and not shown for an entity with no photos), which sends `?images=1` (#524). Then:
+
+- A photo is deleted only when nothing else uses it: its `Source` has no relationship left at all, so a photo that another page
+  has, or that a description cites, stays. A `Source` whose url is not `/images/<hash>` (a hash that `isImageId` accepts) is left alone.
+- The `Source` nodes go first, in the same transaction as the tombstone; the files after (`i/<hash>/400.webp`, `i/<hash>/900.webp`,
+  `masters/<hash>.*` in `IMAGES`). A file that cannot be deleted is logged and leaves an orphan file, which is harmless; the other
+  order could leave a photo with no file. Asking for the photos without an `IMAGES` binding is refused before anything is deleted.
+- The answer says how many photos were deleted and how many were kept, and the page shows it.
+- The copied-list (`_meta/copied.json`, #409) is not touched: it cannot remove an entry. A stale entry only says «already copied»
+  for a Sanity image whose files are gone, which matters only to a page that still uses the image, and then it is kept by the rule above.
 
 ## Not covered
 

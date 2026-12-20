@@ -30,20 +30,26 @@
           <button type="button" class="btn" :disabled="busyKey === rowKey(row)" data-testid="restore-btn" @click="restore(row)">
             Gjenopprett
           </button>
-          <button type="button" class="btn is-danger" :disabled="busyKey === rowKey(row)" data-testid="purge-btn" @click="asking = row">
+          <button type="button" class="btn is-danger" :disabled="busyKey === rowKey(row)" data-testid="purge-btn" @click="ask(row)">
             Slett for godt
           </button>
         </div>
       </li>
     </ul>
     <p v-if="actionError" class="status error" role="alert">{{ actionError }}</p>
+    <p v-if="notice" class="status" role="status" data-testid="purge-notice">{{ notice }}</p>
   </div>
 
   <AppModal :model-value="asking !== null" title="Slett for godt" @update:model-value="asking = null">
     <div class="confirm-body">
       <p v-if="asking" class="confirm-text" data-testid="purge-confirm">
-        «{{ asking.name }}» slettes for godt og kan ikke hentes tilbake. Adressen blir ledig. Bildefilene blir liggende.
+        «{{ asking.name }}» slettes for godt og kan ikke hentes tilbake. Adressen blir ledig.
+        {{ withImages ? 'Bilder som ikke brukes andre steder slettes med filene.' : 'Bildefilene blir liggende.' }}
       </p>
+      <label v-if="asking && asking.images > 0" class="confirm-check">
+        <input v-model="withImages" type="checkbox" data-testid="purge-images" />
+        <span>Slett bildene også ({{ asking.images }})</span>
+      </label>
       <div class="confirm-actions">
         <button type="button" class="btn" @click="asking = null">Avbryt</button>
         <button type="button" class="btn is-danger" data-testid="purge-confirm-btn" @click="purge">Slett for godt</button>
@@ -74,6 +80,8 @@ const loadError   = ref('')
 const actionError = ref('')
 const busyKey     = ref('')
 const asking      = ref<Row | null>(null)
+const withImages  = ref(false)
+const notice      = ref('')
 const notes       = reactive<Record<string, string>>({})
 
 const rowKey = (r: Row) => `${r.kind}/${r.slug}/${r.at}`
@@ -110,19 +118,31 @@ async function restore(row: Row) {
   }
 }
 
+function ask(row: Row) {
+  withImages.value = false      // the photos go only when asked for, every time
+  asking.value = row
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
 async function purge() {
   const row = asking.value
   if (!row) return
+  const images = withImages.value
   asking.value = null
   busyKey.value = rowKey(row)
   actionError.value = ''
+  notice.value = ''
   try {
-    const res = await authFetch(path(row), { method: 'DELETE' })
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({})) as { error?: string }
-      throw new Error(body.error ?? `HTTP ${res.status}`)
-    }
+    const res = await authFetch(`${path(row)}${images ? '?images=1' : ''}`, { method: 'DELETE' })
+    const body = await res.json().catch(() => ({})) as { error?: string; images?: { deleted: number; kept: number } }
+    if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`)
     rows.value = rows.value.filter(r => rowKey(r) !== rowKey(row))
+    if (body.images) {
+      const { deleted, kept } = body.images
+      notice.value = `${plural(deleted, 'bilde', 'bilder')} slettet`
+        + (kept ? `, ${plural(kept, 'bilde', 'bilder')} beholdt fordi de brukes andre steder` : '') + '.'
+    }
   } catch (e) {
     actionError.value = (e as Error).message
   } finally {
@@ -184,6 +204,7 @@ onMounted(load)
 
 .confirm-body    { padding: var(--space-md) var(--space-md) 0; }   /* AppModal adds the space under */
 .confirm-text    { margin: 0 0 var(--space-md); font-family: var(--font-serif); }
+.confirm-check   { display: flex; align-items: center; gap: var(--space-sm); margin: 0 0 var(--space-md); font-family: var(--font-sans); font-size: var(--size-label); color: var(--ink); cursor: pointer; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: var(--space-sm); }
 
 @media (max-width: 600px) {
