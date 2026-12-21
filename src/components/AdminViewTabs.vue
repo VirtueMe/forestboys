@@ -36,7 +36,7 @@
 
 <script setup lang="ts">
 import { computed, inject, watch } from 'vue'
-import { useAuth } from '@/composables/useAuth.ts'
+import { mayEdit } from '@/composables/useAuth.ts'
 import { ProposalPreviewKey } from '@/composables/proposalDataInjection.ts'
 import { useDetailSlug } from '@/composables/useDetailSlug.ts'
 import { useFailedParts } from '@/composables/useFailedParts.ts'
@@ -60,8 +60,7 @@ const emit = defineEmits<{ 'update:modelValue': [mode: AdminViewMode] }>()
 const detailSlug = useDetailSlug()
 const entitySlug = computed(() => props.slug ?? detailSlug.value)
 
-const { user } = useAuth()
-const isAdmin = computed(() => user.value?.role === 'admin')
+const isAdmin = computed(() => mayEdit())
 const inProposalPreview = inject(ProposalPreviewKey, false)
 
 // A list that failed to load comes back empty; saved from the editor it would replace the real one (#514). Every way into the

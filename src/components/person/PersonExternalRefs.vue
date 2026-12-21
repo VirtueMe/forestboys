@@ -17,7 +17,7 @@
         </span>
       </a>
     </div>
-    <PartEmpty v-else part="lenker" text="Ingen lenker registrert ennå." />
+    <PartEmpty v-else :part="PART.links" text="Ingen lenker registrert ennå." />
   </section>
 </template>
 
@@ -28,6 +28,7 @@
  * note when the list is empty, or says it could not be loaded when it failed (PartEmpty, #514).
  */
 import PartEmpty from '@/components/PartEmpty.vue'
+import { PART } from '@/utils/settled.ts'
 
 export interface ExternalRef {
   id:       string

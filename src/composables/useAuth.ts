@@ -35,6 +35,11 @@ export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}
 }
 
 /** The signed-in user's role, or null when signed out or not loaded yet. */
+/** Who may use the edit mode of a page: the admin (the «Rediger» tab). The one test, for the tab and for what says it is off (#514). */
+export function mayEdit(): boolean {
+  return currentRole() === 'admin'
+}
+
 export function currentRole(): AuthUser['role'] | null {
   return user.value?.role ?? null
 }

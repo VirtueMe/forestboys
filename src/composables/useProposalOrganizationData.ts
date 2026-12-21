@@ -33,7 +33,8 @@ export function useProposalOrganizationData(bundleId: string, entityId: string) 
     return m ? m[1] : null
   })
 
-  async function loadPreview(): Promise<void> {
+  async function loadPreview(): Promise<string[]> {
+    let failed: string[] = []
     _proposal.value.loading = true
     _proposal.value.error   = null
     try {
@@ -81,7 +82,7 @@ export function useProposalOrganizationData(bundleId: string, entityId: string) 
         }
         applyEdgeOps(synth, entityId, edgeMap, bundleId)
       } else {
-        await live.loadOrg(slug.value)
+        failed = await live.loadOrg(slug.value)
         applyModifyBlockOps(payload, live.savedSections.value)
         const edgeMap: EdgeMap = {
           PART_OF:         { entries: live.unitEntries,      targets: live.unitTargets.value,      targetKind: 'Unit',      direction: 'inbound' },
@@ -97,6 +98,7 @@ export function useProposalOrganizationData(bundleId: string, entityId: string) 
     } finally {
       _proposal.value.loading = false
     }
+    return failed
   }
 
   async function accept(message: string | null = null) {

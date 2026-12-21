@@ -15,7 +15,7 @@
 import { ref, computed } from 'vue'
 import { useLocationCache } from './useLocationCache.ts'
 import { readQuery } from './useNeo4j.ts'
-import { core, partsOf } from '@/utils/settled.ts'
+import { core, partsOf, PART } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
@@ -97,8 +97,6 @@ export function usePersonData() {
   const rankHistory   = ref<RelationEntry[]>([])
   const allRanks      = ref<RankOption[]>([])
   const savedSections = ref<Section[]>([])
-  /** What the last load could not fetch while the person itself loaded (src/utils/settled.ts); the page names it. */
-  const failedParts    = ref<string[]>([])
 
   const membershipEntries  = ref<RelationEntry[]>([])
   const membershipTargets  = ref<RelationTarget[]>([])
@@ -129,7 +127,6 @@ export function usePersonData() {
     rankHistory.value   = []
     allRanks.value      = []
     savedSections.value = []
-    failedParts.value   = []
     membershipEntries.value = []
     membershipTargets.value = []
     attendanceEntries.value = []
@@ -142,7 +139,7 @@ export function usePersonData() {
     stayTargets.value       = []
   }
 
-  async function loadPerson(slug: string) {
+  async function loadPerson(slug: string): Promise<string[]> {
     // Create mode — `/person/new` lands here before the node exists.
     // Populate with a blank skeleton so the page renders the edit form
     // instead of the "ikke funnet" state; skip all relation/gallery fetches.
@@ -151,7 +148,7 @@ export function usePersonData() {
         slug: 'new', name: '', secretName: null, home: null,
         birthYear: null, status: null, serviceClass: null, type: 'civilian',
       }
-      return
+      return []
     }
 
     // IDB cache gives us optional rich extras (description, locations, stations,
@@ -198,7 +195,7 @@ export function usePersonData() {
 
     heroImage.value = part('bilde', heroS, [])[0] ?? null
     const seen = new Set<string>()
-    galleryImages.value = part('galleri', galleryS, [])
+    galleryImages.value = part(PART.gallery, galleryS, [])
       .filter(r => !seen.has(r.url) && seen.add(r.url))
       .map(r => ({
         url:         r.url,
@@ -207,13 +204,13 @@ export function usePersonData() {
         subjectSlug: r.subjectSlug,
         subjectType: r.subjectType as SlideImage['subjectType'],
       }))
-    externalRefs.value      = part('lenker', refS, [])
+    externalRefs.value      = part(PART.links, refS, [])
     membershipEntries.value = part('medlemskap', memberS, [])
     membershipTargets.value = part('medlemskap', memberTS, [])
     attendanceEntries.value = part('har deltatt på', attendS, [])
     attendanceTargets.value = part('har deltatt på', attendTS, [])
-    incidentEntries.value   = part('hendelser', incidS, [])
-    incidentTargets.value   = part('hendelser', incidTS, [])
+    incidentEntries.value   = part(PART.events, incidS, [])
+    incidentTargets.value   = part(PART.events, incidTS, [])
     operationEntries.value  = part('operasjoner', operS, [])
     operationTargets.value  = part('operasjoner', operTS, [])
     stayEntries.value       = part('stasjonert på', stayS, [])
@@ -221,9 +218,10 @@ export function usePersonData() {
     knownRank.value     = part('grader', rankS, [])[0] ?? null
     rankHistory.value   = part('grader', historyS, [])
     allRanks.value      = part('grader', allRankS, [])
-    savedSections.value = part('beskrivelse', sectionS, []).map(rowToSection)
-    failedParts.value   = failed
+    savedSections.value = part(PART.description, sectionS, []).map(rowToSection)
     neo4jPerson.value   = personRows[0] ?? null
+
+    return failed
   }
 
   return {
@@ -236,7 +234,6 @@ export function usePersonData() {
     rankHistory,
     allRanks,
     savedSections,
-    failedParts,
     membershipEntries, membershipTargets,
     attendanceEntries, attendanceTargets,
     incidentEntries,   incidentTargets,

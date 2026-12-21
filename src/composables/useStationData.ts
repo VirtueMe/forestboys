@@ -17,7 +17,7 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
-import { core, partsOf } from '@/utils/settled.ts'
+import { core, partsOf, PART } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { RelationEntry } from '@/components/relation/RelationStrategy.ts'
@@ -106,8 +106,6 @@ function rowToSection(r: SectionRow): Section {
 export function useStationData() {
   const station       = ref<StationNode | null>(null)
   const savedSections = ref<Section[]>([])
-  /** What the last load could not fetch while the station itself loaded; the page names it. */
-  const failedParts    = ref<string[]>([])
   const names         = ref<StationName[]>([])
   const people        = ref<RelationEntry[]>([])
   const events        = ref<StationEvent[]>([])
@@ -117,7 +115,6 @@ export function useStationData() {
   function resetStation() {
     station.value       = null
     savedSections.value = []
-    failedParts.value   = []
     names.value         = []
     people.value        = []
     events.value        = []
@@ -125,14 +122,14 @@ export function useStationData() {
     galleryImages.value = []
   }
 
-  async function loadStation(slug: string) {
+  async function loadStation(slug: string): Promise<string[]> {
     if (slug === 'new') {
       station.value = {
         name: '', type: null, category: null, sourceRefs: [], lat: null, lng: null,
         activeFrom: null, activeTo: null,
         description: null, links: null,
       }
-      return
+      return []
     }
     // The station query decides whether the page exists; the rest may fail on their own (src/utils/settled.ts, #514).
     const [stationS, sectionS, nameS, peopleS, eventS, refS, galleryS] = await Promise.allSettled([
@@ -162,12 +159,12 @@ export function useStationData() {
       toAbout:    n.toAbout ?? false,
       sourceRefs: n.sourceRefs ?? [],
     }))
-    people.value       = part('personer', peopleS, [])
-    events.value       = part('hendelser', eventS, [])
-    externalRefs.value = part('lenker', refS, [])
+    people.value       = part(PART.people, peopleS, [])
+    events.value       = part(PART.events, eventS, [])
+    externalRefs.value = part(PART.links, refS, [])
 
     const seen = new Set<string>()
-    galleryImages.value = part('galleri', galleryS, [])
+    galleryImages.value = part(PART.gallery, galleryS, [])
       .filter(r => !seen.has(r.url) && seen.add(r.url))
       .map(r => ({
         url:         r.url,
@@ -177,15 +174,15 @@ export function useStationData() {
         subjectType: 'station' as SlideImage['subjectType'],
       }))
 
-    savedSections.value = part('beskrivelse', sectionS, []).map(rowToSection)
-    failedParts.value   = failed
+    savedSections.value = part(PART.description, sectionS, []).map(rowToSection)
     station.value       = stationRows[0] ?? null
+
+    return failed
   }
 
   return {
     station,
     savedSections,
-    failedParts,
     names,
     people,
     events,

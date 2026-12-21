@@ -10,7 +10,7 @@
     <div v-else-if="notFound" class="status" data-testid="not-found">{{ notFoundText ?? 'Ikke funnet.' }}</div>
     <template v-else>
       <div v-if="failedParts?.length" class="notice" role="status" data-testid="failed-parts">
-        <span>Dette kunne ikke lastes: {{ failedParts.join(', ') }}.<template v-if="isEditor"> Redigering er slått av til alt er lastet.</template></span>
+        <span>Dette kunne ikke lastes: {{ failedParts.join(', ') }}.<template v-if="canEdit"> Redigering er slått av til alt er lastet.</template></span>
         <button type="button" class="retry" @click="retry">Prøv igjen</button>
       </div>
       <slot></slot>
@@ -27,16 +27,16 @@
  *   - the page-shell layout (overflow-y scroll, flex column, centered max-width)
  *   - the Laster… / kunne-ikke-laste / ikke-funnet status states. «Ikke funnet» is a load that answered with no
  *     entity; a load that threw is «kunne ikke laste», with a retry (#514), and never looks like a missing page
- *   - a notice naming the parts of the page that failed on their own (`failedParts`), with the same retry
+ *   - a notice naming the parts of the page that failed on their own (what `load` returned), with the same retry
  *   - the sticky save row (SaveRow) and the registry the editors report to
  *   - re-fetching on route-param change (keep-alive in App.vue reuses the
  *     component instance across /org/X → /org/Y, so onMounted alone misses it)
  *
  * The caller owns its entity refs and passes in:
- *   :load   — async (slug) => void  — runs the Neo4j fetches, sets refs
+ *   :load   — async (slug) => string[] | void — runs the Neo4j fetches, sets refs, and returns the names of the parts
+ *             it could not fetch while the entity itself loaded (src/utils/settled.ts); a throw is a load that failed
  *   :reset  — () => void            — clears refs before the next load
  *   :notFound — boolean / computed  — true when the current slug has no match
- *   :failedParts — string[]         — what the load could not fetch while the entity itself loaded (src/utils/settled.ts)
  *   :pageClass — string             — extra class for page-specific styles
  */
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
@@ -45,23 +45,24 @@ import { useDetailSlug } from '@/composables/useDetailSlug.ts'
 import { aliasRedirect } from '@/utils/aliasRedirect.ts'
 import { errorText } from '@/utils/settled.ts'
 import { provideFailedParts } from '@/composables/useFailedParts.ts'
-import { currentRole } from '@/composables/useAuth.ts'
+import { currentRole, mayEdit } from '@/composables/useAuth.ts'
 import { mayLeave, provideSaveRegistry } from '@/composables/useSaveRegistry.ts'
 import SaveRow from '@/components/SaveRow.vue'
 
 const props = defineProps<{
-  load:         (slug: string) => Promise<void>
+  load:         (slug: string) => Promise<string[] | void>
   reset:        () => void
   notFound?:    boolean
   notFoundText?: string
-  failedParts?: string[]
   pageClass?:   string
 }>()
 
 // The page owns the save row; editors below register with it (#427).
 const registry = provideSaveRegistry()
 // What failed to load, for the sections and tabs below: they must not say «tom» or let an editor save from it (#514).
-provideFailedParts(() => props.failedParts)
+// It is what `load` returned, so a page cannot forget to hand it over.
+const failedParts = ref<string[]>([])
+provideFailedParts(() => failedParts.value)
 
 // Leaving with unsaved sections asks first, naming them. Another entity on the same route (`/person/X` → `/person/Y`)
 // is leaving too; the same entity (`:child`, a query) is not. Closing or reloading the tab gets the browser's own prompt.
@@ -85,19 +86,31 @@ const detailSlug = useDetailSlug()
 const loading    = ref(false)
 /** The text of the error when the load threw; null when it did not. An empty string is still a failure. */
 const loadError  = ref<string | null>(null)
+/** Who sees the text of the error: anyone who works on the pages. */
 const isEditor   = computed(() => { const r = currentRole(); return r === 'editor' || r === 'admin' })
+/** Who is told that editing is off: whoever has the edit mode to lose. */
+const canEdit    = computed(() => mayEdit())
+
+// A load that is overtaken (the reader went on to another page, or pressed retry) must not write its result: a late failure
+// would put «kunne ikke laste» over a page that loaded.
+let current = 0
 
 async function run(slug: string) {
   if (!slug) return
+  const mine = ++current
   loading.value = true
   loadError.value = null
+  failedParts.value = []
   props.reset()
-  try { await props.load(slug) }
-  catch (err) {
+  try {
+    const parts = await props.load(slug)
+    if (mine === current) failedParts.value = parts ?? []
+  } catch (err) {
     console.error('[DetailPage]', err)
-    loadError.value = errorText(err)
+    if (mine === current) loadError.value = errorText(err)
+  } finally {
+    if (mine === current) loading.value = false
   }
-  finally { loading.value = false }
 }
 
 function retry() {

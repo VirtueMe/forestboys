@@ -25,7 +25,8 @@ export function useProposalLocationData(bundleId: string, entityId: string) {
 
   const slug = computed(() => entityId.match(/^Location:([a-z0-9-]+)$/)?.[1] ?? null)
 
-  async function loadPreview(): Promise<void> {
+  async function loadPreview(): Promise<string[]> {
+    let failed: string[] = []
     _proposal.value.loading = true
     _proposal.value.error   = null
     try {
@@ -49,7 +50,7 @@ export function useProposalLocationData(bundleId: string, entityId: string) {
         }
         live.savedSections.value = synthesizeSectionsFromModifyOps(payload)
       } else {
-        await live.loadLocation(slug.value)
+        failed = await live.loadLocation(slug.value)
         applyModifyBlockOps(payload, live.savedSections.value)
       }
     } catch (e) {
@@ -57,6 +58,7 @@ export function useProposalLocationData(bundleId: string, entityId: string) {
     } finally {
       _proposal.value.loading = false
     }
+    return failed
   }
 
   async function accept(message: string | null = null) {

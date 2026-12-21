@@ -32,7 +32,8 @@ export function useProposalTransportData(bundleId: string, entityId: string) {
     return m ? m[1] : null
   })
 
-  async function loadPreview(): Promise<void> {
+  async function loadPreview(): Promise<string[]> {
+    let failed: string[] = []
     _proposal.value.loading = true
     _proposal.value.error   = null
     try {
@@ -68,7 +69,7 @@ export function useProposalTransportData(bundleId: string, entityId: string) {
         }
         live.savedSections.value = synthesizeSectionsFromModifyOps(payload)
       } else {
-        await live.loadTransport(slug.value)
+        failed = await live.loadTransport(slug.value)
         applyModifyBlockOps(payload, live.savedSections.value)
       }
     } catch (e) {
@@ -76,6 +77,7 @@ export function useProposalTransportData(bundleId: string, entityId: string) {
     } finally {
       _proposal.value.loading = false
     }
+    return failed
   }
 
   async function accept(message: string | null = null) {
