@@ -9,7 +9,8 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 import { findInvalidRole } from '~/_lib/role-scopes.ts'
 
 interface Env extends Neo4jEnv {
@@ -60,22 +61,25 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     const keepSlugs = payload.map(p => p.unitSlug)
 
     // Delete PART_OF edges not in the incoming list
-    await runCypher(env, `
+    const res = await updateEntity(env, {
+      labels: ['Organization'], slug, actor: actorOf(guard), via: 'editor', summary: ['edge:PART_OF'],
+      extra: [
+        { statement: `
       MATCH (u:Unit)-[r:PART_OF]->(o:Organization {slug: $slug})
       WHERE NOT u.slug IN $keepSlugs
       DELETE r
-    `, { slug, keepSlugs })
-
-    if (payload.length) {
-      await runCypher(env, `
+    `, parameters: { slug, keepSlugs } },
+        ...(payload.length ? [{ statement: `
         MATCH (o:Organization {slug: $slug})
         UNWIND $units AS row
         MATCH (u:Unit {slug: row.unitSlug})
         MERGE (u)-[r:PART_OF]->(o)
         SET r.role  = row.role,
             r.order = row.order
-      `, { slug, units: payload })
-    }
+      `, parameters: { slug, units: payload } }] : []),
+      ],
+    })
+    if (res === 'missing') return json({ error: 'Finnes ikke: organization ' + slug }, 404)
 
     return json({ ok: true, count: payload.length })
   } catch (e) {
