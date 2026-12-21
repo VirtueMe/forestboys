@@ -923,6 +923,27 @@ Homepage / activity-feed entries — what changed, when, by whom. Internal feed;
 
 ---
 
+### Change
+
+The log of entity writes (#198). One node per entity per write; it says *that* something changed, by whom and through which channel, and keeps no values. What an entity looked like is the history of #520, kept in R2.
+
+**Identity**: `id` (a UUID; constraint `change_id`, `scripts/migrations/add-change-constraint.cypher`, which also indexes `at` and `entityId`)
+**Properties**: `at` (ISO timestamp), `entityId` (`<Kind>:<slug>`, the slug **at the time**), `kind` (the label), `action` ∈ `created | edited | deleted`, `actor` (the session user's id), `actorName`, `via` ∈ `editor | bundle`, `summary` (names only: property names, `sections`, `edge:MEMBER_OF`, `kind`, `archived`, `slug`, `trash`, `restore`)
+
+No edges. A `Change` is not attached to the entity, so it survives a delete and a move to the trash (`deleted`, summary `trash`; a restore is `created`, summary `restore`).
+
+**Rules:**
+- **One door.** Every write to an entity goes through `functions/_lib/entity-facade.ts` (`createEntity`, `updateEntity`, `deleteEntity`, or `changeStatement` for a transaction with a shape of its own: a bundle's ops, the trash, a rename). The `:Change` is the last statement of the same transaction and matches the entity, so a failed write leaves no `Change` and a write that found nothing leaves none. A Vitest scan (`functions/_lib/facade-enforcement.test.ts`) fails any server file that writes Cypher without the facade, unless the file is named there with a reason.
+- **Per entity, per write.** An edit that changes nothing writes no `Change`; a save with `extra` statements names what they change. A bundle entry logs once, however many ops it holds.
+- **An edge edit is logged on the end it was saved from.** Saving a unit's members logs `edge:MEMBER_OF` on the unit, not on each person; the other end has no record of it.
+- **Side effects are not named.** `DROP_STRAY_CREW`, which a removed link or entity runs, deletes crew assignments with nothing to stand on, and the `Change` names only the edit that caused it.
+- **A save with the same text still logs an edit** when it names sections (`sections`): the door cannot tell that the blocks are equal without reading them.
+- **A rename splits the history.** `entityId` is the slug at the time, so the entries before a rename sit under the old slug. `SlugAlias` joins them when a page asks for the whole history.
+- **Outside the log:** Sources (keyed by `id`), pages and cards, roles, ranks (the rank edge is logged on the person), site settings, users, the import review item. The sync (`scripts/sync/`) writes with its own scripts and logs nothing.
+- **No backfill.** The log starts empty on the day it ships; nothing is reconstructed for older edits.
+
+---
+
 ## Polymorphic edges
 
 These edges accept any first-citizen target — readers MUST verify the label in the query:
