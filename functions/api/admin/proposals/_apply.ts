@@ -25,7 +25,8 @@
  */
 
 import { runCypher, runCypherTx, type Neo4jEnv } from '~/_lib/neo4j.ts'
-import type { Actor, Channel } from '~/_lib/entity-facade.ts'
+import { changeStatement, type Actor, type Channel } from '~/_lib/entity-facade.ts'
+import { STATE_LABELS } from '~/_lib/entity-state.ts'
 import { DROP_STRAY_CREW } from '~/_lib/event-crew-cypher.ts'
 import { aliasTaken, aliasTakenMessage, routeOf } from '~/_lib/slug-alias.ts'
 import { renameSlug } from '~/_lib/slug-rename.ts'
@@ -471,6 +472,24 @@ export async function applyEntityOps(
     (o.op === 'delete-entity' && ['Person', 'Transport', 'Operation', 'Incident'].includes(kind)))
   if (breaksCrew) txStatements.push({ statement: DROP_STRAY_CREW })
 
+  // One :Change for the entity this bundle entry changes, by the door's own statement (#198). A Source is keyed by `id` and
+  // the kinds without a state (roles, ranks) stay outside the log, as they do for the editors. A rename logs itself.
+  const logged = keyProp(kind) === 'slug' && STATE_LABELS.includes(kind)
+  const names = [...new Set(payload.ops.flatMap(o =>
+    o.op === 'create-entity' ? [...Object.keys(o.props).filter(k => k !== 'slug' && k !== 'descriptions'), ...(o.descriptions?.length ? ['sections'] : []), ...(o.edges ?? []).map(e => `edge:${e.type}`)]
+    : o.op === 'set-props' ? Object.keys(o.props).filter(k => k !== 'slug')
+    : o.op === 'add-edge' || o.op === 'remove-edge' ? [`edge:${o.type}`]
+    : o.op === 'modify-block' || o.op === 'set-description' ? ['sections']
+    : o.op === 'set-kind' ? ['kind']
+    : o.op === 'obsolete-outline' ? ['archived']
+    : []))]
+  const deleting = payload.ops.some(o => o.op === 'delete-entity')
+  const action   = deleting ? 'deleted' : payload.ops.some(o => o.op === 'create-entity') ? 'created' : 'edited'
+  const change   = changeStatement([kind], slug, { action, actor: by.actor, via: by.via, summary: names })
+  const doesWrite = payload.ops.some(o => o.op !== 'set-props' || Object.keys(o.props).some(k => k !== 'slug'))
+  const logInTx = logged && txStatements.length > 0 && !payload.ops.some(o => o.op === 'set-kind')
+  if (logInTx) { if (deleting) txStatements.unshift(change); else txStatements.push(change) }
+
   // Run the batched non-modify-block ops as one transaction.
   if (txStatements.length) {
     await runCypherTx(env, txStatements)
@@ -489,6 +508,9 @@ export async function applyEntityOps(
     await applySetDescription(env, kind, slug, op, bundleId, acceptedAt)
     summary.appliedOps.push(`description ${op.order} on ${entityId}`)
   }
+
+  // What the one transaction above could not carry (blocks, descriptions, a relabel) is logged once they are written, before a rename moves the slug.
+  if (logged && !logInTx && doesWrite) await runCypherTx(env, [change])
 
   // Rename after the rest, which all match the entity by its current slug (#96).
   if (rename) {
