@@ -155,7 +155,7 @@
             </span>
           </a>
         </div>
-        <p v-else class="section-empty">Ingen lenker registrert ennå.</p>
+        <PartEmpty v-else part="lenker" text="Ingen lenker registrert ennå." />
       </div>
     </details>
   </div>
@@ -176,6 +176,7 @@
  * modes.
  */
 import { ref, computed } from 'vue'
+import PartEmpty from '@/components/PartEmpty.vue'
 import EventList from '@/components/EventList.vue'
 import RoleLabel from '@/components/role/RoleLabel.vue'
 import { RouterLink } from 'vue-router'

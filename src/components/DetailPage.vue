@@ -10,7 +10,7 @@
     <div v-else-if="notFound" class="status" data-testid="not-found">{{ notFoundText ?? 'Ikke funnet.' }}</div>
     <template v-else>
       <div v-if="failedParts?.length" class="notice" role="status" data-testid="failed-parts">
-        <span>Dette kunne ikke lastes: {{ failedParts.join(', ') }}.</span>
+        <span>Dette kunne ikke lastes: {{ failedParts.join(', ') }}.<template v-if="isEditor"> Redigering er slått av til alt er lastet.</template></span>
         <button type="button" class="retry" @click="retry">Prøv igjen</button>
       </div>
       <slot></slot>
@@ -44,6 +44,7 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vu
 import { useDetailSlug } from '@/composables/useDetailSlug.ts'
 import { aliasRedirect } from '@/utils/aliasRedirect.ts'
 import { errorText } from '@/utils/settled.ts'
+import { provideFailedParts } from '@/composables/useFailedParts.ts'
 import { currentRole } from '@/composables/useAuth.ts'
 import { mayLeave, provideSaveRegistry } from '@/composables/useSaveRegistry.ts'
 import SaveRow from '@/components/SaveRow.vue'
@@ -59,6 +60,8 @@ const props = defineProps<{
 
 // The page owns the save row; editors below register with it (#427).
 const registry = provideSaveRegistry()
+// What failed to load, for the sections and tabs below: they must not say «tom» or let an editor save from it (#514).
+provideFailedParts(() => props.failedParts)
 
 // Leaving with unsaved sections asks first, naming them. Another entity on the same route (`/person/X` → `/person/Y`)
 // is leaving too; the same entity (`:child`, a query) is not. Closing or reloading the tab gets the browser's own prompt.

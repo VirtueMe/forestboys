@@ -12,6 +12,8 @@
       type="button"
       class="admin-tab"
       :class="{ active: modelValue === 'edit' }"
+      :disabled="incomplete"
+      :title="incomplete ? 'Redigering er slått av til alt er lastet' : undefined"
       @click="emit('update:modelValue', 'edit')"
     >
       Rediger
@@ -33,10 +35,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject } from 'vue'
+import { computed, inject, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth.ts'
 import { ProposalPreviewKey } from '@/composables/proposalDataInjection.ts'
 import { useDetailSlug } from '@/composables/useDetailSlug.ts'
+import { useFailedParts } from '@/composables/useFailedParts.ts'
 import PublishControl from '@/components/PublishControl.vue'
 import DuplicateButton from '@/components/DuplicateButton.vue'
 import DeleteButton from '@/components/DeleteButton.vue'
@@ -60,6 +63,13 @@ const entitySlug = computed(() => props.slug ?? detailSlug.value)
 const { user } = useAuth()
 const isAdmin = computed(() => user.value?.role === 'admin')
 const inProposalPreview = inject(ProposalPreviewKey, false)
+
+// A list that failed to load comes back empty; saved from the editor it would replace the real one (#514). Every way into the
+// edit mode (the tab, a create, a recovered draft, a link that expands an event) ends in `modelValue`, so it is shut here.
+const { incomplete } = useFailedParts()
+watch([() => props.modelValue, incomplete], ([mode, off]) => {
+  if (off && mode === 'edit') emit('update:modelValue', 'preview')
+}, { immediate: true })
 </script>
 
 <style scoped>
@@ -90,6 +100,8 @@ const inProposalPreview = inject(ProposalPreviewKey, false)
   margin-bottom: -1px;
   cursor: pointer;
 }
+
+.admin-tab:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .admin-tab.active {
   color: var(--ink);

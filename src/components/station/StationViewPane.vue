@@ -143,7 +143,7 @@
             <span class="ref-meta"><span class="ref-archive">arkiv</span></span>
           </a>
         </div>
-        <p v-else class="section-empty">Ingen lenker registrert ennå.</p>
+        <PartEmpty v-else part="lenker" text="Ingen lenker registrert ennå." />
       </div>
     </details>
   </div>
@@ -160,6 +160,7 @@
  * HAS_CONTENT and REFERENCED_IN respectively.
  */
 import { ref, computed } from 'vue'
+import PartEmpty from '@/components/PartEmpty.vue'
 import EventList from '@/components/EventList.vue'
 import ImageSlider, { type SlideImage } from '@/components/ImageSlider.vue'
 import DescriptionPreview from '@/components/DescriptionPreview.vue'

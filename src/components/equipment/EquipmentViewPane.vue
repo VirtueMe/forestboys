@@ -62,7 +62,7 @@
             </span>
           </a>
         </div>
-        <p v-else class="section-empty">Ingen lenker registrert ennå.</p>
+        <PartEmpty v-else part="lenker" text="Ingen lenker registrert ennå." />
       </div>
     </details>
   </div>
@@ -74,6 +74,7 @@
  * Beskrivelse, Beskrivelse (arkiv) (legacy ABOUT), Paret med, Lenker.
  */
 import { computed } from 'vue'
+import PartEmpty from '@/components/PartEmpty.vue'
 import { RouterLink } from 'vue-router'
 import DescriptionPreview from '@/components/DescriptionPreview.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
