@@ -43,7 +43,9 @@ const edgeProps = async (type: string, from: string, to: string) =>
 
 async function cleanup() {
   await runCypher(env, `MATCH (n) WHERE n.slug STARTS WITH 'zz-test-' OR n.id STARTS WITH 'zz-test-' OR n.id CONTAINS ':zz-test-' DETACH DELETE n`, {})
+  await runCypher(env, `MATCH (c:Change) WHERE c.entityId CONTAINS 'zz-test-' DETACH DELETE c`, {})
 }
+const changes = (id: string) => runCypher<{ c: Record<string, unknown> }>(env, `MATCH (c:Change {entityId: $id}) RETURN properties(c) AS c ORDER BY c.at`, { id }).then(r => r.map(x => x.c))
 
 describe.skipIf(!ENABLED)('apply, against the local Neo4j', () => {
   beforeAll(async () => {
@@ -69,6 +71,21 @@ describe.skipIf(!ENABLED)('apply, against the local Neo4j', () => {
     // A bundle derived from a Sanity document is the sync's own: what it creates is published.
     await apply(`Unit:${P}fromsanity`, [{ op: 'create-entity', kind: 'Unit', slug: `${P}fromsanity`, props: { canonicalName: 'Fra Sanity' } }], SYNC)
     expect((await props('Unit', 'slug', `${P}fromsanity`))?.state).toBe('published')
+  })
+
+  it('logs one Change per entity a bundle creates, edits and deletes, through the bundle channel (#198)', async () => {
+    const id = `Unit:${P}logged`
+    await apply(id, [{ op: 'create-entity', kind: 'Unit', slug: `${P}logged`, props: { canonicalName: 'Logg' }, descriptions: [{ order: 1, content: '[]' }] }], SYNC)
+    await apply(id, [{ op: 'set-props', props: { canonicalName: { from: 'Logg', to: 'Logg 2' } } }, { op: 'set-description', order: 1, expectedSha: '', content: '[]' }], SYNC)
+    await apply(id, [{ op: 'delete-entity' }], SYNC)
+    expect((await changes(id)).map(c => [c.action, c.via, c.actor, c.summary])).toEqual([
+      ['created', 'bundle', 'zz-test-user', ['canonicalName', 'sections']],
+      ['edited',  'bundle', 'zz-test-user', ['canonicalName', 'sections']],
+      ['deleted', 'bundle', 'zz-test-user', []],
+    ])
+    // A Source is outside the log.
+    await apply(`Source:${P}srclog`, [{ op: 'create-entity', kind: 'Source', slug: `${P}srclog`, props: { title: 'S' } }], SYNC)
+    expect(await changes(`Source:${P}srclog`)).toEqual([])
   })
 
   it('names a new link with a missing end, for both ops, until the end is there (#472)', async () => {
