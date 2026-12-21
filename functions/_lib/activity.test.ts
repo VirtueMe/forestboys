@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, dayRange, dayStart, eachDay, osloDay, summarize, tally, yesterday, type ChangeRow } from './activity.ts'
+import { addDays, applyFilters, dayRange, dayStart, eachDay, facets, osloDay, parseParams, summarize, tally, yesterday, type ChangeRow } from './activity.ts'
 
 const row = (over: Partial<ChangeRow> = {}): ChangeRow => ({
   at: '2026-05-10T10:00:00.000Z', entityId: 'Person:a', kind: 'Person', action: 'edited', actor: 'github:1', via: 'editor', ...over,
@@ -104,5 +104,40 @@ describe('the counts', () => {
     expect(s.byKind.map(k => k.kind)).toEqual(['Person', 'Station'])
     expect(s.byDay.map(d => d.tally.edited.changes)).toEqual([1, 1, 2, 0])
     expect(s.total.edited.changes).toBe(4)
+  })
+})
+
+describe('the request', () => {
+  const q = (s: string) => new URLSearchParams(s)
+  const now = new Date('2026-05-11T08:00:00.000Z')
+
+  it('defaults to yesterday, one day, no filters', () => {
+    expect(parseParams(q(''), now)).toEqual({ ok: true, params: { from: '2026-05-10', days: 1 } })
+  })
+
+  it('reads a week and the filters', () => {
+    expect(parseParams(q('from=2026-05-04&days=7&kind=Person&action=edited&via=bundle&actor=github:1'), now)).toEqual({
+      ok: true, params: { from: '2026-05-04', days: 7, kind: 'Person', action: 'edited', via: 'bundle', actor: 'github:1' },
+    })
+  })
+
+  it.each([
+    ['from=2026-02-30'], ['from=yesterday'], ['days=0'], ['days=32'], ['days=1.5'], ['days=x'],
+    ['action=removed'], ['via=sync'], ['kind=Person%20)%20DETACH'], [`actor=${'a'.repeat(101)}`],
+  ])('refuses %s', s => {
+    expect(parseParams(q(s), now).ok).toBe(false)
+  })
+
+  it('filters rows, and lists the choices from all of them', () => {
+    const rows = [
+      row({ kind: 'Person', actor: 'a', actorName: 'Åse', via: 'editor', action: 'edited' }),
+      row({ kind: 'Unit', actor: 'b', actorName: null, via: 'bundle', action: 'created', entityId: 'Unit:u' }),
+    ]
+    expect(applyFilters(rows, { kind: 'Unit' })).toHaveLength(1)
+    expect(applyFilters(rows, { via: 'editor', action: 'edited' })).toHaveLength(1)
+    expect(applyFilters(rows, { actor: 'b', kind: 'Person' })).toHaveLength(0)
+    expect(facets(rows)).toEqual({
+      kinds: ['Person', 'Unit'], actors: [{ id: 'a', name: 'Åse' }, { id: 'b', name: 'b' }], vias: ['bundle', 'editor'],
+    })
   })
 })

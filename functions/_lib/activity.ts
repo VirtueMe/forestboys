@@ -117,3 +117,62 @@ export function summarize(rows: readonly ChangeRow[], days: readonly string[]): 
     total: tally(rows),
   }
 }
+
+// ── The request: which days, which filters ────────────────────────────────────────────────────
+
+export const VIAS = ['editor', 'bundle'] as const
+export const MAX_DAYS = 31
+
+export interface Filters { kind?: string; action?: ChangeAction; actor?: string; via?: string }
+export interface Params extends Filters { from: string; days: number }
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
+const KIND_RE = /^[A-Za-z]{1,40}$/
+
+/** A real calendar day: the right shape, and one that survives a round trip (2026-02-30 does not). */
+export const isDay = (s: string): boolean => DAY_RE.test(s) && addDays(s, 0) === s
+
+/** The query string of the report, or the reason it is refused. No `from` means yesterday, no `days` means one. */
+export function parseParams(q: URLSearchParams, now: Date = new Date()): { ok: true; params: Params } | { ok: false; error: string } {
+  const from = q.get('from') || yesterday(now)
+  if (!isDay(from)) return { ok: false, error: 'from must be a day, YYYY-MM-DD' }
+  const days = q.has('days') ? Number(q.get('days')) : 1
+  if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) return { ok: false, error: `days must be 1 to ${MAX_DAYS}` }
+  const params: Params = { from, days }
+  const kind = q.get('kind'), action = q.get('action'), actor = q.get('actor'), via = q.get('via')
+  if (kind) { if (!KIND_RE.test(kind)) return { ok: false, error: 'kind is not a kind' }; params.kind = kind }
+  if (action) {
+    if (!(ACTIONS as readonly string[]).includes(action)) return { ok: false, error: `action must be one of ${ACTIONS.join(', ')}` }
+    params.action = action as ChangeAction
+  }
+  if (via) {
+    if (!(VIAS as readonly string[]).includes(via)) return { ok: false, error: `via must be one of ${VIAS.join(', ')}` }
+    params.via = via
+  }
+  if (actor) {
+    if (actor.length > 100) return { ok: false, error: 'actor is too long' }
+    params.actor = actor
+  }
+  return { ok: true, params }
+}
+
+export function applyFilters(rows: readonly ChangeRow[], f: Filters): ChangeRow[] {
+  return rows.filter(r =>
+    (!f.kind   || r.kind === f.kind) &&
+    (!f.action || r.action === f.action) &&
+    (!f.actor  || r.actor === f.actor) &&
+    (!f.via    || r.via === f.via))
+}
+
+/** What the filters can be set to: the kinds and people in the range, whatever is filtered now, so a filter never hides its own alternatives. */
+export interface Facets { kinds: string[]; actors: { id: string; name: string }[]; vias: string[] }
+
+export function facets(rows: readonly ChangeRow[]): Facets {
+  const actors = new Map<string, string>()
+  for (const r of rows) if (!actors.has(r.actor) || !actors.get(r.actor)) actors.set(r.actor, r.actorName || r.actor)
+  return {
+    kinds:  [...new Set(rows.map(r => r.kind))].sort(),
+    actors: [...actors].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
+    vias:   [...new Set(rows.map(r => r.via))].sort(),
+  }
+}
