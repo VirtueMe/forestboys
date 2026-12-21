@@ -3,6 +3,7 @@
     :load="loadTransport"
     :reset="resetTransport"
     :not-found="!transport"
+    :failed-parts="failedParts"
     not-found-text="Fremkomstmiddel ikke funnet."
     page-class="transport-detail"
   >
@@ -96,7 +97,7 @@ function onSectionsSaved(sections: Section[]) {
 }
 
 const {
-  transport, savedSections,
+  transport, savedSections, failedParts,
   crew, events, externalRefs, galleryImages,
   loadTransport, resetTransport,
 } = inject(TransportDataKey, () => useTransportData(), true)

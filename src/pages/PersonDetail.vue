@@ -3,6 +3,7 @@
     :load="loadPerson"
     :reset="resetPerson"
     :not-found="!person"
+    :failed-parts="failedParts"
     not-found-text="Person ikke funnet."
     page-class="person-page"
   >
@@ -95,7 +96,7 @@ const router = useRouter()
 const {
   neo4jPerson,
   heroImage, galleryImages, externalRefs,
-  knownRank, rankHistory, allRanks, savedSections,
+  knownRank, rankHistory, allRanks, savedSections, failedParts,
   incidentEntries,
   relationsData,
   loadPerson, resetPerson,

@@ -15,6 +15,7 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
+import { core, partsOf } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { RelationEntry } from '@/components/relation/RelationStrategy.ts'
@@ -78,6 +79,8 @@ function rowToSection(r: SectionRow): Section {
 export function useLocationData() {
   const location      = ref<LocationNode | null>(null)
   const savedSections = ref<Section[]>([])
+  /** What the last load could not fetch while the location itself loaded; the page names it. */
+  const failedParts    = ref<string[]>([])
   const events        = ref<LocationEvent[]>([])
   const externalRefs  = ref<LocationExternalRef[]>([])
   const galleryImages = ref<SlideImage[]>([])
@@ -86,6 +89,7 @@ export function useLocationData() {
   function resetLocation() {
     location.value      = null
     savedSections.value = []
+    failedParts.value   = []
     events.value        = []
     externalRefs.value  = []
     galleryImages.value = []
@@ -97,36 +101,36 @@ export function useLocationData() {
       location.value = { slug: '', canonicalName: '', lat: null, lng: null }
       return
     }
-    try {
-      const [rows, sectionRows, eventRows, refRows, galleryRows, stayRows] = await Promise.all([
-        readQuery<LocationNode>('location.bySlug', { slug }),
-        readQuery<SectionRow>('location.sections', { slug }),
-        readQuery<LocationEvent>('location.events', { slug }),
-        readQuery<LocationExternalRef>('location.references', { slug }),
-        readQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string }>('location.gallery', { slug }),
-        LocationStaysStrategy.fetchEntries(slug),
-      ])
+    // The location query decides whether the page exists; the rest may fail on their own (src/utils/settled.ts, #514).
+    const [rowsS, sectionS, eventS, refS, galleryS, stayS] = await Promise.allSettled([
+      readQuery<LocationNode>('location.bySlug', { slug }),
+      readQuery<SectionRow>('location.sections', { slug }),
+      readQuery<LocationEvent>('location.events', { slug }),
+      readQuery<LocationExternalRef>('location.references', { slug }),
+      readQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string }>('location.gallery', { slug }),
+      LocationStaysStrategy.fetchEntries(slug),
+    ])
+    const rows = core(rowsS)
+    const failed: string[] = []
+    const part = partsOf(failed)
 
-      location.value      = rows[0] ?? null
-      savedSections.value = sectionRows.map(rowToSection)
-      events.value        = eventRows
-      people.value        = stayRows
-      externalRefs.value  = refRows
+    savedSections.value = part('beskrivelse', sectionS, []).map(rowToSection)
+    events.value        = part('hendelser', eventS, [])
+    people.value        = part('personer', stayS, [])
+    externalRefs.value  = part('lenker', refS, [])
 
-      const seen = new Set<string>()
-      galleryImages.value = galleryRows
-        .filter(r => !seen.has(r.url) && seen.add(r.url))
-        .map(r => ({
-          url:         r.url,
-          caption:     r.caption,
-          subjectName: r.subjectName,
-          subjectSlug: r.subjectSlug,
-          subjectType: 'location' as const,
-        }))
-    } catch (err) {
-      console.error('[useLocationData] load failed:', err)
-      location.value = null
-    }
+    const seen = new Set<string>()
+    galleryImages.value = part('galleri', galleryS, [])
+      .filter(r => !seen.has(r.url) && seen.add(r.url))
+      .map(r => ({
+        url:         r.url,
+        caption:     r.caption,
+        subjectName: r.subjectName,
+        subjectSlug: r.subjectSlug,
+        subjectType: 'location' as const,
+      }))
+    failedParts.value = failed
+    location.value    = rows[0] ?? null
   }
 
   return {
@@ -136,6 +140,7 @@ export function useLocationData() {
     externalRefs,
     galleryImages,
     people,
+    failedParts,
     loadLocation,
     resetLocation,
   }

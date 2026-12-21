@@ -3,6 +3,7 @@
     :load="loadStation"
     :reset="resetStation"
     :not-found="!station"
+    :failed-parts="failedParts"
     not-found-text="Stasjon ikke funnet."
     page-class="station-detail"
   >
@@ -110,7 +111,7 @@ function onSectionsSaved(sections: Section[]) {
 }
 
 const {
-  station, savedSections, names,
+  station, savedSections, failedParts, names,
   people, events, externalRefs, galleryImages,
   loadStation, resetStation,
 } = inject(StationDataKey, () => useStationData(), true)

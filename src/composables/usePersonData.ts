@@ -15,6 +15,7 @@
 import { ref, computed } from 'vue'
 import { useLocationCache } from './useLocationCache.ts'
 import { readQuery } from './useNeo4j.ts'
+import { core, partsOf } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
@@ -96,6 +97,8 @@ export function usePersonData() {
   const rankHistory   = ref<RelationEntry[]>([])
   const allRanks      = ref<RankOption[]>([])
   const savedSections = ref<Section[]>([])
+  /** What the last load could not fetch while the person itself loaded (src/utils/settled.ts); the page names it. */
+  const failedParts    = ref<string[]>([])
 
   const membershipEntries  = ref<RelationEntry[]>([])
   const membershipTargets  = ref<RelationTarget[]>([])
@@ -126,6 +129,7 @@ export function usePersonData() {
     rankHistory.value   = []
     allRanks.value      = []
     savedSections.value = []
+    failedParts.value   = []
     membershipEntries.value = []
     membershipTargets.value = []
     attendanceEntries.value = []
@@ -156,67 +160,70 @@ export function usePersonData() {
     // renders with fewer sections.
     await init()
 
-    try {
-      const [
-        personRows, heroRows, galleryRows, refRows,
-        memberEntries, memberTargets, attendEntries, attendTargets,
-        incidEntries, incidTargets, operEntries, operTargets,
-        rankRows, allRankRows, sectionRows, stayRows, stayTargetRows, historyRows,
-      ] = await Promise.all([
-        readQuery<Neo4jPerson>('person.bySlug', { slug }),
-        // Hero priority: 1) HAS_IMAGE.isHero=true, 2) Source.kind='portrait',
-        // 3) first direct image by edge order (Sanity convention).
-        readQuery<{ url: string; caption: string | null }>('person.hero', { slug }),
-        // Gallery buckets: 0 own, 1 operations, 2 incidents, 3 unit, 4 orgs.
-        readQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string; subjectType: string; sortKey: number }>('person.gallery', { slug }),
-        // External references — Sources this Person is REFERENCED_IN.
-        // NB-backed sources sort first, then by type, then by title.
-        readQuery<ExternalRef>('person.references', { slug }),
-        MembershipStrategy.fetchEntries(slug),
-        MembershipStrategy.fetchTargets(),
-        AttendanceStrategy.fetchEntries(slug),
-        AttendanceStrategy.fetchTargets(),
-        IncidentStrategy.fetchEntries(slug),
-        IncidentStrategy.fetchTargets(),
-        OperationStrategy.fetchEntries(slug),
-        OperationStrategy.fetchTargets(),
-        readQuery<KnownRank>('person.knownRanks', { slug }),
-        readQuery<RankOption>('person.rankOptions'),
-        readQuery<SectionRow>('person.sections', { slug }),
-        PersonStaysStrategy.fetchEntries(slug),
-        PersonStaysStrategy.fetchTargets(),
-        RankHistoryStrategy.fetchEntries(slug),
-      ])
-      heroImage.value = heroRows[0] ?? null
-      const seen = new Set<string>()
-      galleryImages.value = galleryRows
-        .filter(r => !seen.has(r.url) && seen.add(r.url))
-        .map(r => ({
-          url:         r.url,
-          caption:     r.caption,
-          subjectName: r.subjectName,
-          subjectSlug: r.subjectSlug,
-          subjectType: r.subjectType as SlideImage['subjectType'],
-        }))
-      externalRefs.value      = refRows
-      membershipEntries.value = memberEntries
-      membershipTargets.value = memberTargets
-      attendanceEntries.value = attendEntries
-      attendanceTargets.value = attendTargets
-      incidentEntries.value   = incidEntries
-      incidentTargets.value   = incidTargets
-      operationEntries.value  = operEntries
-      operationTargets.value  = operTargets
-      stayEntries.value       = stayRows
-      stayTargets.value       = stayTargetRows
-      knownRank.value     = rankRows[0] ?? null
-      rankHistory.value   = historyRows
-      allRanks.value      = allRankRows
-      savedSections.value = sectionRows.map(rowToSection)
-      neo4jPerson.value   = personRows[0] ?? null
-    } catch (err) {
-      console.error('[usePersonData] load failed:', err)
-    }
+    // The person query decides whether the page exists; the rest may fail on their own. A query that did not answer
+    // says nothing about whether the person exists, so its failure is thrown on to the page (#514).
+    const [
+      personS, heroS, galleryS, refS,
+      memberS, memberTS, attendS, attendTS,
+      incidS, incidTS, operS, operTS,
+      rankS, allRankS, sectionS, stayS, stayTS, historyS,
+    ] = await Promise.allSettled([
+      readQuery<Neo4jPerson>('person.bySlug', { slug }),
+      // Hero priority: 1) HAS_IMAGE.isHero=true, 2) Source.kind='portrait',
+      // 3) first direct image by edge order (Sanity convention).
+      readQuery<{ url: string; caption: string | null }>('person.hero', { slug }),
+      // Gallery buckets: 0 own, 1 operations, 2 incidents, 3 unit, 4 orgs.
+      readQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string; subjectType: string; sortKey: number }>('person.gallery', { slug }),
+      // External references — Sources this Person is REFERENCED_IN.
+      // NB-backed sources sort first, then by type, then by title.
+      readQuery<ExternalRef>('person.references', { slug }),
+      MembershipStrategy.fetchEntries(slug),
+      MembershipStrategy.fetchTargets(),
+      AttendanceStrategy.fetchEntries(slug),
+      AttendanceStrategy.fetchTargets(),
+      IncidentStrategy.fetchEntries(slug),
+      IncidentStrategy.fetchTargets(),
+      OperationStrategy.fetchEntries(slug),
+      OperationStrategy.fetchTargets(),
+      readQuery<KnownRank>('person.knownRanks', { slug }),
+      readQuery<RankOption>('person.rankOptions'),
+      readQuery<SectionRow>('person.sections', { slug }),
+      PersonStaysStrategy.fetchEntries(slug),
+      PersonStaysStrategy.fetchTargets(),
+      RankHistoryStrategy.fetchEntries(slug),
+    ])
+    const personRows = core(personS)
+    const failed: string[] = []
+    const part = partsOf(failed)
+
+    heroImage.value = part('bilde', heroS, [])[0] ?? null
+    const seen = new Set<string>()
+    galleryImages.value = part('galleri', galleryS, [])
+      .filter(r => !seen.has(r.url) && seen.add(r.url))
+      .map(r => ({
+        url:         r.url,
+        caption:     r.caption,
+        subjectName: r.subjectName,
+        subjectSlug: r.subjectSlug,
+        subjectType: r.subjectType as SlideImage['subjectType'],
+      }))
+    externalRefs.value      = part('lenker', refS, [])
+    membershipEntries.value = part('medlemskap', memberS, [])
+    membershipTargets.value = part('medlemskap', memberTS, [])
+    attendanceEntries.value = part('har deltatt på', attendS, [])
+    attendanceTargets.value = part('har deltatt på', attendTS, [])
+    incidentEntries.value   = part('hendelser', incidS, [])
+    incidentTargets.value   = part('hendelser', incidTS, [])
+    operationEntries.value  = part('operasjoner', operS, [])
+    operationTargets.value  = part('operasjoner', operTS, [])
+    stayEntries.value       = part('stasjonert på', stayS, [])
+    stayTargets.value       = part('stasjonert på', stayTS, [])
+    knownRank.value     = part('grader', rankS, [])[0] ?? null
+    rankHistory.value   = part('grader', historyS, [])
+    allRanks.value      = part('grader', allRankS, [])
+    savedSections.value = part('beskrivelse', sectionS, []).map(rowToSection)
+    failedParts.value   = failed
+    neo4jPerson.value   = personRows[0] ?? null
   }
 
   return {
@@ -229,6 +236,7 @@ export function usePersonData() {
     rankHistory,
     allRanks,
     savedSections,
+    failedParts,
     membershipEntries, membershipTargets,
     attendanceEntries, attendanceTargets,
     incidentEntries,   incidentTargets,
