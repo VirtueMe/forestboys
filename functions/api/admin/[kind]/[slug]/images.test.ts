@@ -3,10 +3,10 @@ import { fakeBucket } from '~/_lib/fake-r2.ts'
 import { handleImageMaker, type ImagesApi } from '~/_lib/image-maker-handler.ts'
 
 vi.mock('~/_lib/require-editor.ts', () => ({ requireEditor: vi.fn(() => Promise.resolve({ id: 'u', role: 'editor' })) }))
-vi.mock('~/_lib/neo4j.ts', () => ({ runCypher: vi.fn() }))
+vi.mock('~/_lib/neo4j.ts', () => ({ runCypher: vi.fn(), runCypherTx: vi.fn() }))
 
 const { requireEditor } = await import('~/_lib/require-editor.ts')
-const { runCypher } = await import('~/_lib/neo4j.ts')
+const { runCypher, runCypherTx } = await import('~/_lib/neo4j.ts')
 const route = await import('./images.ts')
 
 type Img = { id: string, url: string, caption: string | null, isHero: boolean, order: number }
@@ -54,6 +54,22 @@ function graph() {
       return Promise.resolve([{ n: 1 }])
     }
     throw new Error(`unexpected query: ${q}`)
+  })
+  // The facade's transaction (#198): its own first statement logs the edit and says whether the entity is there; the others are
+  // the route's writes, answered as above; a guard that finds nothing ends the run.
+  vi.mocked(runCypherTx).mockImplementation(async (env, statements) => {
+    const out: Record<string, unknown>[][] = []
+    for (const st of statements) {
+      if (st.statement.includes('Change')) {
+        out.push(exists ? [{ n: 1, logged: 1 }] : [])
+        if (!exists) return out
+        continue
+      }
+      const rows = (await vi.mocked(runCypher)(env, st.statement, st.parameters)) as Record<string, unknown>[]
+      out.push(rows)
+      if (st.guard && !rows.length) return out
+    }
+    return out
   })
 }
 

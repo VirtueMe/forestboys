@@ -124,7 +124,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
     }
 
     try {
-      const summary = await applyEntityOps(env, entityId, payload, bundleId, acceptedAt)
+      const summary = await applyEntityOps(env, entityId, payload, bundleId, acceptedAt, { actor: { id: guard.id, name: guard.name }, via: 'bundle' })
       if (opsChangeUrls(payload.ops)) waitUntil(invalidateSitemap(env))
       await env.PROPOSALS.put(
         `history/${entityId}/${acceptedAt}-apply.json`,

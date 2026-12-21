@@ -25,6 +25,7 @@ const env = {
 } as Neo4jEnv
 
 const RUN = Math.random().toString(36).slice(2, 8)
+const BY = { actor: { id: 'zz-test-user' }, via: 'editor' as const }
 const P = `zz-test-${RUN}-`
 const AT = '2026-10-11T12:00:00.000Z'
 
@@ -39,6 +40,7 @@ const count = async (cypher: string, params: Record<string, unknown> = {}) => Nu
 
 async function cleanup() {
   await runCypher(env, `MATCH (n) WHERE n.slug STARTS WITH 'zz-test-' OR n.id STARTS WITH 'zz-test-' OR n.id CONTAINS ':zz-test-' DETACH DELETE n`, {})
+  await runCypher(env, `MATCH (c:Change) WHERE c.entityId CONTAINS 'zz-test-' DETACH DELETE c`, {})
 }
 
 describe.skipIf(!ENABLED)('slug rename, against the local Neo4j', () => {
@@ -77,8 +79,11 @@ describe.skipIf(!ENABLED)('slug rename, against the local Neo4j', () => {
   })
 
   it('renames: new slug, an alias to the entity, the own description id and the links to it follow', async () => {
-    const r = await renameSlug(env, { label: 'Operation', from: `${P}old`, to: `${P}new` }, AT)
+    const r = await renameSlug(env, { label: 'Operation', from: `${P}old`, to: `${P}new` }, BY, AT)
     expect(r).toMatchObject({ ok: true, descriptions: 2, links: 2, skipped: 0 })
+    // The rename is an edit of the entity under its new slug in the log (#198).
+    const logged = await runCypher<{ c: Record<string, unknown> }>(env, `MATCH (c:Change {entityId: $id}) RETURN properties(c) AS c`, { id: `Operation:${P}new` })
+    expect(logged.map(x => x.c)).toMatchObject([{ action: 'edited', actor: 'zz-test-user', via: 'editor', summary: ['slug'] }])
 
     expect(await count(`MATCH (n:Operation {slug: $s}) RETURN count(n) AS n`, { s: `${P}old` })).toBe(0)
     expect(await count(`MATCH (n:Operation {slug: $s}) RETURN count(n) AS n`, { s: `${P}new` })).toBe(1)
@@ -103,20 +108,20 @@ describe.skipIf(!ENABLED)('slug rename, against the local Neo4j', () => {
     expect(await slugClaim(env, '/events/', `${P}old`, `${P}new`)).toBeNull()  // the owner may take it back
     expect(await slugClaim(env, '/person/', `${P}old`)).toBeNull()
 
-    const toOld = await renameSlug(env, { label: 'Incident', from: `${P}other`, to: `${P}old` })
+    const toOld = await renameSlug(env, { label: 'Incident', from: `${P}other`, to: `${P}old` }, BY)
     expect(toOld).toMatchObject({ status: 409 })
-    const toLive = await renameSlug(env, { label: 'Incident', from: `${P}other`, to: `${P}new` })
+    const toLive = await renameSlug(env, { label: 'Incident', from: `${P}other`, to: `${P}new` }, BY)
     expect(toLive).toMatchObject({ status: 409 })
   })
 
   it('renames again: the aliases all point at the entity, none at another alias; taking a name back drops its alias', async () => {
-    expect(await renameSlug(env, { label: 'Operation', from: `${P}new`, to: `${P}newer` }, AT)).toMatchObject({ ok: true })
+    expect(await renameSlug(env, { label: 'Operation', from: `${P}new`, to: `${P}newer` }, BY, AT)).toMatchObject({ ok: true })
     expect(await count(`MATCH (a:SlugAlias)-[:ALIAS_OF]->(:Operation {slug: $n}) WHERE a.slug IN $s RETURN count(a) AS n`, { n: `${P}newer`, s: [`${P}old`, `${P}new`] })).toBe(2)
     expect(await count(`MATCH (:SlugAlias)-[:ALIAS_OF]->(x:SlugAlias) RETURN count(x) AS n`)).toBe(0)
 
     const back = await planRename(env, { label: 'Operation', from: `${P}newer`, to: `${P}old` })
     expect(back).toMatchObject({ restoresAlias: true })
-    expect(await renameSlug(env, { label: 'Operation', from: `${P}newer`, to: `${P}old` }, AT)).toMatchObject({ ok: true })
+    expect(await renameSlug(env, { label: 'Operation', from: `${P}newer`, to: `${P}old` }, BY, AT)).toMatchObject({ ok: true })
     expect(await findAlias(env, '/events/', `${P}old`)).toBeNull()                            // live again
     expect(await findAlias(env, '/events/', `${P}newer`)).toEqual({ label: 'Operation', slug: `${P}old` })
   })
@@ -176,7 +181,7 @@ describe.skipIf(!ENABLED)('slug rename, against the local Neo4j', () => {
       { o: `${P}box-old`, h: `${P}box-holder`, d: `desc:Incident:${P}box-holder:1`, c: inBox })
     const plan = await planRename(env, { label: 'Operation', from: `${P}box-old`, to: `${P}box-new` })
     expect(plan).toMatchObject({ rewrites: [{ links: 1 }] })
-    expect(await renameSlug(env, { label: 'Operation', from: `${P}box-old`, to: `${P}box-new` }, AT)).toMatchObject({ ok: true, descriptions: 1, links: 1 })
+    expect(await renameSlug(env, { label: 'Operation', from: `${P}box-old`, to: `${P}box-new` }, BY, AT)).toMatchObject({ ok: true, descriptions: 1, links: 1 })
     const [row] = await runCypher<{ c: string }>(env, `MATCH (d:Description {id: $d}) RETURN d.content AS c`, { d: `desc:Incident:${P}box-holder:1` })
     const href = (JSON.parse(row.c) as { content: { rows: { cells: { content: { markDefs: { href: string }[] }[] }[] }[] }[] }[])[0].content[0].rows[0].cells[0].content[0].markDefs[0].href
     expect(href).toBe(`/events/${P}box-new`)
@@ -187,7 +192,7 @@ describe.skipIf(!ENABLED)('slug rename, against the local Neo4j', () => {
       CREATE (:Outline {slug: $o, canonicalName: 'Rapport'})-[:HAS_CONTENT]->(:Description {id: $d, order: 1, content: '[]'})
       CREATE (a:Person {slug: $a, originOutline: $o})-[:MEMBER_OF {originOutline: $o}]->(u:Unit {slug: $u, originOutline: $other})`,
       { o: `${P}rep`, other: `${P}rep-other`, d: `desc:Outline:${P}rep:1`, a: `${P}made`, u: `${P}unit` })
-    expect(await renameSlug(env, { label: 'Outline', from: `${P}rep`, to: `${P}report` }, AT)).toMatchObject({ ok: true, skipped: 0 })
+    expect(await renameSlug(env, { label: 'Outline', from: `${P}rep`, to: `${P}report` }, BY, AT)).toMatchObject({ ok: true, skipped: 0 })
     expect(await count(`MATCH (p:Person {slug: $a, originOutline: $n}) RETURN count(p) AS n`, { a: `${P}made`, n: `${P}report` })).toBe(1)
     expect(await count(`MATCH (:Person {slug: $a})-[r:MEMBER_OF {originOutline: $n}]->() RETURN count(r) AS n`, { a: `${P}made`, n: `${P}report` })).toBe(1)
     expect(await count(`MATCH (u:Unit {slug: $u, originOutline: $o}) RETURN count(u) AS n`, { u: `${P}unit`, o: `${P}rep-other` })).toBe(1)
@@ -196,10 +201,10 @@ describe.skipIf(!ENABLED)('slug rename, against the local Neo4j', () => {
   })
 
   it('refuses what cannot be renamed', async () => {
-    expect(await renameSlug(env, { label: 'Operation', from: `${P}nothing`, to: `${P}x` })).toMatchObject({ status: 404 })
-    expect(await renameSlug(env, { label: 'Operation', from: `${P}old`, to: 'Bad Slug' })).toMatchObject({ status: 400 })
-    expect(await renameSlug(env, { label: 'Operation', from: `${P}old`, to: 'new' })).toMatchObject({ status: 400 })
-    expect(await renameSlug(env, { label: 'Operation', from: `${P}old`, to: `${P}old` })).toMatchObject({ status: 400 })
-    expect(await renameSlug(env, { label: 'Unit', from: `${P}old`, to: `${P}x` })).toMatchObject({ status: 400 })
+    expect(await renameSlug(env, { label: 'Operation', from: `${P}nothing`, to: `${P}x` }, BY)).toMatchObject({ status: 404 })
+    expect(await renameSlug(env, { label: 'Operation', from: `${P}old`, to: 'Bad Slug' }, BY)).toMatchObject({ status: 400 })
+    expect(await renameSlug(env, { label: 'Operation', from: `${P}old`, to: 'new' }, BY)).toMatchObject({ status: 400 })
+    expect(await renameSlug(env, { label: 'Operation', from: `${P}old`, to: `${P}old` }, BY)).toMatchObject({ status: 400 })
+    expect(await renameSlug(env, { label: 'Unit', from: `${P}old`, to: `${P}x` }, BY)).toMatchObject({ status: 400 })
   })
 })

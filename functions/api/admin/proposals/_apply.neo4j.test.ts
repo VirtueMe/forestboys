@@ -14,6 +14,7 @@ import { applyEntityOps, archiveOutlineStatement, checkDescriptionDrift, checkEn
 
 // The settings come from vitest.config.ts (`test.env`), which reads .env only for `npm run test:neo4j`. Read through
 // globalThis: this file is type-checked with the Cloudflare types, which have no `process`.
+const BY = { actor: { id: 'zz-test-user' }, via: 'bundle' as const }
 const E = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
 const ENABLED = E.NEO4J_TEST === '1'
 
@@ -34,7 +35,7 @@ const SYNC    = { sanityId: 'abc', sanityRev: 'r1' }
 // One outline per test: what an outline produced is asked for by its slug, so tests must not share one.
 const outline = (rev: string, slug = `${P}outline-a`) => ({ outlineId: slug, outlineRev: rev, sectionPath: 'overview' })
 const apply = (entityId: string, ops: unknown[], derivedFrom: unknown, bundleId = `bundle:${P}x:t`) =>
-  applyEntityOps(env, entityId, payload(entityId, ops, derivedFrom), bundleId, AT)
+  applyEntityOps(env, entityId, payload(entityId, ops, derivedFrom), bundleId, AT, BY)
 const props = async (label: string, key: 'slug' | 'id', value: string) =>
   (await runCypher<{ p: Record<string, unknown> | null }>(env, `OPTIONAL MATCH (n:\`${label}\` {${key}: $v}) RETURN properties(n) AS p`, { v: value }))[0]?.p ?? null
 const edgeProps = async (type: string, from: string, to: string) =>

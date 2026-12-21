@@ -43,7 +43,7 @@ describe('outline rename', () => {
   it('renames and answers with the new slug', async () => {
     const res = await call(rename)
     expect(await res.json()).toEqual({ ok: true, slug: 'new-name', descriptions: 1, links: 3, skipped: 0 })
-    expect(renameSlug).toHaveBeenCalledWith(expect.anything(), { label: 'Outline', from: 'old-name', to: 'new-name' })
+    expect(renameSlug).toHaveBeenCalledWith(expect.anything(), { label: 'Outline', from: 'old-name', to: 'new-name' }, expect.objectContaining({ via: 'editor' }))
   })
 
   it('is refused while a bot job is pending, until the marker has expired', async () => {

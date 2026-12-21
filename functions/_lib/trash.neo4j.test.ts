@@ -29,7 +29,9 @@ const by = { id: 'u1', name: 'Jan' }
 async function cleanup() {
   await q(`MATCH (n) WHERE n.slug STARTS WITH 'zz-test-' OR n.id STARTS WITH 'zz-test-' OR n.id STARTS WITH 'desc:person:zz-test-' DETACH DELETE n`)
   await q(`MATCH (n:Name) WHERE n.value STARTS WITH 'zz-test-' DETACH DELETE n`)
+  await q(`MATCH (c:Change) WHERE c.entityId CONTAINS 'zz-test-' DETACH DELETE c`)
 }
+const log = (slug: string) => q<{ c: Record<string, unknown> }>(`MATCH (c:Change {entityId: $id}) RETURN properties(c) AS c ORDER BY c.at`, { id: `Person:${slug}` }).then(r => r.map(x => x.c))
 
 /** A draft person with everything a delete has to carry: text, a name, an old address, a relation with a note, a photo and crew. */
 async function seed(state = 'draft') {
@@ -96,6 +98,8 @@ describe.skipIf(!ENABLED)('the trash, against the local Neo4j', () => {
     const [t] = await q<{ sanityId: string; purged: boolean }>(`MATCH (t:Tombstone {label: 'Person', slug: $p}) RETURN t.sanityId AS sanityId, t.purged AS purged`, { p: s('berit') })
     expect(t).toEqual({ sanityId: `zz-test-san-${P}`, purged: false })
     expect((await listTrash(R2 as unknown as R2Bucket)).map(x => x.slug)).toEqual([s('berit')])
+    // The delete is in the log, once (#198).
+    expect(await log(s('berit'))).toMatchObject([{ action: 'deleted', actor: 'u1', actorName: 'Jan', via: 'editor', summary: ['trash'] }])
   })
 
   it('the slug stays reserved while the entity is in the trash', async () => {
@@ -108,8 +112,10 @@ describe.skipIf(!ENABLED)('the trash, against the local Neo4j', () => {
     await seed()
     const before = (await q<{ props: Record<string, unknown> }>(`MATCH (p:Person {slug: $p}) RETURN properties(p) AS props`, { p: s('berit') }))[0].props
     await deleteToTrash(env, 'person', s('berit'), by, new Date('2026-12-20T18:15:00Z'))
-    const res = await restoreFromTrash(env, 'person', s('berit'), '20261220T181500Z')
+    const res = await restoreFromTrash(env, 'person', s('berit'), '20261220T181500Z', by)
     expect(res).toMatchObject({ ok: true, slug: s('berit'), skipped: [] })
+    // The restore is a new life in the log, after the delete (#198).
+    expect((await log(s('berit'))).map(c => [c.action, c.summary])).toEqual([['deleted', ['trash']], ['created', ['restore']]])
 
     const [p] = await q<{ props: Record<string, unknown> }>(`MATCH (p:Person {slug: $p}) RETURN properties(p) AS props`, { p: s('berit') })
     expect(p.props).toEqual({ ...before, state: 'draft' })
@@ -143,7 +149,7 @@ describe.skipIf(!ENABLED)('the trash, against the local Neo4j', () => {
     await seed()
     await deleteToTrash(env, 'person', s('berit'), by, new Date('2026-12-20T18:15:00Z'))
     await q(`MATCH (e:Operation {slug: $e}) DETACH DELETE e`, { e: s('op') })
-    const res = await restoreFromTrash(env, 'person', s('berit'), '20261220T181500Z')
+    const res = await restoreFromTrash(env, 'person', s('berit'), '20261220T181500Z', by)
     expect(res.skipped.map(x => x.type).sort()).toEqual(['ON_EVENT', 'PARTICIPATED_IN'])
     expect(await count(`MATCH (c:CrewAssignment {id: $c}) RETURN count(c) AS c`, { c: s('crew') })).toBe(0)
     expect(await count(`MATCH (:Person {slug: $p})-[:MEMBER_OF]->(:Unit) RETURN count(*) AS c`, { p: s('berit') })).toBe(1)
@@ -153,7 +159,7 @@ describe.skipIf(!ENABLED)('the trash, against the local Neo4j', () => {
     await seed()
     await deleteToTrash(env, 'person', s('berit'), by, new Date('2026-12-20T18:15:00Z'))
     await q(`CREATE (:Person {slug: $p, state: 'draft', canonicalName: 'Another'})`, { p: s('berit') })
-    await expect(restoreFromTrash(env, 'person', s('berit'), '20261220T181500Z')).rejects.toMatchObject({ status: 409 })
+    await expect(restoreFromTrash(env, 'person', s('berit'), '20261220T181500Z', by)).rejects.toMatchObject({ status: 409 })
     expect(R2.keys('deleted/')).toHaveLength(1)
   })
 

@@ -25,6 +25,7 @@
  */
 
 import { runCypher, runCypherTx, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import type { Actor, Channel } from '~/_lib/entity-facade.ts'
 import { DROP_STRAY_CREW } from '~/_lib/event-crew-cypher.ts'
 import { aliasTaken, aliasTakenMessage, routeOf } from '~/_lib/slug-alias.ts'
 import { renameSlug } from '~/_lib/slug-rename.ts'
@@ -329,6 +330,7 @@ export async function applyEntityOps(
   payload:    EntityPayload,
   bundleId:   string,
   acceptedAt: string,
+  by:         { actor: Actor; via: Channel },
 ): Promise<ApplySummary> {
   const idMatch = entityId.match(ENTITY_ID_RE)
   if (!idMatch) throw new Error(`entityId malformed: ${entityId}`)
@@ -490,7 +492,7 @@ export async function applyEntityOps(
 
   // Rename after the rest, which all match the entity by its current slug (#96).
   if (rename) {
-    const r = await renameSlug(env, { label: kind, from: slug, to: rename })
+    const r = await renameSlug(env, { label: kind, from: slug, to: rename }, by)
     if ('error' in r) throw new Error(`rename ${entityId} → ${rename}: ${r.error}`)
     summary.appliedOps.push(`rename ${entityId} → ${rename} (${r.descriptions} descriptions, ${r.links} links rewritten)`)
   }

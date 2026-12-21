@@ -5,6 +5,7 @@ import { stableSha } from '~/_lib/stable-sha.ts'
 vi.mock('~/_lib/neo4j.ts', () => ({ runCypher: vi.fn(), runCypherTx: vi.fn() }))
 vi.mock('~/_lib/link-guard.ts', () => ({ judgeStored: vi.fn(() => Promise.resolve({ blocked: [] })), storedContents: vi.fn(() => Promise.resolve([])) }))
 
+const BY = { actor: { id: 'zz-test-user' }, via: 'bundle' as const }
 const { runCypher, runCypherTx } = await import('~/_lib/neo4j.ts')
 const { applyEntityOps, checkDescriptionDrift, checkDrift, checkEntityExists, checkOpLinks, manifestSetStatus, setAside } = await import('./_apply.ts')
 const { judgeStored } = await import('~/_lib/link-guard.ts')
@@ -38,7 +39,7 @@ describe('set-description: applying it', () => {
 
   it('replaces the content and keeps what was there: the whole text, its sha, when, by which bundle, and that it is a description', async () => {
     graph({ descriptions: [{ descId: 'desc:Transport:mtb-683:1', content: OLD }] })
-    const summary = await applyEntityOps(env, 'Transport:mtb-683', payload('Transport:mtb-683', [op]), 'bundle:package-a-example:t', AT)
+    const summary = await applyEntityOps(env, 'Transport:mtb-683', payload('Transport:mtb-683', [op]), 'bundle:package-a-example:t', AT, BY)
     const [, , params] = writes()[0]
     expect(String(writes()[0][1])).toContain('d.previousKind   = \'description\'')
     expect(params).toEqual({
@@ -50,7 +51,7 @@ describe('set-description: applying it', () => {
 
   it('creates the description when there is none, with the id a created entity gets', async () => {
     graph({ descriptions: [] })
-    await applyEntityOps(env, 'Transport:mtb-683', payload('Transport:mtb-683', [{ ...op, expectedSha: '' }]), 'b', AT)
+    await applyEntityOps(env, 'Transport:mtb-683', payload('Transport:mtb-683', [{ ...op, expectedSha: '' }]), 'b', AT, BY)
     expect(writes()).toHaveLength(1)
     expect(writes()[0][2]).toEqual({ slug: 'mtb-683', id: 'desc:Transport:mtb-683:1', order: 1, content: NEW })
     expect(String(writes()[0][1])).toContain('CREATE (e)-[:HAS_CONTENT]->(:Description')
@@ -58,7 +59,7 @@ describe('set-description: applying it', () => {
 
   it('looks for the description of that order only', async () => {
     graph({ descriptions: [] })
-    await applyEntityOps(env, 'Transport:mtb-683', payload('Transport:mtb-683', [{ ...op, order: 3 }]), 'b', AT)
+    await applyEntityOps(env, 'Transport:mtb-683', payload('Transport:mtb-683', [{ ...op, order: 3 }]), 'b', AT, BY)
     expect(cypher.mock.calls[0][2]).toEqual({ slug: 'mtb-683', order: 3 })
     expect(statements()[0]).toContain('Description {order: $order}')
   })
@@ -67,7 +68,7 @@ describe('set-description: applying it', () => {
 describe('modify-block says what its previousValue is', () => {
   it('previousKind «block»: the one block it replaced, not the whole text', async () => {
     graph({ descriptions: [{ descId: 'd1', content: '[{"_type":"block","_key":"k1","children":[]}]' }] })
-    await applyEntityOps(env, 'Person:erik', payload('Person:erik', [{ op: 'modify-block', blockPath: 'section.biography.block.k1', expectedSha: '', newValue: { _type: 'block', _key: 'k1', children: [] } }]), 'b', AT)
+    await applyEntityOps(env, 'Person:erik', payload('Person:erik', [{ op: 'modify-block', blockPath: 'section.biography.block.k1', expectedSha: '', newValue: { _type: 'block', _key: 'k1', children: [] } }]), 'b', AT, BY)
     expect(statements().find(s => s.includes('SET d.content'))).toContain("d.previousKind   = 'block'")
   })
 })
@@ -113,14 +114,14 @@ describe('the kinds keyed by id (a Source) and by slug (the rest)', () => {
   const created = (statementsOf: ReturnType<typeof tx.mock.calls.slice>) => statementsOf[0][1] as { statement: string; parameters?: Record<string, unknown> }[]
 
   it('creates an Article by slug, like every kind that was there', async () => {
-    await applyEntityOps(env, 'Article:code-names', payload('Article:code-names', [{ op: 'create-entity', kind: 'Article', slug: 'code-names', props: { title: 'Code names' } }]), 'b', AT)
+    await applyEntityOps(env, 'Article:code-names', payload('Article:code-names', [{ op: 'create-entity', kind: 'Article', slug: 'code-names', props: { title: 'Code names' } }]), 'b', AT, BY)
     const [create] = created(tx.mock.calls)
     expect(create.statement).toBe('CREATE (n:`Article`) SET n = $props, n.slug = $slug')
     expect(create.parameters).toEqual({ props: { title: 'Code names', state: 'published', slug: 'code-names' }, slug: 'code-names' })
   })
 
   it('creates a Source by id, with no slug', async () => {
-    await applyEntityOps(env, 'Source:granlund-rapport-1942', payload('Source:granlund-rapport-1942', [{ op: 'create-entity', kind: 'Source', slug: 'granlund-rapport-1942', props: { title: 'Granlund' }, edges: [{ type: 'REFERENCED_IN', to: 'Person:erik' }] }]), 'b', AT)
+    await applyEntityOps(env, 'Source:granlund-rapport-1942', payload('Source:granlund-rapport-1942', [{ op: 'create-entity', kind: 'Source', slug: 'granlund-rapport-1942', props: { title: 'Granlund' }, edges: [{ type: 'REFERENCED_IN', to: 'Person:erik' }] }]), 'b', AT, BY)
     const [create, edge] = created(tx.mock.calls)
     expect(create.statement).toBe('CREATE (n:`Source`) SET n = $props, n.id = $slug')
     expect(create.parameters).toEqual({ props: { title: 'Granlund', state: 'published', id: 'granlund-rapport-1942' }, slug: 'granlund-rapport-1942' })
@@ -130,7 +131,7 @@ describe('the kinds keyed by id (a Source) and by slug (the rest)', () => {
   it('matches a Source by id in set-props and delete, and every other kind by slug as before', async () => {
     await applyEntityOps(env, 'Source:granlund-rapport-1942', payload('Source:granlund-rapport-1942', [
       { op: 'set-props', props: { title: { from: 'a', to: 'b' } } }, { op: 'delete-entity' },
-    ]), 'b', AT)
+    ]), 'b', AT, BY)
     const sts = created(tx.mock.calls).map(s => s.statement)
     // A delete first removes what the entity owns (#187) and its old addresses (#96), then the node; all find a Source by id.
     expect(sts).toHaveLength(4)
@@ -139,7 +140,7 @@ describe('the kinds keyed by id (a Source) and by slug (the rest)', () => {
     expect(sts[2]).toBe('MATCH (a:SlugAlias)-[:ALIAS_OF]->(n:`Source` {id: $slug}) DETACH DELETE a')
     expect(sts[3]).toBe('MATCH (n:`Source` {id: $slug}) DETACH DELETE n')
     tx.mockReset()
-    await applyEntityOps(env, 'Transport:mtb-683', payload('Transport:mtb-683', [{ op: 'set-props', props: { regser: { from: 'a', to: 'b' } } }]), 'b', AT)
+    await applyEntityOps(env, 'Transport:mtb-683', payload('Transport:mtb-683', [{ op: 'set-props', props: { regser: { from: 'a', to: 'b' } } }]), 'b', AT, BY)
     expect(created(tx.mock.calls)[0].statement).toBe('MATCH (n:`Transport` {slug: $slug}) SET n += $set')
   })
 })
@@ -154,40 +155,40 @@ describe('what an accepted bundle writes on what it creates (#157)', () => {
   const stmts = () => tx.mock.calls[0][1] as { statement: string; parameters?: Record<string, unknown> }[]
 
   it('stamps the node and its edges from an outline bundle: the outline, the hash, the bundle, the section', async () => {
-    await applyEntityOps(env, 'Operation:linge-pulje-4', withOrigin('Operation:linge-pulje-4', OUTLINE, [create]), BUNDLE, AT)
+    await applyEntityOps(env, 'Operation:linge-pulje-4', withOrigin('Operation:linge-pulje-4', OUTLINE, [create]), BUNDLE, AT, BY)
     const stamp = { originOutline: 'linge-pulje-4', originSha: 'abc123', originBundle: BUNDLE, originSection: 'overview' }
     expect(stmts()[0].parameters!.props).toEqual({ canonicalName: 'Linge Pulje 4', ...stamp, state: 'draft', slug: 'linge-pulje-4' })
     expect(stmts()[1].parameters!.props).toEqual({ role: 'x', ...stamp })   // the edge keeps its own properties and gets the stamp
   })
 
   it('stamps importedFrom on what a package bundle creates, so a second import finds it', async () => {
-    await applyEntityOps(env, 'Transport:mtb-683', withOrigin('Transport:mtb-683', PACKAGE, [{ op: 'create-entity', kind: 'Transport', slug: 'mtb-683', props: { regser: '683' } }]), 'bundle:package-a-example:t', AT)
+    await applyEntityOps(env, 'Transport:mtb-683', withOrigin('Transport:mtb-683', PACKAGE, [{ op: 'create-entity', kind: 'Transport', slug: 'mtb-683', props: { regser: '683' } }]), 'bundle:package-a-example:t', AT, BY)
     expect(stmts()[0].parameters!.props).toEqual({ regser: '683', importedFrom: 'https://a.example/transport/mtb-683', originBundle: 'bundle:package-a-example:t', state: 'draft', slug: 'mtb-683' })
   })
 
   it('stamps nothing from a sync bundle, which belongs to the bridge, and creates it published like the sync', async () => {
-    await applyEntityOps(env, 'Operation:linge-pulje-4', withOrigin('Operation:linge-pulje-4', SYNC, [create]), 'bundle:sanity-event:t', AT)
+    await applyEntityOps(env, 'Operation:linge-pulje-4', withOrigin('Operation:linge-pulje-4', SYNC, [create]), 'bundle:sanity-event:t', AT, BY)
     expect(stmts()[0].parameters!.props).toEqual({ canonicalName: 'Linge Pulje 4', state: 'published', slug: 'linge-pulje-4' })
     expect(stmts()[1].parameters!.props).toEqual({ role: 'x' })
   })
 
   it('writes the state last, so a props map cannot choose it, and gives a kind that has none no state (#372)', async () => {
-    await applyEntityOps(env, 'Operation:linge-pulje-4', withOrigin('Operation:linge-pulje-4', OUTLINE, [{ ...create, props: { canonicalName: 'x', state: 'published' } }]), BUNDLE, AT)
+    await applyEntityOps(env, 'Operation:linge-pulje-4', withOrigin('Operation:linge-pulje-4', OUTLINE, [{ ...create, props: { canonicalName: 'x', state: 'published' } }]), BUNDLE, AT, BY)
     expect((stmts()[0].parameters!.props as Record<string, unknown>).state).toBe('draft')
     tx.mockClear()
-    await applyEntityOps(env, 'Role:kurer', withOrigin('Role:kurer', OUTLINE, [{ op: 'create-entity', kind: 'Role', slug: 'kurer', props: { name: 'kurér' } }]), BUNDLE, AT)
+    await applyEntityOps(env, 'Role:kurer', withOrigin('Role:kurer', OUTLINE, [{ op: 'create-entity', kind: 'Role', slug: 'kurer', props: { name: 'kurér' } }]), BUNDLE, AT, BY)
     expect(stmts()[0].parameters!.props).not.toHaveProperty('state')
   })
 
   it('stamps an added edge only when this op creates it, not one that was there', async () => {
-    await applyEntityOps(env, 'Person:erik', withOrigin('Person:erik', OUTLINE, [{ op: 'add-edge', type: 'MEMBER_OF', from: 'Person:erik', to: 'Unit:linge', props: { role: 'operative' } }]), BUNDLE, AT)
+    await applyEntityOps(env, 'Person:erik', withOrigin('Person:erik', OUTLINE, [{ op: 'add-edge', type: 'MEMBER_OF', from: 'Person:erik', to: 'Unit:linge', props: { role: 'operative' } }]), BUNDLE, AT, BY)
     const [edge] = stmts()
     expect(edge.statement).toMatch(/MERGE \(a\)-\[r:`MEMBER_OF`\]->\(b\)\s+ON CREATE SET r \+= \$stamp\s+SET r \+= \$props/)
     expect(edge.parameters).toMatchObject({ props: { role: 'operative' }, stamp: { originOutline: 'linge-pulje-4', originSha: 'abc123', originBundle: BUNDLE, originSection: 'overview' } })
   })
 
   it('does not stamp what it only changes: a set-props leaves the origin of the entity as it was', async () => {
-    await applyEntityOps(env, 'Operation:linge-pulje-4', withOrigin('Operation:linge-pulje-4', OUTLINE, [{ op: 'set-props', props: { codeName: { from: 'a', to: 'b' } } }]), BUNDLE, AT)
+    await applyEntityOps(env, 'Operation:linge-pulje-4', withOrigin('Operation:linge-pulje-4', OUTLINE, [{ op: 'set-props', props: { codeName: { from: 'a', to: 'b' } } }]), BUNDLE, AT, BY)
     expect(stmts()[0].parameters).toEqual({ slug: 'linge-pulje-4', set: { codeName: 'b' } })
   })
 })
@@ -198,13 +199,13 @@ describe('archiving an outline: the obsolete-outline op records what was absorbe
 
   it('takes the hash from the outline bundle it is part of, and the bundle', async () => {
     const p = { ...payload('Outline:linge-pulje-4', archiveOp), derivedFrom: { outlineId: 'linge-pulje-4', outlineRev: 'abc123' } } as Parameters<typeof applyEntityOps>[2]
-    await applyEntityOps(env, 'Outline:linge-pulje-4', p, 'bundle:linge-pulje-4:t', AT)
+    await applyEntityOps(env, 'Outline:linge-pulje-4', p, 'bundle:linge-pulje-4:t', AT, BY)
     expect(stmts()[0].statement).toContain('o.absorbedSha = $sha')
     expect(stmts()[0].parameters).toEqual({ slug: 'linge-pulje-4', at: AT, reason: 'fully absorbed', sha: 'abc123', bundle: 'bundle:linge-pulje-4:t' })
   })
 
   it('records no hash for a bundle that has none', async () => {
-    await applyEntityOps(env, 'Outline:linge-pulje-4', payload('Outline:linge-pulje-4', archiveOp), 'bundle:x:t', AT)
+    await applyEntityOps(env, 'Outline:linge-pulje-4', payload('Outline:linge-pulje-4', archiveOp), 'bundle:x:t', AT, BY)
     expect(stmts()[0].parameters!.sha).toBeNull()
   })
 })
@@ -306,7 +307,7 @@ describe('modify-block on a container', () => {
 
   it('replaces the whole container, leaves the blocks around it, and keeps the old container as previousValue with its sha', async () => {
     graph({ descriptions: [{ descId: 'd1', content: live() }] })
-    await applyEntityOps(env, 'Transport:mtb-683', payload('Transport:mtb-683', [modify(table('Ny'))]), 'b', AT)
+    await applyEntityOps(env, 'Transport:mtb-683', payload('Transport:mtb-683', [modify(table('Ny'))]), 'b', AT, BY)
     const [, , params] = writes()[0]
     expect(JSON.parse(String((params as Row).content))).toEqual([text('a'), table('Ny'), text('z')])
     expect((params as Row).previousValue).toBe(JSON.stringify(table('Gammel')))

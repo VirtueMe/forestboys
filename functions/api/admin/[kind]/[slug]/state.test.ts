@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('~/_lib/require-editor.ts', () => ({ requireEditor: vi.fn(() => Promise.resolve({ id: 'u', role: 'editor' })) }))
-vi.mock('~/_lib/neo4j.ts', () => ({ runCypher: vi.fn() }))
+vi.mock('~/_lib/entity-facade.ts', async (orig) => ({ ...(await orig<typeof import('~/_lib/entity-facade.ts')>()), updateEntity: vi.fn() }))
 vi.mock('~/_lib/sitemap.ts', () => ({ invalidateSitemap: vi.fn(() => Promise.resolve()) }))
 
 const { requireEditor } = await import('~/_lib/require-editor.ts')
-const { runCypher } = await import('~/_lib/neo4j.ts')
+const { updateEntity } = await import('~/_lib/entity-facade.ts')
 const { invalidateSitemap } = await import('~/_lib/sitemap.ts')
 const route = await import('./state.ts')
 
@@ -17,9 +17,8 @@ const put = (kind: string, slug: string, body: unknown) =>
   } as never)
 
 beforeEach(() => {
-  vi.mocked(runCypher).mockReset()
+  vi.mocked(updateEntity).mockReset().mockResolvedValue('edited')
   vi.mocked(invalidateSitemap).mockClear()
-  vi.mocked(runCypher).mockImplementation((_e, _q, p) => Promise.resolve([{ state: (p as { state: string }).state }]))
 })
 
 describe('PUT /api/admin/<kind>/<slug>/state', () => {
@@ -29,7 +28,7 @@ describe('PUT /api/admin/<kind>/<slug>/state', () => {
       expect(res.status).toBe(200)
       expect(await res.json()).toEqual({ ok: true, state })
     }
-    expect(vi.mocked(runCypher).mock.calls[0][2]).toEqual({ slug: 'berit', state: 'published' })
+    expect(vi.mocked(updateEntity).mock.calls[0][1]).toMatchObject({ labels: ['Person'], slug: 'berit', props: { state: 'published' }, via: 'editor', actor: { id: 'u' } })
   })
 
   it('rebuilds the list of pages, so a draft leaves it and a published entity enters it (#374)', async () => {
@@ -39,7 +38,7 @@ describe('PUT /api/admin/<kind>/<slug>/state', () => {
   })
 
   it('does not rebuild when nothing changed or the request was refused', async () => {
-    vi.mocked(runCypher).mockResolvedValue([])
+    vi.mocked(updateEntity).mockResolvedValue('missing')
     await put('person', 'nobody', { state: 'draft' })
     await put('source', 'x', { state: 'draft' })
     expect(invalidateSitemap).not.toHaveBeenCalled()
@@ -47,13 +46,13 @@ describe('PUT /api/admin/<kind>/<slug>/state', () => {
 
   it('an event is an Operation or an Incident', async () => {
     await put('event', 'x', { state: 'draft' })
-    expect(vi.mocked(runCypher).mock.calls[0][1]).toContain('`Operation`|`Incident`')
+    expect(vi.mocked(updateEntity).mock.calls[0][1].labels).toEqual(['Operation', 'Incident'])
   })
 
   it('refuses a visitor', async () => {
     vi.mocked(requireEditor).mockResolvedValueOnce(new Response('{}', { status: 403 }))
     expect((await put('person', 'berit', { state: 'draft' })).status).toBe(403)
-    expect(runCypher).not.toHaveBeenCalled()
+    expect(updateEntity).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -65,11 +64,11 @@ describe('PUT /api/admin/<kind>/<slug>/state', () => {
     ['a body that is not JSON', 'person', 'berit', 'nope'],
   ])('refuses %s', async (_n, kind, slug, body) => {
     expect((await put(kind, slug, body)).status).toBe(400)
-    expect(runCypher).not.toHaveBeenCalled()
+    expect(updateEntity).not.toHaveBeenCalled()
   })
 
   it('answers 404 when there is no such entity', async () => {
-    vi.mocked(runCypher).mockResolvedValue([])
+    vi.mocked(updateEntity).mockResolvedValue('missing')
     expect((await put('person', 'nobody', { state: 'draft' })).status).toBe(404)
   })
 })

@@ -8,6 +8,7 @@
  */
 
 import { runCypher, type Neo4jEnv } from './neo4j.ts'
+import { createEntity, type Actor, type Channel } from './entity-facade.ts'
 import { routeOf, slugClaim, SLUG_RE } from './slug-alias.ts'
 import { slugify } from '../../src/utils/slug.ts'
 
@@ -87,7 +88,9 @@ export type DuplicateResult =
   | { ok: true; slug: string; sections: number }
   | { ok: false; status: number; error: string }
 
-export async function duplicateEntity(env: Neo4jEnv, kind: string, slug: string, wanted?: string): Promise<DuplicateResult> {
+export async function duplicateEntity(
+  env: Neo4jEnv, kind: string, slug: string, by: { actor: Actor; via: Channel }, wanted?: string,
+): Promise<DuplicateResult> {
   const allowed = Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind] : undefined
   if (!allowed) return { ok: false, status: 400, error: `Unknown kind: ${kind}` }
 
@@ -119,15 +122,20 @@ export async function duplicateEntity(env: Neo4jEnv, kind: string, slug: string,
     return { id: copiedDescriptionId(s.id, slug, target, kind, order), order, content: s.content, edge: s.edge ?? {} }
   })
 
-  await runCypher(env, `
-    CREATE (n:\`${label}\`) SET n = $props
-    WITH n
-    UNWIND $sections AS s
-    CREATE (n)-[r:HAS_CONTENT]->(d:Description {id: s.id, order: s.order, content: s.content})
-    SET r += s.edge`, {
-    props: { ...copiedProps(orig.props), [prop]: name, slug: target, state: 'draft' },
-    sections: payload,
+  // The copy and its sections in the one transaction that logs it (#198); its first entry in the log names the original.
+  const made = await createEntity(env, {
+    label, slug: target, actor: by.actor, via: by.via, summary: [`copy-of:${label}:${slug}`],
+    props: { ...copiedProps(orig.props), [prop]: name, state: 'draft' },
+    extra: payload.length ? [{
+      statement: `
+        MATCH (n:\`${label}\` {slug: $slug})
+        UNWIND $sections AS s
+        CREATE (n)-[r:HAS_CONTENT]->(d:Description {id: s.id, order: s.order, content: s.content})
+        SET r += s.edge`,
+      parameters: { slug: target, sections: payload },
+    }] : [],
   })
+  if (!made) return { ok: false, status: 409, error: `Slug finnes allerede: ${target}` }
   return { ok: true, slug: target, sections: payload.length }
 }
 
