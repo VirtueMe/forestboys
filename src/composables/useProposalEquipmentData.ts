@@ -28,7 +28,8 @@ export function useProposalEquipmentData(bundleId: string, entityId: string) {
 
   const slug = computed(() => entityId.match(/^EquipmentType:([a-z0-9-]+)$/)?.[1] ?? null)
 
-  async function loadPreview(): Promise<void> {
+  async function loadPreview(): Promise<string[]> {
+    let failed: string[] = []
     _proposal.value.loading = true
     _proposal.value.error   = null
     try {
@@ -60,7 +61,7 @@ export function useProposalEquipmentData(bundleId: string, entityId: string) {
         }
         live.savedSections.value = synthesizeSectionsFromModifyOps(payload)
       } else {
-        await live.loadEquipment(slug.value)
+        failed = await live.loadEquipment(slug.value)
         applyModifyBlockOps(payload, live.savedSections.value)
       }
     } catch (e) {
@@ -68,6 +69,7 @@ export function useProposalEquipmentData(bundleId: string, entityId: string) {
     } finally {
       _proposal.value.loading = false
     }
+    return failed
   }
 
   async function accept(message: string | null = null) {

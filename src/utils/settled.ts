@@ -9,6 +9,21 @@
  * «Ikke funnet» is an answered query with no row. A query that did not answer says nothing about whether the page exists.
  */
 
+/**
+ * The names of the parts the pages share, once: the loaders note them in `failed`, and `PartEmpty` looks for them. A name written
+ * out in both places would fail quietly on a typo, with a section that says «ingen» for a part that did not load. The names that
+ * belong to one kind of page (a relation list) are written where that page loads them.
+ */
+export const PART = {
+  links:       'lenker',
+  gallery:     'galleri',
+  description: 'beskrivelse',
+  archive:     'beskrivelse (arkiv)',
+  events:      'hendelser',
+  people:      'personer',
+} as const
+export type PartName = typeof PART[keyof typeof PART]
+
 /** The answer of the query that decides whether the page exists. A rejection is the page's, so it is thrown on. */
 export function core<T>(r: PromiseSettledResult<T>): T {
   if (r.status === 'rejected') throw r.reason

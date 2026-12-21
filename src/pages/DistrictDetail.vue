@@ -3,7 +3,6 @@
     :load="loadUnit"
     :reset="resetUnit"
     :not-found="!unit"
-    :failed-parts="failedParts"
     not-found-text="Avdeling ikke funnet."
     page-class="district-detail"
   >
@@ -97,7 +96,7 @@ function onSectionsSaved(sections: Section[]) {
 }
 
 const {
-  unit, savedSections, failedParts, legacyDescriptions,
+  unit, savedSections, legacyDescriptions,
   parents, subUnits, courses, members, events,
   externalRefs, galleryImages,
   loadUnit, resetUnit,

@@ -155,7 +155,7 @@
             </span>
           </a>
         </div>
-        <PartEmpty v-else part="lenker" text="Ingen lenker registrert ennå." />
+        <PartEmpty v-else :part="PART.links" text="Ingen lenker registrert ennå." />
       </div>
     </details>
   </div>
@@ -177,6 +177,7 @@
  */
 import { ref, computed } from 'vue'
 import PartEmpty from '@/components/PartEmpty.vue'
+import { PART } from '@/utils/settled.ts'
 import EventList from '@/components/EventList.vue'
 import RoleLabel from '@/components/role/RoleLabel.vue'
 import { RouterLink } from 'vue-router'

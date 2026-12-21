@@ -10,7 +10,7 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
-import { core, partsOf } from '@/utils/settled.ts'
+import { core, partsOf, PART } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
@@ -72,8 +72,6 @@ function rowToSection(r: SectionRow): Section {
 export function useOrganizationData() {
   const org           = ref<OrgNode | null>(null)
   const savedSections = ref<Section[]>([])
-  /** What the last load could not fetch while the organization itself loaded; the page names it. */
-  const failedParts    = ref<string[]>([])
   const unitEntries   = ref<RelationEntry[]>([])
   const unitTargets   = ref<RelationTarget[]>([])
   const operationEntries = ref<RelationEntry[]>([])
@@ -87,7 +85,6 @@ export function useOrganizationData() {
   function resetOrg() {
     org.value              = null
     savedSections.value    = []
-    failedParts.value      = []
     unitEntries.value      = []
     unitTargets.value      = []
     operationEntries.value = []
@@ -99,7 +96,7 @@ export function useOrganizationData() {
     galleryImages.value    = []
   }
 
-  async function loadOrg(slug: string) {
+  async function loadOrg(slug: string): Promise<string[]> {
     // Create mode — `/organization/new` lands here before the node exists.
     // Populate `org` with a blank skeleton so the page renders the edit form
     // instead of the "ikke funnet" state; skip all relation/gallery fetches.
@@ -108,7 +105,7 @@ export function useOrganizationData() {
         name: '', formalName: null, abbreviation: null, sortingName: null,
         color: null, foundedDate: null, dissolvedDate: null, country: null,
       }
-      return
+      return []
     }
     // The organization query decides whether the page exists; the rest may fail on their own (src/utils/settled.ts, #514).
     const [
@@ -149,14 +146,14 @@ export function useOrganizationData() {
     unitTargets.value      = part('underavdelinger', unitTS, [])
     operationEntries.value = part('operasjoner', opES, [])
     operationTargets.value = part('operasjoner', opTS, [])
-    incidentEntries.value  = part('hendelser', incES, [])
-    incidentTargets.value  = part('hendelser', incTS, [])
+    incidentEntries.value  = part(PART.events, incES, [])
+    incidentTargets.value  = part(PART.events, incTS, [])
     people.value           = part('deltakere', peopleS, [])
-    externalRefs.value     = part('lenker', refS, [])
+    externalRefs.value     = part(PART.links, refS, [])
 
     // Dedupe by URL (same Source can surface via multiple traversals).
     const seen = new Set<string>()
-    galleryImages.value = part('galleri', galleryS, [])
+    galleryImages.value = part(PART.gallery, galleryS, [])
       .filter(r => !seen.has(r.url) && seen.add(r.url))
       .map(r => ({
         url:         r.url,
@@ -166,16 +163,16 @@ export function useOrganizationData() {
         subjectType: r.subjectType as SlideImage['subjectType'],
       }))
 
-    savedSections.value = part('beskrivelse', sectionS, []).map(rowToSection)
-    failedParts.value   = failed
+    savedSections.value = part(PART.description, sectionS, []).map(rowToSection)
     org.value           = orgRows[0] ?? null
+
+    return failed
   }
 
   return {
     // Refs
     org,
     savedSections,
-    failedParts,
     unitEntries,      unitTargets,
     operationEntries, operationTargets,
     incidentEntries,  incidentTargets,

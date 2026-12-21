@@ -17,7 +17,7 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
-import { core, partsOf } from '@/utils/settled.ts'
+import { core, partsOf, PART } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { EventListItem } from '@/utils/eventList.ts'
@@ -120,8 +120,6 @@ function rowToSection(r: SectionRow): Section {
 export function useUnitData() {
   const unit               = ref<UnitNode | null>(null)
   const savedSections      = ref<Section[]>([])
-  /** What the last load could not fetch while the unit itself loaded; the page names it. */
-  const failedParts         = ref<string[]>([])
   const legacyDescriptions = ref<LegacyDescription[]>([])
   const parents            = ref<UnitParent[]>([])
   const subUnits           = ref<UnitSubUnit[]>([])
@@ -134,7 +132,6 @@ export function useUnitData() {
   function resetUnit() {
     unit.value               = null
     savedSections.value      = []
-    failedParts.value        = []
     legacyDescriptions.value = []
     parents.value            = []
     subUnits.value           = []
@@ -145,14 +142,14 @@ export function useUnitData() {
     galleryImages.value      = []
   }
 
-  async function loadUnit(slug: string) {
+  async function loadUnit(slug: string): Promise<string[]> {
     // Create mode — `/district/new` lands here before the node exists.
     if (slug === 'new') {
       unit.value = {
         name: '', formalName: null, type: null, color: null,
         foundedDate: null, dissolvedDate: null, country: null,
       }
-      return
+      return []
     }
     // The unit query decides whether the page exists; the rest may fail on their own (src/utils/settled.ts, #514).
     const [
@@ -189,12 +186,12 @@ export function useUnitData() {
     parents.value      = part('overordnede avdelinger', parentS, [])
     subUnits.value     = part('underavdelinger', subUnitS, [])
     members.value      = part('medlemmer', memberS, [])
-    events.value       = part('hendelser', eventS, [])
+    events.value       = part(PART.events, eventS, [])
     courses.value      = part('kurs', courseS, [])
-    externalRefs.value = part('lenker', refS, [])
+    externalRefs.value = part(PART.links, refS, [])
 
     const seen = new Set<string>()
-    galleryImages.value = part('galleri', galleryS, [])
+    galleryImages.value = part(PART.gallery, galleryS, [])
       .filter(r => !seen.has(r.url) && seen.add(r.url))
       .map(r => ({
         url:         r.url,
@@ -204,17 +201,17 @@ export function useUnitData() {
         subjectType: r.subjectType as SlideImage['subjectType'],
       }))
 
-    savedSections.value      = part('beskrivelse', sectionS, []).map(rowToSection)
-    legacyDescriptions.value = part('beskrivelse (arkiv)', legacyS, [])
-    failedParts.value        = failed
+    savedSections.value      = part(PART.description, sectionS, []).map(rowToSection)
+    legacyDescriptions.value = part(PART.archive, legacyS, [])
     unit.value               = unitRows[0] ?? null
+
+    return failed
   }
 
   return {
     // Refs
     unit,
     savedSections,
-    failedParts,
     legacyDescriptions,
     parents,
     subUnits,

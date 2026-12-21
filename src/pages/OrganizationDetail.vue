@@ -3,7 +3,6 @@
     :load="loadOrg"
     :reset="resetOrg"
     :not-found="!org"
-    :failed-parts="failedParts"
     not-found-text="Organisasjon ikke funnet."
     page-class="org-detail"
   >
@@ -108,7 +107,7 @@ function onSectionsSaved(sections: Section[]) {
 
 // Neo4j data layer.
 const {
-  org, savedSections, failedParts,
+  org, savedSections,
   unitEntries,      unitTargets,
   operationEntries, operationTargets,
   incidentEntries,  incidentTargets,

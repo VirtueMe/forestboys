@@ -12,7 +12,7 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
-import { core, partsOf } from '@/utils/settled.ts'
+import { core, partsOf, PART } from '@/utils/settled.ts'
 import { EquipmentPairedStrategy } from '@/components/relation/strategies.ts'
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
 import type { Section } from '@/components/SectionsEditor.vue'
@@ -85,8 +85,6 @@ function rowToSection(r: SectionRow): Section {
 export function useEquipmentData() {
   const equipment          = ref<EquipmentNode | null>(null)
   const savedSections      = ref<Section[]>([])
-  /** What the last load could not fetch while the equipment itself loaded; the page names it. */
-  const failedParts         = ref<string[]>([])
   const legacyDescriptions = ref<EquipmentLegacyDescription[]>([])
   const externalRefs       = ref<EquipmentExternalRef[]>([])
   // Shared by the edit pane (RelationListEditor mutates entries in
@@ -96,17 +94,16 @@ export function useEquipmentData() {
   function resetEquipment() {
     equipment.value          = null
     savedSections.value      = []
-    failedParts.value        = []
     legacyDescriptions.value = []
     externalRefs.value       = []
     paired.value             = { entries: [], targets: [] }
   }
 
-  async function loadEquipment(slug: string): Promise<void> {
+  async function loadEquipment(slug: string): Promise<string[]> {
     if (slug === 'new') {
       equipment.value = { slug: '', canonicalName: '', type: null, subtype: null, country: null, period: null }
       paired.value.targets = await EquipmentPairedStrategy.fetchTargets().catch(() => [])
-      return
+      return []
     }
     // The equipment query decides whether the page exists; the rest may fail on their own (src/utils/settled.ts, #514).
     const [rowsS, sectionS, legacyS, refS, pairedES, pairedTS] = await Promise.allSettled([
@@ -121,12 +118,13 @@ export function useEquipmentData() {
     const failed: string[] = []
     const part = partsOf(failed)
 
-    savedSections.value      = part('beskrivelse', sectionS, []).map(rowToSection)
-    legacyDescriptions.value = part('beskrivelse (arkiv)', legacyS, [])
-    externalRefs.value       = part('lenker', refS, [])
+    savedSections.value      = part(PART.description, sectionS, []).map(rowToSection)
+    legacyDescriptions.value = part(PART.archive, legacyS, [])
+    externalRefs.value       = part(PART.links, refS, [])
     paired.value             = { entries: part('paret med', pairedES, []), targets: part('paret med', pairedTS, []).filter(t => t.slug !== slug) }
-    failedParts.value        = failed
     equipment.value          = rows[0] ?? null
+
+    return failed
   }
 
   return {
@@ -135,7 +133,6 @@ export function useEquipmentData() {
     legacyDescriptions,
     externalRefs,
     paired,
-    failedParts,
     loadEquipment,
     resetEquipment,
   }

@@ -9,10 +9,11 @@
  * The class is the section's own `.section-empty`, so each pane keeps styling its empty note.
  */
 import { useFailedParts } from '@/composables/useFailedParts.ts'
+import type { PartName } from '@/utils/settled.ts'
 
 defineProps<{
-  /** The label the composable noted when the part failed (`lenker`, `galleri`, …). */
-  part: string
+  /** The part this section is drawn from: `PART.links`, … (src/utils/settled.ts). */
+  part: PartName
   /** What the section says when the part loaded and is empty. */
   text: string
 }>()
