@@ -12,6 +12,7 @@
  */
 
 import { runCypher, runCypherTx, type Neo4jEnv, type CypherStatement } from './neo4j.ts'
+import { changeStatement, type Actor, type Channel } from './entity-facade.ts'
 import { SLUG_RE, aliasTakenMessage, routeOf, slugClaim } from './slug-alias.ts'
 import { linkTargets, rewriteLink } from '../../src/utils/linkCheck.ts'
 
@@ -79,7 +80,9 @@ export async function planRename(env: Neo4jEnv, req: RenameRequest): Promise<Ren
   return { label, route, from, to, rewrites, restoresAlias: Number(back?.c ?? 0) > 0, ownDescriptions: Number(own?.c ?? 0) }
 }
 
-export async function renameSlug(env: Neo4jEnv, req: RenameRequest, at = new Date().toISOString()): Promise<RenameResult | RenameFailure> {
+export async function renameSlug(
+  env: Neo4jEnv, req: RenameRequest, by: { actor: Actor; via: Channel }, at = new Date().toISOString(),
+): Promise<RenameResult | RenameFailure> {
   const plan = await planRename(env, req)
   if ('error' in plan) return plan
   const { label, route, from, to } = plan
@@ -105,6 +108,8 @@ export async function renameSlug(env: Neo4jEnv, req: RenameRequest, at = new Dat
       { statement: `MATCH (n) WHERE n.originOutline = $from SET n.originOutline = $to`, parameters: { from, to } },
       { statement: `MATCH ()-[r]->() WHERE r.originOutline = $from SET r.originOutline = $to`, parameters: { from, to } },
     ] : []),
+    // The edit is logged on the new slug, last: the entity is found by it now (#198). The old address is the alias.
+    changeStatement([label], to, { action: 'edited', actor: by.actor, via: by.via, summary: ['slug'] }),
   ]
   const out = await runCypherTx(env, stmts)
   const done = out.slice(3, 3 + plan.rewrites.length).map((rows, i) => (Number(rows[0]?.n ?? 0) === 1 ? plan.rewrites[i] : null))

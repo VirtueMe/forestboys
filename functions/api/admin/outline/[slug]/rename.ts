@@ -10,6 +10,7 @@ import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { renameSlug } from '~/_lib/slug-rename.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
 import { outlineRenameBlock } from '~/_lib/outline-rename.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
@@ -29,7 +30,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   try {
     const blocked = await outlineRenameBlock(env.PROPOSALS, from)
     if (blocked) return json({ error: blocked }, 409)
-    const r = await renameSlug(env, { label: 'Outline', from, to: body.slug })
+    const r = await renameSlug(env, { label: 'Outline', from, to: body.slug }, { actor: actorOf(guard), via: 'editor' })
     if ('error' in r) return json({ error: r.error }, r.status)
     waitUntil(invalidateSitemap(env))
     return json({ ok: true, slug: r.to, descriptions: r.descriptions, links: r.links, skipped: r.skipped })

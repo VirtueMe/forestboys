@@ -86,7 +86,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params,
     }
     let renamed: { descriptions: number; links: number; skipped: number } | null = null
     if (renaming) {
-      const r = await renameSlug(env, { label, from: slug, to: body.slug! })
+      const r = await renameSlug(env, { label, from: slug, to: body.slug! }, { actor: actorOf(guard), via: 'editor' })
       if ('error' in r) return json({ error: r.error }, r.status)
       renamed = { descriptions: r.descriptions, links: r.links, skipped: r.skipped }
     }

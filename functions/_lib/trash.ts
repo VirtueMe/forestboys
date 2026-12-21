@@ -10,6 +10,7 @@
 import { runCypher, runCypherTx, type CypherStatement, type Neo4jEnv } from './neo4j.ts'
 import { ABOUT_EDGES, OWNED_EDGES } from './entity-owned.ts'
 import { KIND_LABELS } from './duplicate.ts'
+import { changeStatement } from './entity-facade.ts'
 import { DROP_STRAY_CREW } from './event-crew-cypher.ts'
 import { listRecords } from './entity-records.ts'
 import { routeOf } from './slug-alias.ts'
@@ -219,6 +220,8 @@ export async function deleteToTrash(env: TrashEnv, kind: string, slug: string, b
 
   const route = routeOf(plan.label) ?? null
   const statements: CypherStatement[] = [
+    // The log first, while the entity is there; it stops the rest when the entity is gone since the plan (#198).
+    { ...changeStatement([plan.label], slug, { action: 'deleted', actor: { id: by.id, name: by.name }, via: 'editor', summary: ['trash'] }), guard: true },
     {
       statement: `MERGE (t:Tombstone {label: $label, slug: $slug})
                   SET t.kind = $kind, t.route = $route, t.sanityId = $sanityId, t.deletedAt = $deletedAt, t.at = $at, t.purged = false`,
@@ -227,10 +230,11 @@ export async function deleteToTrash(env: TrashEnv, kind: string, slug: string, b
     { statement: `MATCH (x) WHERE elementId(x) IN $ids DETACH DELETE x`, parameters: { ids: g.ids } },
   ]
   try {
-    await runCypherTx(env, statements)
+    const out = await runCypherTx(env, statements)
+    if (!Number(out[0]?.[0]?.n ?? 0)) throw new TrashError(404, 'Not found')
   } catch (e) {
     await bucket.delete(key).catch(() => {})
-    throw new TrashError(502, (e as Error).message)
+    throw e instanceof TrashError ? e : new TrashError(502, (e as Error).message)
   }
   return summary
 }
@@ -265,7 +269,9 @@ const specOf = (r: NodeRef) => ('tmp' in r ? `${labelPattern(r.labels)}|${TMP}` 
 const keyOf  = (r: NodeRef, token: string) => ('tmp' in r ? `${token}${r.tmp}` : r.value)
 const otherName = (r: NodeRef) => ('tmp' in r ? r.labels.join(':') : `${r.labels.join(':')} ${r.value}`)
 
-export async function restoreFromTrash(env: TrashEnv, kind: string, slug: string, at: string): Promise<RestoreResult> {
+export async function restoreFromTrash(
+  env: TrashEnv, kind: string, slug: string, at: string, by: { id: string; name?: string },
+): Promise<RestoreResult> {
   const bucket = env.PROPOSALS
   if (!bucket) throw new TrashError(502, 'PROPOSALS R2 binding missing')
   const snap = await readSnapshot(bucket, kind, slug, at)
@@ -351,6 +357,8 @@ export async function restoreFromTrash(env: TrashEnv, kind: string, slug: string
   statements.push({ statement: `MATCH (t:Tombstone {label: $label, slug: $slug}) DELETE t`, parameters: { label: snap.label, slug } })
   // A crew assignment whose event, transport or place among the event's people is gone since means nothing: the rule of every writer (event-crew.ts).
   if (snap.nodes.some(n => n.labels.includes('CrewAssignment'))) statements.push({ statement: DROP_STRAY_CREW })
+  // The entity is back, so it is a new life in the log (#198): last, when the node is there to be matched.
+  statements.push(changeStatement([snap.label], slug, { action: 'created', actor: by, via: 'editor', summary: ['restore'] }))
 
   try {
     await runCypherTx(env, statements)

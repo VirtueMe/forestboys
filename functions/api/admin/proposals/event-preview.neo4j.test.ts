@@ -66,7 +66,7 @@ describe.skipIf(!ENABLED)('event preview bundle, against the local Neo4j', () =>
     // In the fixture's order, which is the one accept-all takes: what an edge points at comes first.
     for (const payload of payloads) {
       for (const op of payload.ops) if (op.op === 'set-description') op.expectedSha = await stableSha(JSON.parse(old.c))
-      await applyEntityOps(env, payload.entityId, payload, `bundle:${P}x:t`, '2026-11-29T12:00:00.000Z')
+      await applyEntityOps(env, payload.entityId, payload, `bundle:${P}x:t`, '2026-11-29T12:00:00.000Z', { actor: { id: 'zz-test-user' }, via: 'bundle' })
     }
   })
   afterAll(cleanup)

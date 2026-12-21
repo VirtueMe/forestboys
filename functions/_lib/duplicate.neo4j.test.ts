@@ -14,12 +14,14 @@ const env = {
   NEO4J_USERNAME: E.NEO4J_USERNAME ?? '', NEO4J_PASSWORD: E.NEO4J_PASSWORD ?? '',
 } as Neo4jEnv
 
+const BY = { actor: { id: 'zz-test-user', name: 'Test Editor' }, via: 'editor' as const }
 const P = `zz-test-${Math.random().toString(36).slice(2, 8)}-`
 const q = <T = Record<string, unknown>>(cypher: string, params: Record<string, unknown> = {}) => runCypher<T>(env, cypher, params)
 
 async function cleanup() {
   await q(`MATCH (n) WHERE n.slug STARTS WITH 'zz-test-' DETACH DELETE n`)
   await q(`MATCH (d:Description) WHERE d.id CONTAINS 'zz-test-' DETACH DELETE d`)
+  await q(`MATCH (c:Change) WHERE c.entityId CONTAINS 'zz-test-' DETACH DELETE c`)
 }
 
 describe.skipIf(!ENABLED)('duplicate, against the local Neo4j', () => {
@@ -39,8 +41,12 @@ describe.skipIf(!ENABLED)('duplicate, against the local Neo4j', () => {
   afterAll(cleanup)
 
   it('makes a draft with the scalars and the sections, and nothing else', async () => {
-    const res = await duplicateEntity(env, 'person', `${P}berit`)
+    const res = await duplicateEntity(env, 'person', `${P}berit`, BY)
     expect(res).toEqual({ ok: true, slug: `${P}berit-kopi`, sections: 2 })
+    // Its first entry in the log names the original (#198).
+    const [first] = await q<{ c: Record<string, unknown> }>(`MATCH (c:Change {entityId: $id}) RETURN properties(c) AS c`, { id: `Person:${P}berit-kopi` })
+    expect(first.c).toMatchObject({ action: 'created', via: 'editor', actor: 'zz-test-user' })
+    expect(first.c.summary).toContain(`copy-of:Person:${P}berit`)
     const [copy] = await q<{ props: Record<string, unknown> }>(`MATCH (n:Person {slug: $s}) RETURN properties(n) AS props`, { s: (res as { slug: string }).slug })
     expect(copy.props).toEqual({
       slug: (res as { slug: string }).slug, state: 'draft', canonicalName: `${P}berit (kopi)`, birthYear: 1910, type: 'civilian',
@@ -62,12 +68,12 @@ describe.skipIf(!ENABLED)('duplicate, against the local Neo4j', () => {
   })
 
   it('a second copy gets the next free slug', async () => {
-    const res = await duplicateEntity(env, 'person', `${P}berit`)
+    const res = await duplicateEntity(env, 'person', `${P}berit`, BY)
     expect(res).toMatchObject({ ok: true, slug: `${P}berit-kopi-2` })
   })
 
   it('an event keeps its label and its code name carries the suffix', async () => {
-    const res = await duplicateEntity(env, 'event', `${P}op`)
+    const res = await duplicateEntity(env, 'event', `${P}op`, BY)
     expect(res.ok).toBe(true)
     const [copy] = await q<{ labels: string[]; codeName: string; state: string; date: string }>(
       `MATCH (n {slug: $s}) RETURN labels(n) AS labels, n.codeName AS codeName, n.state AS state, n.date AS date`, { s: (res as { slug: string }).slug })
@@ -75,9 +81,9 @@ describe.skipIf(!ENABLED)('duplicate, against the local Neo4j', () => {
   })
 
   it('refuses a taken slug, an unknown entity and an unknown kind', async () => {
-    expect(await duplicateEntity(env, 'person', `${P}berit`, `${P}berit`)).toMatchObject({ ok: false, status: 409 })
-    expect(await duplicateEntity(env, 'person', `${P}nobody`)).toMatchObject({ ok: false, status: 404 })
-    expect(await duplicateEntity(env, 'person', `${P}unit`)).toMatchObject({ ok: false, status: 404 })
-    expect(await duplicateEntity(env, 'source', `${P}berit`)).toMatchObject({ ok: false, status: 400 })
+    expect(await duplicateEntity(env, 'person', `${P}berit`, BY, `${P}berit`)).toMatchObject({ ok: false, status: 409 })
+    expect(await duplicateEntity(env, 'person', `${P}nobody`, BY)).toMatchObject({ ok: false, status: 404 })
+    expect(await duplicateEntity(env, 'person', `${P}unit`, BY)).toMatchObject({ ok: false, status: 404 })
+    expect(await duplicateEntity(env, 'source', `${P}berit`, BY)).toMatchObject({ ok: false, status: 400 })
   })
 })

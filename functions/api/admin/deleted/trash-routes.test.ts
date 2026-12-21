@@ -61,7 +61,8 @@ describe('the trash', () => {
     const params = { kind: 'person', slug: 'berit', at: '20261220T181500Z' }
     expect((await call(restore.onRequestPost, params, 'POST')).status).toBe(200)
     expect((await call(purge.onRequestDelete, params, 'DELETE')).status).toBe(200)
-    expect(vi.mocked(trash.restoreFromTrash).mock.calls[0].slice(1)).toEqual(['person', 'berit', '20261220T181500Z'])
+    expect(vi.mocked(trash.restoreFromTrash).mock.calls[0].slice(1, 4)).toEqual(['person', 'berit', '20261220T181500Z'])
+    expect(vi.mocked(trash.restoreFromTrash).mock.calls[0][4]).toMatchObject({ id: expect.anything() as unknown })   // who restored it (#198)
   })
 
   it('delete for good leaves the photos unless they are asked for, and reports what went (#524)', async () => {

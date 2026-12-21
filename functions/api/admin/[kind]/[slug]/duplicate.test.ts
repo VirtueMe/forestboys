@@ -25,12 +25,14 @@ describe('POST /api/admin/<kind>/<slug>/duplicate', () => {
     const res = await post('person', 'berit')
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true, slug: 'berit-kopi', sections: 2 })
-    expect(vi.mocked(duplicateEntity).mock.calls[0].slice(1)).toEqual(['person', 'berit', undefined])
+    expect(vi.mocked(duplicateEntity).mock.calls[0].slice(1, 3)).toEqual(['person', 'berit'])
+    expect(vi.mocked(duplicateEntity).mock.calls[0][3]).toMatchObject({ via: 'editor' })   // who made the copy (#198)
+    expect(vi.mocked(duplicateEntity).mock.calls[0][4]).toBeUndefined()
   })
 
   it('passes on a slug the editor asked for', async () => {
     await post('person', 'berit', { slug: 'berit-2' })
-    expect(vi.mocked(duplicateEntity).mock.calls[0][3]).toBe('berit-2')
+    expect(vi.mocked(duplicateEntity).mock.calls[0][4]).toBe('berit-2')
   })
 
   it('answers with the status the copy failed with', async () => {

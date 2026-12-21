@@ -9,18 +9,22 @@ import { labelExpr } from './entity-images.ts'
 export const STATES = ['draft', 'published'] as const
 export type EntityState = typeof STATES[number]
 
-/** The URL segment → the label expression. The kinds that have an edit header; the parts of an entity have no state. */
-export const STATE_KIND_LABELS: Record<string, string> = {
-  person:       labelExpr('Person'),
-  unit:         labelExpr('Unit'),
-  organization: labelExpr('Organization'),
-  station:      labelExpr('Station'),
-  transport:    labelExpr('Transport'),
-  event:        labelExpr('Operation', 'Incident'),
-  location:     labelExpr('Location'),
-  equipment:    labelExpr('EquipmentType'),
-  outline:      labelExpr('Outline'),
+/** The URL segment → the labels of the kind. The kinds that have an edit header; the parts of an entity have no state. */
+export const STATE_KIND_NAMES: Record<string, readonly string[]> = {
+  person:       ['Person'],
+  unit:         ['Unit'],
+  organization: ['Organization'],
+  station:      ['Station'],
+  transport:    ['Transport'],
+  event:        ['Operation', 'Incident'],
+  location:     ['Location'],
+  equipment:    ['EquipmentType'],
+  outline:      ['Outline'],
 }
+
+/** The same, as the label expression the queries use. */
+export const STATE_KIND_LABELS: Record<string, string> = Object.fromEntries(
+  Object.entries(STATE_KIND_NAMES).map(([k, names]) => [k, labelExpr(...names)]))
 
 /** Every label that carries `state` (docs/SCHEMA.md, Publication state): a link from one of these is a link a visitor sees. */
 export const STATE_LABELS: readonly string[] = [
@@ -29,10 +33,3 @@ export const STATE_LABELS: readonly string[] = [
 ]
 
 export const isEntityState = (v: unknown): v is EntityState => v === 'draft' || v === 'published'
-
-/** Sets the state of the one entity; no row back means there is no such entity. A draft's edits stay as they are. */
-export const setStateQuery = (labels: string) => `
-  MATCH (e:${labels} {slug: $slug})
-  SET e.state = $state
-  RETURN e.state AS state
-`

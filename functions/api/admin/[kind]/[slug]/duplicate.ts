@@ -12,6 +12,7 @@ import { requireAdmin } from '~/_lib/require-admin.ts'
 import { type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { duplicateEntity } from '~/_lib/duplicate.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
 import { SLUG_RE } from '~/_lib/slug-alias.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
@@ -31,7 +32,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   if (body.slug !== undefined && typeof body.slug !== 'string') return json({ error: 'slug må være en tekst' }, 400)
 
   try {
-    const res = await duplicateEntity(env, kind, slug, body.slug)
+    const res = await duplicateEntity(env, kind, slug, { actor: actorOf(guard), via: 'editor' }, body.slug)
     if (!res.ok) return json({ error: res.error }, res.status)
     waitUntil(invalidateSitemap(env))   // like the create endpoints: the list of pages is rebuilt per audience (#374)
     return json({ ok: true, slug: res.slug, sections: res.sections })

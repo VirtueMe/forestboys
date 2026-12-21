@@ -10,9 +10,10 @@
  */
 
 import { requireEditor } from '~/_lib/require-editor.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
-import { isEntityState, setStateQuery, STATE_KIND_LABELS } from '~/_lib/entity-state.ts'
+import { isEntityState, STATE_KIND_NAMES } from '~/_lib/entity-state.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string
@@ -26,7 +27,7 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env, params, w
 
   const kind = String(params.kind)
   const slug = String(params.slug)
-  const labels = Object.hasOwn(STATE_KIND_LABELS, kind) ? STATE_KIND_LABELS[kind] : undefined
+  const labels = Object.hasOwn(STATE_KIND_NAMES, kind) ? STATE_KIND_NAMES[kind] : undefined
   if (!labels)             return json({ error: `Unknown kind: ${kind}` }, 400)
   if (!SLUG_RE.test(slug)) return json({ error: 'slug must match /^[a-z0-9-]+$/' }, 400)
 
@@ -34,11 +35,12 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env, params, w
   if (!body || !isEntityState(body.state)) return json({ error: "state must be 'draft' or 'published'" }, 400)
 
   try {
-    const rows = await runCypher<{ state: string }>(env, setStateQuery(labels), { slug, state: body.state })
-    if (!rows.length) return json({ error: 'Not found' }, 404)
+    // A change of state is an edit of its own in the log (#198): who unpublished this?
+    const res = await updateEntity(env, { labels, slug, props: { state: body.state }, actor: actorOf(guard), via: 'editor' })
+    if (res === 'missing') return json({ error: 'Not found' }, 404)
     // The page is in the list of pages when it is published and not otherwise (#374).
     waitUntil(invalidateSitemap(env))
-    return json({ ok: true, state: rows[0].state })
+    return json({ ok: true, state: body.state })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
   }
