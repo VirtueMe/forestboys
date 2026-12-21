@@ -10,7 +10,8 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv { SESSION_SECRET: string }
 interface Body { locationSlug?: string | null }
@@ -29,18 +30,22 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   }
 
   try {
-    await runCypher(env, `
+    const res = await updateEntity(env, {
+      labels: ['Incident'], slug, actor: actorOf(guard), via: 'editor', summary: ['edge:AT'],
+      extra: [
+        { statement: `
       MATCH (i:Incident {slug: $slug})-[r:AT]->(:Location) DELETE r
-    `, { slug })
-    if (target) {
-      await runCypher(env, `
+    `, parameters: { slug } },
+        ...(target ? [{ statement: `
         MATCH (i:Incident {slug: $slug})
         OPTIONAL MATCH (l:Location {slug: $target})
         FOREACH (_ IN CASE WHEN l IS NOT NULL THEN [1] ELSE [] END |
           MERGE (i)-[:AT]->(l)
         )
-      `, { slug, target })
-    }
+      `, parameters: { slug, target } }] : []),
+      ],
+    })
+    if (res === 'missing') return json({ error: 'Finnes ikke: incident ' + slug }, 404)
     return json({ ok: true, locationSlug: target ?? null })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)

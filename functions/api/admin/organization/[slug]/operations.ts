@@ -10,7 +10,8 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
@@ -37,20 +38,23 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   const keepSlugs = body.operations.map(o => o.operationSlug)
 
   try {
-    await runCypher(env, `
+    const res = await updateEntity(env, {
+      labels: ['Organization'], slug, actor: actorOf(guard), via: 'editor', summary: ['edge:ORCHESTRATED_BY'],
+      extra: [
+        { statement: `
       MATCH (op:Operation)-[r:ORCHESTRATED_BY]->(o:Organization {slug: $slug})
       WHERE NOT op.slug IN $keepSlugs
       DELETE r
-    `, { slug, keepSlugs })
-
-    if (keepSlugs.length) {
-      await runCypher(env, `
+    `, parameters: { slug, keepSlugs } },
+        ...(keepSlugs.length ? [{ statement: `
         MATCH (o:Organization {slug: $slug})
         UNWIND $keepSlugs AS opSlug
         MATCH (op:Operation {slug: opSlug})
         MERGE (op)-[:ORCHESTRATED_BY]->(o)
-      `, { slug, keepSlugs })
-    }
+      `, parameters: { slug, keepSlugs } }] : []),
+      ],
+    })
+    if (res === 'missing') return json({ error: 'Finnes ikke: organization ' + slug }, 404)
 
     return json({ ok: true, count: keepSlugs.length })
   } catch (e) {

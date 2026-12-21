@@ -10,7 +10,8 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
@@ -35,12 +36,13 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   }
 
   try {
-    await runCypher(env, `
+    const res = await updateEntity(env, {
+      labels: ['Incident'], slug, actor: actorOf(guard), via: 'editor', summary: ['edge:RELATED_TO'],
+      extra: [
+        { statement: `
       MATCH (parent:Incident {slug: $slug})-[r:RELATED_TO {kind:'contains'}]->(:Incident) DELETE r
-    `, { slug })
-
-    if (children.length) {
-      await runCypher(env, `
+    `, parameters: { slug } },
+        ...(children.length ? [{ statement: `
         MATCH (parent:Incident {slug: $slug})
         UNWIND $items AS x
         OPTIONAL MATCH (child:Incident {slug: x.incidentSlug})
@@ -49,8 +51,10 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
           ON CREATE SET r.kind = 'contains'
           ON MATCH  SET r.kind = 'contains'
         )
-      `, { slug, items: children.map(c => ({ incidentSlug: c.incidentSlug })) })
-    }
+      `, parameters: { slug, items: children.map(c => ({ incidentSlug: c.incidentSlug })) } }] : []),
+      ],
+    })
+    if (res === 'missing') return json({ error: 'Finnes ikke: incident ' + slug }, 404)
     return json({ ok: true, count: children.length })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)

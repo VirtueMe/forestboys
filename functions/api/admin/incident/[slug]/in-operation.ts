@@ -11,7 +11,8 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
@@ -33,12 +34,13 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   }
 
   try {
-    await runCypher(env, `
+    const res = await updateEntity(env, {
+      labels: ['Incident'], slug, actor: actorOf(guard), via: 'editor', summary: ['edge:RELATED_TO'],
+      extra: [
+        { statement: `
       MATCH (:Operation)-[r:RELATED_TO {kind:'contains'}]->(i:Incident {slug: $slug}) DELETE r
-    `, { slug })
-
-    if (opSlug) {
-      await runCypher(env, `
+    `, parameters: { slug } },
+        ...(opSlug ? [{ statement: `
         MATCH (i:Incident {slug: $slug})
         OPTIONAL MATCH (op:Operation {slug: $opSlug})
         FOREACH (_ IN CASE WHEN op IS NOT NULL THEN [1] ELSE [] END |
@@ -46,8 +48,10 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
           ON CREATE SET r.kind = 'contains'
           ON MATCH  SET r.kind = 'contains'
         )
-      `, { slug, opSlug })
-    }
+      `, parameters: { slug, opSlug } }] : []),
+      ],
+    })
+    if (res === 'missing') return json({ error: 'Finnes ikke: incident ' + slug }, 404)
     return json({ ok: true, operationSlug: opSlug ?? null })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
