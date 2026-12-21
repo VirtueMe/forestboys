@@ -12,7 +12,8 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv { SESSION_SECRET: string }
 
@@ -33,23 +34,18 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   }
 
   try {
-    const [hit] = await runCypher<{ exists: boolean }>(env,
-      `OPTIONAL MATCH (e:EquipmentType {slug: $slug}) RETURN e IS NOT NULL AS exists`, { slug })
-    if (!hit?.exists) return json({ error: 'EquipmentType not found' }, 404)
-
-    await runCypher(env, `
-      MATCH (e:EquipmentType {slug: $slug})-[r:PAIRED_WITH]-(:EquipmentType)
-      DELETE r
-    `, { slug })
-
-    if (targets.length) {
-      await runCypher(env, `
+    const res = await updateEntity(env, {
+      labels: ['EquipmentType'], slug, actor: actorOf(guard), via: 'editor', summary: ['edge:PAIRED_WITH'],
+      extra: [
+        { statement: `MATCH (e:EquipmentType {slug: $slug})-[r:PAIRED_WITH]-(:EquipmentType) DELETE r`, parameters: { slug } },
+        ...(targets.length ? [{ statement: `
         MATCH (e:EquipmentType {slug: $slug})
         UNWIND $targets AS t
         MATCH (other:EquipmentType {slug: t})
-        CREATE (e)-[:PAIRED_WITH]->(other)
-      `, { slug, targets })
-    }
+        CREATE (e)-[:PAIRED_WITH]->(other)`, parameters: { slug, targets } }] : []),
+      ],
+    })
+    if (res === 'missing') return json({ error: 'EquipmentType not found' }, 404)
 
     return json({ ok: true, count: targets.length })
   } catch (e) {

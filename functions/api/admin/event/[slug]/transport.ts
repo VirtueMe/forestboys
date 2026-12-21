@@ -12,7 +12,8 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 import { DROP_STRAY_CREW } from '~/_lib/event-crew-cypher.ts'
 
 interface Env extends Neo4jEnv {
@@ -40,25 +41,26 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   const slugs = transport.map(t => t.transportSlug)
 
   try {
-    await runCypher(env, `
+    const res = await updateEntity(env, {
+      labels: ['Operation', 'Incident'], slug, actor: actorOf(guard), via: 'editor', summary: ['edge:USED'],
+      extra: [
+        { statement: `
       MATCH (e:Operation|Incident {slug: $slug})-[r:USED]->(t:Transport)
       WHERE NOT t.slug IN $slugs
-      DELETE r
-    `, { slug, slugs })
-
-    if (slugs.length) {
-      await runCypher(env, `
+      DELETE r`, parameters: { slug, slugs } },
+        ...(slugs.length ? [{ statement: `
         MATCH (e:Operation|Incident {slug: $slug})
         UNWIND range(0, size($slugs) - 1) AS i
         OPTIONAL MATCH (t:Transport {slug: $slugs[i]})
         FOREACH (_ IN CASE WHEN t IS NOT NULL THEN [1] ELSE [] END |
           MERGE (e)-[r:USED]->(t)
           SET r.order = i + 1
-        )
-      `, { slug, slugs })
-    }
-    // A transport taken off the event takes its crew assignments with it.
-    await runCypher(env, DROP_STRAY_CREW)
+        )`, parameters: { slug, slugs } }] : []),
+        // A transport taken off the event takes its crew assignments with it.
+        { statement: DROP_STRAY_CREW },
+      ],
+    })
+    if (res === 'missing') return json({ error: 'Finnes ikke: event ' + slug }, 404)
     return json({ ok: true, count: slugs.length })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
