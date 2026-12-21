@@ -22,6 +22,7 @@ import AccessView    from '../pages/AccessView.vue'
 import NotFoundView  from '../pages/NotFoundView.vue'
 import ReviewView    from '../pages/ReviewView.vue'
 import AdminQualityLinksView from '../pages/AdminQualityLinksView.vue'
+import AdminQualityActivityView from '../pages/AdminQualityActivityView.vue'
 import AdminQualityHtmlView from '../pages/AdminQualityHtmlView.vue'
 import { ensureUser } from '../composables/useAuth.ts'
 
@@ -94,6 +95,7 @@ const router = createRouter({
         { path: 'quality',                                   redirect: '/admin/quality/links' },
         { path: 'quality/links',                             component: AdminQualityLinksView },
         { path: 'quality/html',                              component: AdminQualityHtmlView },
+        { path: 'quality/activity',                          component: AdminQualityActivityView },
         { path: 'proposals',                                 component: AdminProposalListView },
         { path: 'proposals/archive',                         component: AdminProposalArchiveView },
         { path: 'proposals/archive/:bundleId',                component: AdminProposalArchivedBundleView },

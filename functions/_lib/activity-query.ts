@@ -11,7 +11,7 @@ import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { listTrash } from './trash.ts'
 import { KIND_ROUTES } from '../../src/utils/slugResolver.ts'
 import {
-  applyFilters, dayRange, eachDay, facets, summarize,
+  applyFilters, dayRange, eachDay, facets, summarize, yesterday,
   type ChangeRow, type Facets, type Params, type Summary,
 } from './activity.ts'
 
@@ -37,6 +37,8 @@ export interface EntityRow extends ChangeRow {
 
 export interface Activity {
   from:      string
+  /** The last day the report can show: yesterday in Oslo. */
+  latest:    string
   days:      string[]
   range:     { start: string; end: string }
   summary:   Summary
@@ -65,7 +67,7 @@ export async function loadActivity(env: ActivityEnv, p: Params): Promise<Activit
   const days = eachDay(p.from, p.days)
   const listed = rows.slice(0, LIST_MAX)
   return {
-    from: p.from, days, range,
+    from: p.from, latest: yesterday(), days, range,
     summary:  summarize(rows, days),
     facets:   facets(all),
     entities: await describe(env, listed),
