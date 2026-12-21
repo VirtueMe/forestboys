@@ -88,7 +88,7 @@ describe.skipIf(!ENABLED)('relation lists and pickers, against the local Neo4j',
 
   it('every relation list and picker runs', async () => {
     const names = [...QUERIES.keys()].filter(n => AREA.test(n))
-    expect(names.length).toBe(32 + 13)
+    expect(names.length).toBe(32 + 14)
     for (const name of names) {
       const q = QUERIES.get(name)!
       const params = Object.fromEntries(Object.keys(q.params).map(k => [k, s('none')]))
