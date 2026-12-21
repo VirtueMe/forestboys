@@ -3,6 +3,7 @@
     :load="loadLocation"
     :reset="resetLocation"
     :not-found="!location"
+    :failed-parts="failedParts"
     not-found-text="Sted ikke funnet."
     page-class="location-detail"
   >
@@ -97,7 +98,7 @@ function onSectionsSaved(sections: Section[]) {
 
 const {
   location, savedSections,
-  events, externalRefs, galleryImages, people,
+  events, externalRefs, galleryImages, people, failedParts,
   loadLocation, resetLocation,
 } = inject(LocationDataKey, () => useLocationData(), true)
 

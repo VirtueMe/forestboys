@@ -15,6 +15,7 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
+import { core, partsOf } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import { tidyText } from '@/utils/tidyText'
@@ -87,6 +88,8 @@ function rowToSection(r: SectionRow): Section {
 export function useTransportData() {
   const transport     = ref<TransportNode | null>(null)
   const savedSections = ref<Section[]>([])
+  /** What the last load could not fetch while the transport itself loaded; the page names it. */
+  const failedParts   = ref<string[]>([])
   const crew          = ref<RelationEntry[]>([])
   const events        = ref<TransportEvent[]>([])
   const externalRefs  = ref<TransportExternalRef[]>([])
@@ -95,6 +98,7 @@ export function useTransportData() {
   function resetTransport() {
     transport.value     = null
     savedSections.value = []
+    failedParts.value   = []
     crew.value          = []
     events.value        = []
     externalRefs.value  = []
@@ -109,59 +113,60 @@ export function useTransportData() {
       }
       return
     }
-    try {
-      const [transportRows, sectionRows, crewRows, eventRows, eventCrewRows, refRows, galleryRows] = await Promise.all([
-        readQuery<TransportNode>('transport.bySlug', { slug }),
-        readQuery<SectionRow>('transport.sections', { slug }),
-        // Crew — one entry per stint, shared with the editor.
-        TransportCrewStrategy.fetchEntries(slug),
-        readQuery<EventListItem>('transport.events', { slug }),
-        readQuery<TransportEventCrewRow>('transport.eventCrew', { slug }),
-        readQuery<TransportExternalRef>('transport.references', { slug }),
-        readQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string }>('transport.gallery', { slug }),
-      ])
+    // The transport query decides whether the page exists; the rest may fail on their own (src/utils/settled.ts, #514).
+    const [transportS, sectionS, crewS, eventS, eventCrewS, refS, galleryS] = await Promise.allSettled([
+      readQuery<TransportNode>('transport.bySlug', { slug }),
+      readQuery<SectionRow>('transport.sections', { slug }),
+      // Crew — one entry per stint, shared with the editor.
+      TransportCrewStrategy.fetchEntries(slug),
+      readQuery<EventListItem>('transport.events', { slug }),
+      readQuery<TransportEventCrewRow>('transport.eventCrew', { slug }),
+      readQuery<TransportExternalRef>('transport.references', { slug }),
+      readQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string }>('transport.gallery', { slug }),
+    ])
+    const transportRows = core(transportS)
+    const failed: string[] = []
+    const part = partsOf(failed)
 
-      const row = transportRows[0]
-      transport.value    = row
-        ? { ...row,
-            name:   tidyText(row.name) ?? '',
-            type:   tidyText(row.type),
-            kind:   isTransportKind(row.kind) ? row.kind : null,
-            unit:   tidyText(row.unit),
-            regser: tidyText(row.regser) }
-        : null
-      crew.value         = crewRows
-      const crews        = crewByEvent(eventCrewRows)
-      events.value       = eventRows.map(e => ({
-        ...e,
-        crew: (crews.get(e.slug) ?? []).map(r => ({
-          edgeId: null, targetSlug: r.personSlug, targetName: r.personName, role: r.role,
-          startDate: null, endDate: null, sections: [], hasDescription: false,
-        })),
+    crew.value         = part('mannskap', crewS, [])
+    const crews        = crewByEvent(part('mannskap', eventCrewS, []))
+    events.value       = part('hendelser', eventS, []).map(e => ({
+      ...e,
+      crew: (crews.get(e.slug) ?? []).map(r => ({
+        edgeId: null, targetSlug: r.personSlug, targetName: r.personName, role: r.role,
+        startDate: null, endDate: null, sections: [], hasDescription: false,
+      })),
+    }))
+    externalRefs.value = part('lenker', refS, [])
+
+    const seen = new Set<string>()
+    galleryImages.value = part('galleri', galleryS, [])
+      .filter(r => !seen.has(r.url) && seen.add(r.url))
+      .map(r => ({
+        url:         r.url,
+        caption:     r.caption,
+        subjectName: r.subjectName,
+        subjectSlug: r.subjectSlug,
+        subjectType: 'transport' as SlideImage['subjectType'],
       }))
-      externalRefs.value = refRows
 
-      const seen = new Set<string>()
-      galleryImages.value = galleryRows
-        .filter(r => !seen.has(r.url) && seen.add(r.url))
-        .map(r => ({
-          url:         r.url,
-          caption:     r.caption,
-          subjectName: r.subjectName,
-          subjectSlug: r.subjectSlug,
-          subjectType: 'transport' as SlideImage['subjectType'],
-        }))
-
-      savedSections.value = sectionRows.map(rowToSection)
-    } catch (err) {
-      console.error('[useTransportData] load failed:', err)
-      transport.value = null
-    }
+    savedSections.value = part('beskrivelse', sectionS, []).map(rowToSection)
+    failedParts.value   = failed
+    const row = transportRows[0]
+    transport.value = row
+      ? { ...row,
+          name:   tidyText(row.name) ?? '',
+          type:   tidyText(row.type),
+          kind:   isTransportKind(row.kind) ? row.kind : null,
+          unit:   tidyText(row.unit),
+          regser: tidyText(row.regser) }
+      : null
   }
 
   return {
     transport,
     savedSections,
+    failedParts,
     crew,
     events,
     externalRefs,

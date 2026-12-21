@@ -17,6 +17,7 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
+import { core, partsOf } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { RelationEntry } from '@/components/relation/RelationStrategy.ts'
@@ -105,6 +106,8 @@ function rowToSection(r: SectionRow): Section {
 export function useStationData() {
   const station       = ref<StationNode | null>(null)
   const savedSections = ref<Section[]>([])
+  /** What the last load could not fetch while the station itself loaded; the page names it. */
+  const failedParts    = ref<string[]>([])
   const names         = ref<StationName[]>([])
   const people        = ref<RelationEntry[]>([])
   const events        = ref<StationEvent[]>([])
@@ -114,6 +117,7 @@ export function useStationData() {
   function resetStation() {
     station.value       = null
     savedSections.value = []
+    failedParts.value   = []
     names.value         = []
     people.value        = []
     events.value        = []
@@ -130,57 +134,58 @@ export function useStationData() {
       }
       return
     }
-    try {
-      const [stationRows, sectionRows, nameRows, peopleRows, eventRows, refRows, galleryRows] = await Promise.all([
-        readQuery<StationNode>('station.bySlug', { slug }),
-        readQuery<SectionRow>('station.sections', { slug }),
-        readQuery<{
-          id: string; order: number | null; value: string; type: StationNameType
-          from: string | null; fromAbout: boolean | null; to: string | null; toAbout: boolean | null
-          sourceRefs: string[] | null
-        }>('station.names', { slug }),
-        StationStaysStrategy.fetchEntries(slug),
-        readQuery<StationEvent>('station.events', { slug }),
-        readQuery<StationExternalRef>('station.references', { slug }),
-        readQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string }>('station.gallery', { slug }),
-      ])
+    // The station query decides whether the page exists; the rest may fail on their own (src/utils/settled.ts, #514).
+    const [stationS, sectionS, nameS, peopleS, eventS, refS, galleryS] = await Promise.allSettled([
+      readQuery<StationNode>('station.bySlug', { slug }),
+      readQuery<SectionRow>('station.sections', { slug }),
+      readQuery<{
+        id: string; order: number | null; value: string; type: StationNameType
+        from: string | null; fromAbout: boolean | null; to: string | null; toAbout: boolean | null
+        sourceRefs: string[] | null
+      }>('station.names', { slug }),
+      StationStaysStrategy.fetchEntries(slug),
+      readQuery<StationEvent>('station.events', { slug }),
+      readQuery<StationExternalRef>('station.references', { slug }),
+      readQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string }>('station.gallery', { slug }),
+    ])
+    const stationRows = core(stationS)
+    const failed: string[] = []
+    const part = partsOf(failed)
 
-      station.value      = stationRows[0] ?? null
-      names.value        = nameRows.map(n => ({
-        id:         n.id,
-        value:      n.value,
-        type:       n.type,
-        from:       n.from,
-        fromAbout:  n.fromAbout ?? false,
-        to:         n.to,
-        toAbout:    n.toAbout ?? false,
-        sourceRefs: n.sourceRefs ?? [],
+    names.value        = part('navnehistorikk', nameS, []).map(n => ({
+      id:         n.id,
+      value:      n.value,
+      type:       n.type,
+      from:       n.from,
+      fromAbout:  n.fromAbout ?? false,
+      to:         n.to,
+      toAbout:    n.toAbout ?? false,
+      sourceRefs: n.sourceRefs ?? [],
+    }))
+    people.value       = part('personer', peopleS, [])
+    events.value       = part('hendelser', eventS, [])
+    externalRefs.value = part('lenker', refS, [])
+
+    const seen = new Set<string>()
+    galleryImages.value = part('galleri', galleryS, [])
+      .filter(r => !seen.has(r.url) && seen.add(r.url))
+      .map(r => ({
+        url:         r.url,
+        caption:     r.caption,
+        subjectName: r.subjectName,
+        subjectSlug: r.subjectSlug,
+        subjectType: 'station' as SlideImage['subjectType'],
       }))
-      people.value       = peopleRows
-      events.value       = eventRows
-      externalRefs.value = refRows
 
-      const seen = new Set<string>()
-      galleryImages.value = galleryRows
-        .filter(r => !seen.has(r.url) && seen.add(r.url))
-        .map(r => ({
-          url:         r.url,
-          caption:     r.caption,
-          subjectName: r.subjectName,
-          subjectSlug: r.subjectSlug,
-          subjectType: 'station' as SlideImage['subjectType'],
-        }))
-
-      savedSections.value = sectionRows.map(rowToSection)
-    } catch (err) {
-      console.error('[useStationData] load failed:', err)
-      station.value = null
-    }
+    savedSections.value = part('beskrivelse', sectionS, []).map(rowToSection)
+    failedParts.value   = failed
+    station.value       = stationRows[0] ?? null
   }
 
   return {
     station,
     savedSections,
+    failedParts,
     names,
     people,
     events,

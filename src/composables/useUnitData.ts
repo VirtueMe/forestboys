@@ -17,6 +17,7 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
+import { core, partsOf } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { EventListItem } from '@/utils/eventList.ts'
@@ -119,6 +120,8 @@ function rowToSection(r: SectionRow): Section {
 export function useUnitData() {
   const unit               = ref<UnitNode | null>(null)
   const savedSections      = ref<Section[]>([])
+  /** What the last load could not fetch while the unit itself loaded; the page names it. */
+  const failedParts         = ref<string[]>([])
   const legacyDescriptions = ref<LegacyDescription[]>([])
   const parents            = ref<UnitParent[]>([])
   const subUnits           = ref<UnitSubUnit[]>([])
@@ -131,6 +134,7 @@ export function useUnitData() {
   function resetUnit() {
     unit.value               = null
     savedSections.value      = []
+    failedParts.value        = []
     legacyDescriptions.value = []
     parents.value            = []
     subUnits.value           = []
@@ -150,66 +154,67 @@ export function useUnitData() {
       }
       return
     }
-    try {
-      const [
-        unitRows, sectionRows, legacyRows,
-        parentRows, subUnitRows, memberRows,
-        eventRows, courseRows, refRows, galleryRows,
-      ] = await Promise.all([
-        readQuery<UnitNode>('unit.bySlug', { slug }),
-        // HAS_CONTENT sections — editor model, mirror of Org/Person.
-        readQuery<SectionRow>('unit.sections', { slug }),
-        // Legacy ABOUT descriptions — read-only stack from
-        // sanity-outline-migration. Future task: migrate to HAS_CONTENT.
-        readQuery<{ content: string | null; recordedDate: string | null; author: string | null; sourceRefs: string[] }>('unit.legacyDescriptions', { slug }),
-        // Parents — PART_OF edges with role/description/order.
-        readQuery<UnitParent>('unit.parents', { slug }),
-        // Sub-units — exclude training courses (own table below).
-        readQuery<UnitSubUnit>('unit.subUnits', { slug }),
-        // Members — with rank (skip Menig baseline) + status + edge meta.
-        readQuery<UnitMember>('unit.members', { slug }),
-        // The members' incidents and operations within the unit's lifetime: an operation counts when its period
-        // overlaps it. An incident has a date, an operation startDate / endDate (#284).
-        readQuery<UnitEvent>('unit.events', { slug }),
-        // Training courses — Unit{type:"course"} children.
-        readQuery<UnitCourse>('unit.courses', { slug }),
-        // External refs — Sources REFERENCED_IN.
-        readQuery<UnitExternalRef>('unit.references', { slug }),
-        // Gallery — buckets: 0 own, 1 operations, 2 parent org, 3 incidents, 4 people.
-        readQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string; subjectType: string; sortKey: number }>('unit.gallery', { slug }),
-      ])
+    // The unit query decides whether the page exists; the rest may fail on their own (src/utils/settled.ts, #514).
+    const [
+      unitS, sectionS, legacyS,
+      parentS, subUnitS, memberS,
+      eventS, courseS, refS, galleryS,
+    ] = await Promise.allSettled([
+      readQuery<UnitNode>('unit.bySlug', { slug }),
+      // HAS_CONTENT sections — editor model, mirror of Org/Person.
+      readQuery<SectionRow>('unit.sections', { slug }),
+      // Legacy ABOUT descriptions — read-only stack from
+      // sanity-outline-migration. Future task: migrate to HAS_CONTENT.
+      readQuery<{ content: string | null; recordedDate: string | null; author: string | null; sourceRefs: string[] }>('unit.legacyDescriptions', { slug }),
+      // Parents — PART_OF edges with role/description/order.
+      readQuery<UnitParent>('unit.parents', { slug }),
+      // Sub-units — exclude training courses (own table below).
+      readQuery<UnitSubUnit>('unit.subUnits', { slug }),
+      // Members — with rank (skip Menig baseline) + status + edge meta.
+      readQuery<UnitMember>('unit.members', { slug }),
+      // The members' incidents and operations within the unit's lifetime: an operation counts when its period
+      // overlaps it. An incident has a date, an operation startDate / endDate (#284).
+      readQuery<UnitEvent>('unit.events', { slug }),
+      // Training courses — Unit{type:"course"} children.
+      readQuery<UnitCourse>('unit.courses', { slug }),
+      // External refs — Sources REFERENCED_IN.
+      readQuery<UnitExternalRef>('unit.references', { slug }),
+      // Gallery — buckets: 0 own, 1 operations, 2 parent org, 3 incidents, 4 people.
+      readQuery<{ url: string; caption: string | null; subjectName: string; subjectSlug: string; subjectType: string; sortKey: number }>('unit.gallery', { slug }),
+    ])
+    const unitRows = core(unitS)
+    const failed: string[] = []
+    const part = partsOf(failed)
 
-      unit.value         = unitRows[0] ?? null
-      parents.value      = parentRows
-      subUnits.value     = subUnitRows
-      members.value      = memberRows
-      events.value       = eventRows
-      courses.value      = courseRows
-      externalRefs.value = refRows
+    parents.value      = part('overordnede avdelinger', parentS, [])
+    subUnits.value     = part('underavdelinger', subUnitS, [])
+    members.value      = part('medlemmer', memberS, [])
+    events.value       = part('hendelser', eventS, [])
+    courses.value      = part('kurs', courseS, [])
+    externalRefs.value = part('lenker', refS, [])
 
-      const seen = new Set<string>()
-      galleryImages.value = galleryRows
-        .filter(r => !seen.has(r.url) && seen.add(r.url))
-        .map(r => ({
-          url:         r.url,
-          caption:     r.caption,
-          subjectName: r.subjectName,
-          subjectSlug: r.subjectSlug,
-          subjectType: r.subjectType as SlideImage['subjectType'],
-        }))
+    const seen = new Set<string>()
+    galleryImages.value = part('galleri', galleryS, [])
+      .filter(r => !seen.has(r.url) && seen.add(r.url))
+      .map(r => ({
+        url:         r.url,
+        caption:     r.caption,
+        subjectName: r.subjectName,
+        subjectSlug: r.subjectSlug,
+        subjectType: r.subjectType as SlideImage['subjectType'],
+      }))
 
-      savedSections.value      = sectionRows.map(rowToSection)
-      legacyDescriptions.value = legacyRows
-    } catch (err) {
-      console.error('[useUnitData] load failed:', err)
-      unit.value = null
-    }
+    savedSections.value      = part('beskrivelse', sectionS, []).map(rowToSection)
+    legacyDescriptions.value = part('beskrivelse (arkiv)', legacyS, [])
+    failedParts.value        = failed
+    unit.value               = unitRows[0] ?? null
   }
 
   return {
     // Refs
     unit,
     savedSections,
+    failedParts,
     legacyDescriptions,
     parents,
     subUnits,

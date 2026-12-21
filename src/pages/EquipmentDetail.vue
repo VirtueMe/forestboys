@@ -3,6 +3,7 @@
     :load="loadEquipment"
     :reset="resetEquipment"
     :not-found="!equipment"
+    :failed-parts="failedParts"
     not-found-text="Utstyr ikke funnet."
     page-class="equipment-detail"
   >
@@ -67,7 +68,7 @@ const { slug: equipmentSlug, isCreate, mode, pendingDescription, onCreated, clea
   useDetailCreateMode({ kind: 'equipment', pathPrefix: '/equipment' })
 
 const {
-  equipment, savedSections, legacyDescriptions, externalRefs, paired,
+  equipment, savedSections, legacyDescriptions, externalRefs, paired, failedParts,
   loadEquipment, resetEquipment,
 } = inject(EquipmentDataKey, () => useEquipmentData(), true)
 
