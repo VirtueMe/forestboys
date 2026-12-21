@@ -129,12 +129,13 @@ const KIND_RE = /^[A-Za-z]{1,40}$/
 /** A real calendar day: the right shape, and one that survives a round trip (2026-02-30 does not). */
 export const isDay = (s: string): boolean => DAY_RE.test(s) && addDays(s, 0) === s
 
-/** The query string of the report, or the reason it is refused. No `from` means yesterday, no `days` means one. */
+/** The query string of the report, or the reason it is refused. No `from` means yesterday, no `days` means one; a day that is not over is refused. */
 export function parseParams(q: URLSearchParams, now: Date = new Date()): { ok: true; params: Params } | { ok: false; error: string } {
   const from = q.get('from') || yesterday(now)
   if (!isDay(from)) return { ok: false, error: 'from must be a day, YYYY-MM-DD' }
   const days = q.has('days') ? Number(q.get('days')) : 1
   if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) return { ok: false, error: `days must be 1 to ${MAX_DAYS}` }
+  if (addDays(from, days - 1) > yesterday(now)) return { ok: false, error: 'the last day must be yesterday or earlier' }
   const params: Params = { from, days }
   const kind = q.get('kind'), action = q.get('action'), actor = q.get('actor'), via = q.get('via')
   if (kind) { if (!KIND_RE.test(kind)) return { ok: false, error: 'kind is not a kind' }; params.kind = kind }
@@ -153,20 +154,12 @@ export function parseParams(q: URLSearchParams, now: Date = new Date()): { ok: t
   return { ok: true, params }
 }
 
-export function applyFilters(rows: readonly ChangeRow[], f: Filters): ChangeRow[] {
-  return rows.filter(r =>
-    (!f.kind   || r.kind === f.kind) &&
-    (!f.action || r.action === f.action) &&
-    (!f.actor  || r.actor === f.actor) &&
-    (!f.via    || r.via === f.via))
-}
-
-/** What the filters can be set to: the kinds and people in the range, whatever is filtered now, so a filter never hides its own alternatives. */
+/** What the filters can be set to: the kinds, people and channels that have a change in the range, whatever is filtered now. */
 export interface Facets { kinds: string[]; actors: { id: string; name: string }[]; vias: string[] }
 
-export function facets(rows: readonly ChangeRow[]): Facets {
+export function facetsOf(rows: readonly Pick<ChangeRow, 'kind' | 'actor' | 'actorName' | 'via'>[]): Facets {
   const actors = new Map<string, string>()
-  for (const r of rows) if (!actors.has(r.actor) || !actors.get(r.actor)) actors.set(r.actor, r.actorName || r.actor)
+  for (const r of rows) if (!actors.get(r.actor)) actors.set(r.actor, r.actorName || r.actor)
   return {
     kinds:  [...new Set(rows.map(r => r.kind))].sort(),
     actors: [...actors].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),

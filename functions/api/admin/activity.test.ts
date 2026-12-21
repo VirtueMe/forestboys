@@ -35,6 +35,12 @@ describe('GET /api/admin/activity', () => {
     expect(vi.mocked(loadActivity).mock.calls[0][1]).toEqual({ from: '2026-05-04', days: 7, kind: 'Person', via: 'bundle' })
   })
 
+  it('refuses a day that is not over, the way a hand-typed address could ask for one', async () => {
+    const tomorrow = new Date(Date.now() + 36 * 3_600_000).toISOString().slice(0, 10)
+    expect((await get(`?from=${tomorrow}`)).status).toBe(400)
+    expect(loadActivity).not.toHaveBeenCalled()
+  })
+
   it('answers 502 when the graph fails', async () => {
     vi.mocked(loadActivity).mockRejectedValue(new Error('down'))
     expect((await get()).status).toBe(502)

@@ -56,7 +56,7 @@
     <div v-else-if="error" class="status error" role="alert">{{ error }}</div>
     <template v-else-if="data">
       <p v-if="data.truncated" class="notice" role="status">
-        Perioden har flere enn {{ MAX_ROWS }} endringer. Tallene bygger på de {{ MAX_ROWS }} nyeste; velg en kortere periode eller et filter.
+        Det er flere enn {{ data.limits.maxRows }} endringer med dette valget. Tallene bygger på de {{ data.limits.maxRows }} nyeste; velg en kortere periode eller et filter.
       </p>
 
       <section aria-labelledby="counts-h">
@@ -75,10 +75,10 @@
             <tbody>
               <tr v-for="row in tableRows" :key="row.key">
                 <th scope="row">
-                  <button type="button" class="link" @click="drill(row.key, null)">{{ row.label }}</button>
+                  <button type="button" class="link" @click="drill(row.open, null)">{{ row.label }}</button>
                 </th>
                 <td v-for="a in ACTIONS" :key="a" class="num">
-                  <button v-if="row.tally[a].changes" type="button" class="count" :aria-label="countLabel(row.label, a, row.tally[a])" @click="drill(row.key, a)">
+                  <button v-if="row.tally[a].changes" type="button" class="count" :aria-label="countLabel(row.label, a, row.tally[a])" @click="drill(row.open, a)">
                     <span class="count-n">{{ row.tally[a].changes }}</span>
                     <span v-if="row.tally[a].entities !== row.tally[a].changes" class="count-sub">{{ pages(row.tally[a].entities) }}</span>
                   </button>
@@ -93,7 +93,7 @@
               <tr>
                 <th scope="row">Sum</th>
                 <td v-for="a in ACTIONS" :key="a" class="num">
-                  <button v-if="data.summary.total[a].changes" type="button" class="count" :aria-label="countLabel('Alle', a, data.summary.total[a])" @click="drill(null, a)">
+                  <button v-if="data.summary.total[a].changes" type="button" class="count" :aria-label="countLabel('Alle', a, data.summary.total[a])" @click="drill(sumOpen, a)">
                     <span class="count-n">{{ data.summary.total[a].changes }}</span>
                     <span v-if="data.summary.total[a].entities !== data.summary.total[a].changes" class="count-sub">{{ pages(data.summary.total[a].entities) }}</span>
                   </button>
@@ -111,7 +111,7 @@
         <ul v-else class="list">
           <li v-for="e in data.entities" :key="`${e.at}:${e.entityId}:${e.action}`" class="row">
             <div class="row-head">
-              <RouterLink v-if="e.path" :to="e.path" class="row-title">{{ e.title ?? e.entityId }}</RouterLink>
+              <RouterLink v-if="pathOf(e)" :to="pathOf(e)!" class="row-title">{{ e.title ?? e.entityId }}</RouterLink>
               <span v-else class="row-title">{{ e.title ?? e.entityId }}</span>
               <span class="row-kind">{{ kindLabel(e.kind) }}</span>
               <span class="badge" :class="{ 'badge-deleted': e.action === 'deleted' }">{{ ACTION_LABEL[e.action] }}</span>
@@ -126,7 +126,7 @@
             <div v-if="e.summary?.length" class="row-summary">{{ e.summary.join(', ') }}</div>
           </li>
         </ul>
-        <p v-if="data.listTruncated" class="notice" role="status">Viser de {{ LIST_MAX }} nyeste. Velg et filter eller en kortere periode for å se resten.</p>
+        <p v-if="data.listTruncated" class="notice" role="status">Viser de {{ data.limits.listMax }} nyeste. Velg et filter eller en kortere periode for å se resten.</p>
       </section>
     </template>
   </div>
@@ -137,6 +137,7 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { authFetch } from '@/composables/useAuth.ts'
 import { addDays } from '@/utils/days.ts'
+import { KIND_ROUTES } from '@/utils/slugResolver.ts'
 
 type Action = 'created' | 'edited' | 'deleted'
 interface Count { changes: number; entities: number }
@@ -144,18 +145,19 @@ type Tally = Record<Action, Count>
 
 interface EntityRow {
   at: string; entityId: string; kind: string; action: Action; actor: string; actorName?: string | null
-  via: string; summary?: string[]; slug: string; title: string | null; path: string | null; gone: boolean
+  via: string; summary?: string[]; slug: string; title: string | null; gone: boolean
 }
 interface Activity {
   from: string; latest: string; days: string[]
   summary: { byKind: { kind: string; tally: Tally }[]; byDay: { day: string; tally: Tally }[]; total: Tally }
   facets: { kinds: string[]; actors: { id: string; name: string }[]; vias: string[] }
+  limits: { maxRows: number; listMax: number }
   entities: EntityRow[]; truncated: boolean; listTruncated: boolean
 }
 
-// Mirrors functions/_lib/activity-query.ts; the server says when it has cut, these are only for the sentence.
-const MAX_ROWS = 5000
-const LIST_MAX = 500
+/** Where a page is shown. The units are at `/district/`; that is the router's, and not (yet) in the map the link check and the renames use. */
+const ROUTES: Record<string, string> = { ...KIND_ROUTES, Unit: '/district/' }
+const pathOf = (e: EntityRow): string | null => (!e.gone && ROUTES[e.kind] ? ROUTES[e.kind] + encodeURIComponent(e.slug) : null)
 
 const ACTIONS: Action[] = ['created', 'edited', 'deleted']
 const ACTION_LABEL: Record<Action, string> = { created: 'Opprettet', edited: 'Endret', deleted: 'Slettet' }
@@ -195,6 +197,7 @@ async function load() {
     const res = await authFetch(`/api/admin/activity?${params}`)
     const body = await res.json() as Activity & { error?: string }
     if (mine !== request) return
+    if (res.status === 400) { error.value = 'Adressen ber om en periode eller et filter som ikke finnes. En periode må slutte i går eller tidligere.'; return }
     if (!res.ok) { error.value = body.error ?? `HTTP ${res.status}`; return }
     error.value = null
     data.value = body
@@ -218,7 +221,12 @@ const atLatest = computed(() => !!data.value && lastDay.value >= data.value.late
 const isYesterday = computed(() => !q('from') && days.value === 1)
 const isWeek      = computed(() => !!data.value && days.value === 7 && lastDay.value === data.value.latest)
 
-const shift = (dir: -1 | 1) => data.value && go({ from: addDays(data.value.from, dir * days.value) })
+/** One period back or forward. Forward stops where the period ends yesterday: a day that is not over is not in the report. */
+function shift(dir: -1 | 1) {
+  if (!data.value) return
+  const to = addDays(data.value.from, dir * days.value)
+  go({ from: addDays(to, days.value - 1) > data.value.latest ? addDays(data.value.latest, 1 - days.value) : to })
+}
 const presetYesterday = () => go({ from: undefined, days: undefined, by: undefined })
 const presetWeek = () => data.value && go({ from: addDays(data.value.latest, -6), days: '7', by: 'day' })
 
@@ -227,29 +235,27 @@ function setFilter(key: 'kind' | 'action' | 'actor' | 'via', e: Event) {
 }
 const clearFilters = () => go({ kind: undefined, action: undefined, actor: undefined, via: undefined })
 
-/** A number or a row name opens what is behind it: from a type, the week per day; from a day, that day per type. */
-function drill(key: string | null, action: Action | null) {
-  if (by.value === 'kind') {
-    const week = days.value === 1 && data.value ? { from: addDays(data.value.from, -6), days: '7' } : {}
-    go({ kind: key ?? (q('kind') || undefined), action: action ?? undefined, by: 'day', ...week })
-  } else if (key) {
-    go({ from: key, days: '1', by: 'kind', action: action ?? undefined })
-  } else {
-    go({ action: action ?? undefined })
-  }
-}
+/** A number or a row name opens what is behind it: the row says where (`open`), the number says which action. */
+const drill = (open: Record<string, string | undefined>, action: Action | null) => go({ ...open, action: action ?? undefined })
+
+/** From a single day, the week ending on it; from a longer period, the same days. */
+const weekOf = () => (days.value === 1 && data.value ? { from: addDays(data.value.from, -6), days: '7' } : {})
 
 const facetKinds  = computed(() => data.value?.facets.kinds ?? [])
 const facetActors = computed(() => data.value?.facets.actors ?? [])
 const facetVias   = computed(() => data.value?.facets.vias ?? [])
 
-const tableRows = computed(() => {
+interface TableRow { key: string; label: string; tally: Tally; open: Record<string, string | undefined> }
+
+const tableRows = computed<TableRow[]>(() => {
   if (!data.value) return []
   const s = data.value.summary
   return by.value === 'kind'
-    ? s.byKind.map(r => ({ key: r.kind, label: kindLabel(r.kind), tally: r.tally }))
-    : s.byDay.map(r => ({ key: r.day, label: dayShort(r.day), tally: r.tally }))
+    ? s.byKind.map(r => ({ key: r.kind, label: kindLabel(r.kind), tally: r.tally, open: { kind: r.kind, by: 'day', ...weekOf() } }))
+    : s.byDay.map(r => ({ key: r.day, label: dayShort(r.day), tally: r.tally, open: { from: r.day, days: '1', by: 'kind' } }))
 })
+/** The sum row opens the week per day when the rows are types; per day it only narrows to the action, there is nowhere further to go. */
+const sumOpen = computed(() => (by.value === 'kind' ? { by: 'day', ...weekOf() } : {}))
 
 const countLabel = (row: string, a: Action, c: Count) =>
   `${ACTION_LABEL[a]}, ${row}: ${c.changes} ${c.changes === 1 ? 'endring' : 'endringer'}${c.entities !== c.changes ? ` på ${pages(c.entities)}` : ''}`
