@@ -8,6 +8,7 @@
  */
 
 import type { ChangeAction } from './entity-facade.ts'
+import { addDays } from '../../src/utils/days.ts'
 
 export const ZONE = 'Europe/Oslo'
 
@@ -21,11 +22,7 @@ export function osloDay(iso: string): string {
   return `${parts.year}-${parts.month}-${parts.day}`
 }
 
-/** `day` moved by `n` days (negative goes back). A calendar day has no zone, so this is plain date arithmetic. */
-export function addDays(day: string, n: number): string {
-  const [y, m, d] = day.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
-}
+export { addDays }
 
 /** Every day from `from`, `days` of them. */
 export function eachDay(from: string, days: number): string[] {
