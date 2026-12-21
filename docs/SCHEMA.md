@@ -941,6 +941,7 @@ No edges. A `Change` is not attached to the entity, so it survives a delete and 
 - **A rename splits the history.** `entityId` is the slug at the time, so the entries before a rename sit under the old slug. `SlugAlias` joins them when a page asks for the whole history.
 - **Outside the log:** Sources (keyed by `id`), pages and cards, roles, ranks (the rank edge is logged on the person), site settings, users, the import review item. The sync (`scripts/sync/`) writes with its own scripts and logs nothing.
 - **No backfill.** The log starts empty on the day it ships; nothing is reconstructed for older edits.
+- **The report** that reads the log, by Norwegian day, kind and action, is `docs/ACTIVITY.md` (#199).
 
 ---
 

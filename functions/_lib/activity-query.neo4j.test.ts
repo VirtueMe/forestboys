@@ -84,32 +84,53 @@ describe.skipIf(!ENABLED)('the activity report, against the local Neo4j', () => 
     expect(byActor.facets.kinds).toEqual(['Person', 'Unit'])
   })
 
-  it('names an entity that exists and links its page; one that is gone has only its id', async () => {
+  it('names an entity that exists; one that is gone has only its id', async () => {
     const a = await run({ from: '2001-03-24', days: 2 })
     const live = a.entities.find(e => e.slug === alive)!
-    expect(live).toMatchObject({ title: 'Berit Test', path: `/person/${alive}`, gone: false })
+    expect(live).toMatchObject({ title: 'Berit Test', slug: alive, gone: false })
     const week = await run({ from: '2001-03-26', days: 1 })
-    expect(week.entities.find(e => e.slug === gone)).toMatchObject({ title: null, path: null, gone: true })
+    expect(week.entities.find(e => e.slug === gone)).toMatchObject({ title: null, gone: true })
   })
 
   it('names a deleted entity from the trash', async () => {
     const meta = toMetadata({ kind: 'person', label: 'Person', slug: gone, at: '20010325T220000', name: 'Slettet Person', deletedAt: '2001-03-25T22:00:00.000Z', deletedBy: 'Test Editor', descriptions: 0, relations: 0, images: 0, crew: 0 })
     const bucket = { list: () => Promise.resolve({ objects: [{ customMetadata: meta }], truncated: false }) } as unknown as R2Bucket
     const day = await run({ from: '2001-03-26', days: 1 }, bucket)
-    expect(day.entities.find(e => e.slug === gone)).toMatchObject({ title: 'Slettet Person', path: null, gone: true })
+    expect(day.entities.find(e => e.slug === gone)).toMatchObject({ title: 'Slettet Person', gone: true })
     expect(day.entities.find(e => e.slug === gone2)).toMatchObject({ title: null, gone: true })
   })
 
-  it('stops reading at MAX_ROWS and lists at most LIST_MAX entities, and says so', async () => {
-    await q(`UNWIND range(1, $n) AS i
+  // A day with one more change than the counts can read. Seeded once, by whichever test needs it first.
+  let bulk: Promise<unknown> | null = null
+  const seedBulk = () => bulk ??= q(`UNWIND range(1, $n) AS i
              CREATE (:Change {id: $p + 'bulk' + i, at: '2001-05-02T10:00:00.000Z', entityId: 'Person:' + $p + 'bulk' + i, kind: 'Person',
                               action: 'edited', actor: $p + 'user', actorName: 'Test Editor', via: 'editor', summary: []})`,
-      { n: MAX_ROWS + 1, p: P })
+    { n: MAX_ROWS + 1, p: P })
+
+  it('stops reading at MAX_ROWS and lists at most LIST_MAX entities, and says so', async () => {
+    await seedBulk()
     const day = await run({ from: '2001-05-02', days: 1 })
     expect(day.truncated).toBe(true)
     expect(day.summary.total.edited.changes).toBe(MAX_ROWS)
     expect(day.entities).toHaveLength(LIST_MAX)
     expect(day.listTruncated).toBe(true)
+    expect(day.limits).toEqual({ maxRows: MAX_ROWS, listMax: LIST_MAX })
+  })
+
+  it('lets a filter get a busy day under the limit: the one older Unit change is cut without it and read with it', async () => {
+    await seedBulk()
+    await change('2001-05-02T08:00:00.000Z', `Unit:${P}old`, 'Unit', 'created')
+    const all = await run({ from: '2001-05-02', days: 1 })
+    expect(all.truncated).toBe(true)
+    expect(all.summary.total.created.changes).toBe(0)
+
+    const units = await run({ from: '2001-05-02', days: 1, kind: 'Unit' })
+    expect(units.truncated).toBe(false)
+    expect(units.summary.total.created.changes).toBe(1)
+    expect(units.entities.map(e => e.slug)).toEqual([`${P}old`])
+    // The choices do not depend on the filter, nor on the cut: the Unit is on the list in both.
+    expect(all.facets.kinds).toEqual(['Person', 'Unit'])
+    expect(units.facets.kinds).toEqual(['Person', 'Unit'])
   })
 
   it('leaves out a day nobody changed anything on', async () => {

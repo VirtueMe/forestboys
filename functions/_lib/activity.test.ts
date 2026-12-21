@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, applyFilters, dayRange, dayStart, eachDay, facets, osloDay, parseParams, summarize, tally, yesterday, type ChangeRow } from './activity.ts'
+import { addDays, dayRange, dayStart, eachDay, facetsOf, osloDay, parseParams, summarize, tally, yesterday, type ChangeRow } from './activity.ts'
 
 const row = (over: Partial<ChangeRow> = {}): ChangeRow => ({
   at: '2026-05-10T10:00:00.000Z', entityId: 'Person:a', kind: 'Person', action: 'edited', actor: 'github:1', via: 'editor', ...over,
@@ -123,20 +123,22 @@ describe('the request', () => {
 
   it.each([
     ['from=2026-02-30'], ['from=yesterday'], ['days=0'], ['days=32'], ['days=1.5'], ['days=x'],
-    ['action=removed'], ['via=sync'], ['kind=Person%20)%20DETACH'], [`actor=${'a'.repeat(101)}`],
+    ['from=2026-05-11'], ['from=2026-05-05&days=7'], ['action=removed'], ['via=sync'], ['kind=Person%20)%20DETACH'], [`actor=${'a'.repeat(101)}`],
   ])('refuses %s', s => {
     expect(parseParams(q(s), now).ok).toBe(false)
   })
 
-  it('filters rows, and lists the choices from all of them', () => {
-    const rows = [
-      row({ kind: 'Person', actor: 'a', actorName: 'Åse', via: 'editor', action: 'edited' }),
-      row({ kind: 'Unit', actor: 'b', actorName: null, via: 'bundle', action: 'created', entityId: 'Unit:u' }),
-    ]
-    expect(applyFilters(rows, { kind: 'Unit' })).toHaveLength(1)
-    expect(applyFilters(rows, { via: 'editor', action: 'edited' })).toHaveLength(1)
-    expect(applyFilters(rows, { actor: 'b', kind: 'Person' })).toHaveLength(0)
-    expect(facets(rows)).toEqual({
+  it('accepts the last day that is over, as one day or as the end of a week', () => {
+    expect(parseParams(q('from=2026-05-10'), now).ok).toBe(true)
+    expect(parseParams(q('from=2026-05-04&days=7'), now).ok).toBe(true)
+  })
+
+  it('lists the choices once per kind, person and channel, with a name for a person who has none', () => {
+    expect(facetsOf([
+      { kind: 'Person', actor: 'a', actorName: 'Åse', via: 'editor' },
+      { kind: 'Person', actor: 'a', actorName: 'Åse', via: 'bundle' },
+      { kind: 'Unit',   actor: 'b', actorName: null,  via: 'bundle' },
+    ])).toEqual({
       kinds: ['Person', 'Unit'], actors: [{ id: 'a', name: 'Åse' }, { id: 'b', name: 'b' }], vias: ['bundle', 'editor'],
     })
   })
