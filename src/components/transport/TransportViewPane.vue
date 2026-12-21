@@ -86,7 +86,7 @@
             <span class="ref-meta"><span class="ref-archive">arkiv</span></span>
           </a>
         </div>
-        <p v-else class="section-empty">Ingen lenker registrert ennå.</p>
+        <PartEmpty v-else part="lenker" text="Ingen lenker registrert ennå." />
       </div>
     </details>
   </div>
@@ -104,6 +104,7 @@
  * event and is edited on the event's page.
  */
 import { computed } from 'vue'
+import PartEmpty from '@/components/PartEmpty.vue'
 import EventList from '@/components/EventList.vue'
 import EventCrewList from '@/components/event/EventCrewList.vue'
 import { RouterLink } from 'vue-router'

@@ -17,7 +17,7 @@
         </span>
       </a>
     </div>
-    <p v-else class="section-empty">Ingen lenker registrert ennå.</p>
+    <PartEmpty v-else part="lenker" text="Ingen lenker registrert ennå." />
   </section>
 </template>
 
@@ -25,8 +25,10 @@
 /**
  * PersonExternalRefs — "Lenker" section: external Source nodes the
  * Person is REFERENCED_IN. Always renders the heading; shows an empty
- * note when the list is empty.
+ * note when the list is empty, or says it could not be loaded when it failed (PartEmpty, #514).
  */
+import PartEmpty from '@/components/PartEmpty.vue'
+
 export interface ExternalRef {
   id:       string
   title:    string | null

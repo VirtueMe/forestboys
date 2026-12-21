@@ -106,7 +106,7 @@
             </span>
           </a>
         </div>
-        <p v-else class="section-empty">Ingen lenker registrert ennå.</p>
+        <PartEmpty v-else part="lenker" text="Ingen lenker registrert ennå." />
       </div>
     </details>
   </div>
@@ -123,6 +123,7 @@
  * summary + body so the global section.section rule doesn't apply).
  */
 import { ref } from 'vue'
+import PartEmpty from '@/components/PartEmpty.vue'
 import RoleLabel from '@/components/role/RoleLabel.vue'
 import EventList from '@/components/EventList.vue'
 import type { EventListItem } from '@/utils/eventList.ts'
