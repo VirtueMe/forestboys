@@ -19,9 +19,11 @@ import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { planRename, renameSlug } from '~/_lib/slug-rename.ts'
+import { renameBlock } from '~/_lib/rename-block.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string
+  PROPOSALS?:     R2Bucket
 }
 
 interface Body {
@@ -71,8 +73,11 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params,
     const label    = current.kind === 'operation' ? 'Operation' : 'Incident'
     const renaming = body.slug !== undefined && body.slug !== slug
     if (renaming) {
+      if (!env.PROPOSALS) return json({ error: 'PROPOSALS R2 binding missing' }, 500)
       const plan = await planRename(env, { label, from: slug, to: body.slug! })
       if ('error' in plan) return json({ error: plan.error }, plan.status)
+      const blocked = await renameBlock(env.PROPOSALS, label, slug)
+      if (blocked) return json({ error: blocked }, 409)
     }
 
     const nameProp = current.kind === 'operation' ? 'codeName' : 'title'

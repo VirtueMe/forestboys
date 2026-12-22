@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 1, name: 'A', role: 'admin' })) }))
 vi.mock('~/_lib/neo4j.ts', () => ({ runCypher: vi.fn() }))
 vi.mock('~/_lib/slug-rename.ts', () => ({ planRename: vi.fn() }))
+vi.mock('~/_lib/rename-block.ts', () => ({ renameBlock: vi.fn(() => Promise.resolve(null)) }))
 
 const { runCypher } = await import('~/_lib/neo4j.ts')
 const { planRename } = await import('~/_lib/slug-rename.ts')
@@ -10,7 +11,7 @@ const { requireAdmin } = await import('~/_lib/require-admin.ts')
 const { onRequestPost } = await import('./rename-preview.ts')
 
 const call = (body: unknown, slug = 'old') => (onRequestPost as unknown as (c: unknown) => Promise<Response>)({
-  request: new Request('https://x.test', { method: 'POST', body: JSON.stringify(body) }), env: {}, params: { slug },
+  request: new Request('https://x.test', { method: 'POST', body: JSON.stringify(body) }), env: { PROPOSALS: {} }, params: { slug },
 })
 
 beforeEach(() => { vi.mocked(runCypher).mockReset(); vi.mocked(planRename).mockReset() })
@@ -25,7 +26,7 @@ describe('POST /api/admin/event/:slug/rename-preview', () => {
     const res = await call({ slug: 'new' })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true, from: 'old', to: 'new', descriptions: 2, links: 4, restoresAlias: false })
-    expect(planRename).toHaveBeenCalledWith({}, { label: 'Operation', from: 'old', to: 'new' })
+    expect(planRename).toHaveBeenCalledWith({ PROPOSALS: {} }, { label: 'Operation', from: 'old', to: 'new' })
     expect(vi.mocked(runCypher).mock.calls.every(c => c[3] === 'Read')).toBe(true)
   })
 
