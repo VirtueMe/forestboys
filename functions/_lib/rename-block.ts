@@ -11,8 +11,9 @@ import { bundleCounts } from '../../src/utils/bundleStatus.ts'
 import type { BundleManifest } from './bundle-validate.ts'
 
 /**
- * May this page be renamed? The one question every rename path asks: what would change, or why not (the slug, or something
- * open for the page). Writes nothing.
+ * May this page be renamed? The one question the editor's rename paths ask: what would change, or why not (the slug, or
+ * something open for the page). Writes nothing. Accepting a bundle that changes a slug (`_apply.ts`) does not ask it: it
+ * calls `renameSlug`, which checks the slug but not for another bundle that waits on the page.
  */
 export async function checkRename(env: Neo4jEnv, bucket: R2Bucket, req: RenameRequest): Promise<RenamePlan | RenameFailure> {
   const plan = await planRename(env, req)

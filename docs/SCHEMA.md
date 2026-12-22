@@ -578,6 +578,16 @@ The old slug of a renamed page (#96). A node of its own and not a property of th
 - Deleting the entity deletes its aliases.
 - The link checker treats a link to an alias as `fixable`, with the entity's current slug as the suggestion.
 
+**Renaming in the editor (#287).** An admin changes the slug of any page that has one. An event does it with its other
+fields (`PATCH /api/admin/event/<slug>`, `…/rename-preview`); every other kind has `PageSlugEditor` and
+`POST /api/admin/<kind>/<slug>/rename-preview` and `/rename`. All of them ask `checkRename`
+(`functions/_lib/rename-block.ts`) first, which refuses a slug that is taken and a page with something open: an undecided
+bundle that changes it, and for an outline a bot job or a bundle made from it, since those name pages by slug. A decided
+bundle keeps the old slug, so it no longer shows in the renamed page's proposal history. A unit's address is
+`/district/<slug>`; it shares slugs with organizations (`raf`), so a link that names no kind goes to the other page.
+
+Until the cutover Sanity is the master: a rename here can be written over by a later sync.
+
 ---
 
 ### Name
