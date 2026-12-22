@@ -20,6 +20,13 @@ bucket_name = "milorg-images"
 binding = "PROPOSALS"
 bucket_name = "milorg-proposals"
 
+# The working copies of saved, unpublished edits (#521). Its own bucket, apart from the bundles. Create it before the first
+# deployment that binds it, `npx wrangler r2 bucket create milorg-working`: Production and Preview share it, and a binding
+# to a bucket that does not exist fails the deployment.
+[[r2_buckets]]
+binding = "WORKING"
+bucket_name = "milorg-working"
+
 # The worker that makes the WebP sizes of an uploaded photo (#410): it holds the Cloudflare Images binding, which Pages
 # cannot have («Configuration file for Pages projects does not support "images"»). The worker lives in workers/image-maker
 # and has to exist first: `npm run deploy:images`. A binding to a worker that does not exist can fail the whole deployment.
