@@ -4,7 +4,8 @@
  *
  * The body lists person slugs. The save is a difference (`saveEdgeSet`): a person still
  * in the list keeps their edge, new ones get `state: 'verified', sourceRef: 'admin-edit'`,
- * the rest go. The Sanity outline sync only adds MENTIONS, so it never undoes a removal.
+ * the rest go.
+ * Until cutover the Sanity outline sync makes the mentions of Sanity's people Sanity's again (#548); mentions of others stay.
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'

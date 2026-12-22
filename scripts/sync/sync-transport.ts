@@ -3,20 +3,13 @@
  * The rules, and the hash check that decides what is written, are in
  * scripts/lib/transport-sync.ts and docs/SANITY-SYNC.md.
  *
- * Per field, against its `<field>_sha` stamp:
- *   clean       → Sanity's value is applied (tidied); the stamp moves
- *   already     → the stamp moves; the value is rewritten only to tidy its whitespace
- *   kept        → the graph edit stays; the stamp moves
- *   conflict    → left alone, listed (Sanity changed and the graph value was edited)
- *   review      → left alone, listed (no stamp, Sanity changed since the import);
- *                 `--accept-review=<slug>,…` applies Sanity's value for the named transports
- * Graph edits are never overwritten. New transports (a Sanity document with no node) are
- * created with the import's rule, tidied, and stamped. Nodes with no Sanity document are
+ * Sanity is master: a field where the graph differs is overwritten, an editor's change too (#548). New transports (a Sanity
+ * document with no node) are created with the import's rule, tidied, and stamped. Nodes with no Sanity document are
  * listed, not touched.
  *
  * Before writing, the nodes it will change are saved to data/sanity-delta/transport-before-<time>.json.
  *
- * Usage: node scripts/sync/sync-transport.ts [--write] [--accept-review=<slug>,…]
+ * Usage: node scripts/sync/sync-transport.ts [--production] [--write]
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'
@@ -34,9 +27,6 @@ import { tombstonedIds } from '../lib/tombstones.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
-const acceptReview = new Set(
-  (process.argv.find(a => a.startsWith('--accept-review='))?.slice('--accept-review='.length) ?? '')
-    .split(',').map(x => x.trim()).filter(Boolean))
 const BATCH = 100
 const OUT = resolve(process.cwd(), 'data', 'sanity-delta')
 
@@ -51,29 +41,24 @@ interface Row {
   dropUnit: boolean
   /** The gallery to write, when the gallery is taken from Sanity. */
   gallery: ImageSource[] | null
-  /** null while a field is held for review: sanityUpdatedAt must not move past it. */
-  at: string | null
+  at: string
 }
 
 function planTransport(g: GraphTransport, s: Doc, verdicts: FieldVerdict[], held: string[]): Row | null {
   const props: Record<string, string | null> = {}
   const taken: TransportFieldName[] = []
-  let dropUnit = false, reviewHeld = false, gallery: ImageSource[] | null = null
+  let dropUnit = false, gallery: ImageSource[] | null = null
   for (const { field, verdict } of verdicts) {
-    const accepted = verdict === 'review' && acceptReview.has(g.slug)
-    if (verdict === 'conflict') { held.push(`${g.slug}: ${field} (conflict)`); continue }
-    if (verdict === 'review' && !accepted) { held.push(`${g.slug}: ${field} (review)`); reviewHeld = true; continue }
     // An empty name would blank the node's title: never taken from Sanity.
-    if (field === 'name' && !sanityField(s, 'name')) { held.push(`${g.slug}: name (empty in Sanity)`); reviewHeld = true; continue }
+    if (field === 'name' && !sanityField(s, 'name')) { held.push(`${g.slug}: name (empty in Sanity)`); continue }
     taken.push(field)
-    if (verdict === 'kept') continue
     if (field === 'gallery') { if (verdict === 'clean') gallery = sanityImages(s); continue }
     if (verdict === 'already' && !needsTidy(g, field)) continue
     Object.assign(props, propsFor(s, field))
     if (field === 'unit') dropUnit = true
   }
   if (!taken.length) return null
-  return { id: g.sanityId, slug: g.slug, props, stamps: stampsFor(s, taken), dropUnit, gallery, at: reviewHeld ? null : s._updatedAt }
+  return { id: g.sanityId, slug: g.slug, props, stamps: stampsFor(s, taken), dropUnit, gallery, at: s._updatedAt }
 }
 
 async function main() {
@@ -89,7 +74,7 @@ async function main() {
     }))
     const sanity = new Map(docs.map(d => [d._id, d]))
 
-    // Changed in Sanity (or not stamped yet).
+    // Where the graph differs from Sanity, or the stamp is behind.
     const count: Record<string, Record<TransportVerdict, number>> = {}
     const held: string[] = []
     const rows: Row[] = []
@@ -97,15 +82,10 @@ async function main() {
       const s = sanity.get(g.sanityId)
       if (!s) continue
       const verdicts = classifyTransport(g, s)
-      for (const v of verdicts) (count[v.field] ??= { clean: 0, already: 0, conflict: 0, kept: 0, review: 0 })[v.verdict]++
+      for (const v of verdicts) (count[v.field] ??= { clean: 0, already: 0 })[v.verdict]++
       const row = planTransport(g, s, verdicts, held)
       if (row) rows.push(row)
     }
-    for (const slug of acceptReview) {
-      const g = [...graph.values()].find(x => x.slug === slug)
-      if (!g || !classifyTransport(g, sanity.get(g.sanityId)!).some(v => v.verdict === 'review')) errors.push(`--accept-review: ${slug} has no review fields`)
-    }
-
     // New in Sanity.
     const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
     const created = docs.filter(d => !graph.has(d._id) && !dead.has(d._id))

@@ -36,10 +36,13 @@ import { dirname, resolve } from 'node:path'
 import neo4j from 'neo4j-driver'
 import { loadEnv } from '../lib/env.ts'
 import { neo4jDriver } from '../lib/person-sync.ts'
-import { EVENT_BASELINE, fetchSanityEvents } from '../lib/event-sync.ts'
+import { fetchSanityEvents } from '../lib/event-sync.ts'
 import { SINGLE, PARTICIPANT_EDGE, loadLookups, planEvent, slugOf } from '../lib/event-rule.ts'
 import { DROP_STRAY_CREW } from '../../functions/_lib/event-crew-cypher.ts'
 loadEnv()
+
+/** Where the events taken in are kept, as the record of this re-import. */
+const EVENT_BASELINE = 'data/sanity-baseline-2026-10/sanity-event.json'
 
 const write = process.argv.includes('--write')
 const CHUNK = 200

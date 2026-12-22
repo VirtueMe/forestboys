@@ -1,6 +1,5 @@
 /**
- * The outline sync's writes against the local Neo4j (#301): a node made with its Description, mentions added and none
- * removed, a gallery replaced without touching what an editor added. Opt in with `npm run test:neo4j`.
+ * The outline sync's writes against the local Neo4j (#301): a node made with its Description, mentions made Sanity's, a gallery replaced without touching what an editor added. Opt in with `npm run test:neo4j`.
  *
  * Safe by construction: localhost only, every node has a slug or id starting `zz-test-<run>-` (the Description's id holds it
  * after `desc:Outline:`), and everything made is removed afterwards, and what a crashed run left is removed first.
@@ -34,6 +33,7 @@ describe.skipIf(!ENABLED)('outline sync writes, against the local Neo4j', () => 
       CREATE (o)-[:HAS_IMAGE {order: 1}]->(:Source {id: $p + 'img-a', url: $cdn + 'a.png', type: 'photograph'})
       CREATE (o)-[:HAS_IMAGE {order: 2, isHero: true}]->(:Source {id: $p + 'img-b', url: $cdn + 'b.png', type: 'photograph'})
       CREATE (o)-[:HAS_IMAGE {order: 3}]->(:Source {id: $p + 'own', url: 'https://example.org/own.jpg', type: 'photograph'})
+      CREATE (o)-[:MENTIONS]->(:Person {slug: $p + 'local'})
       CREATE (:Person {slug: $p + 'p1', sanityId: $p + 'p1'})`, { p: P, cdn: CDN })
   })
   afterAll(async () => { await cleanup(); await driver.close() })
@@ -45,14 +45,14 @@ describe.skipIf(!ENABLED)('outline sync writes, against the local Neo4j', () => 
     expect(row.canonicalName).toBe('Gammel')
   })
 
-  it('applies a title and stamps, adds a mention and removes none', async () => {
+  it('applies a title and stamps, and makes the mentions of Sanity\'s people Sanity\'s', async () => {
     const [{ n: a }] = await run(APPLY_QUERY, { rows: [{ id: `${P}oid`, props: { canonicalName: 'Ny' }, stamps: { title_sha: 'x' } }] })
     expect(n(a)).toBe(1)
     const [{ n: b }] = await run(MENTIONS_QUERY, { rows: [{ id: `${P}oid`, people: [`${P}p1`, `${P}missing`] }] })
     expect(n(b)).toBe(1)
-    const [o] = await run(`MATCH (o:Outline {sanityId: $id}) RETURN o.canonicalName AS name, o.title_sha AS sha, [(o)-[:MENTIONS]->(p) | p.sanityId] AS m`, { id: `${P}oid` })
+    const [o] = await run(`MATCH (o:Outline {sanityId: $id}) RETURN o.canonicalName AS name, o.title_sha AS sha, [(o)-[:MENTIONS]->(p) | p.slug] AS m`, { id: `${P}oid` })
     expect(o).toMatchObject({ name: 'Ny', sha: 'x' })
-    expect([...(o.m as string[])].sort()).toEqual([`${P}extra`, `${P}p1`])
+    expect([...(o.m as string[])].sort()).toEqual([`${P}local`, `${P}p1`])   // a person Sanity does not hold stays
   })
 
   it('replaces the Sanity images by Sanity\'s gallery and leaves an editor\'s image and settings alone', async () => {

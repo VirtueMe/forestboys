@@ -1,7 +1,7 @@
 /**
  * Sanity → graph sync of a place's own fields, for locations (#296) and stations (#297), parts of #155. The same field-level
  * form as the transport sync (#112, scripts/lib/transport-sync.ts): a stamp per field on the node (`<field>_sha`, the hash
- * of the Sanity value last taken in), and a graph edit is never overwritten. docs/SANITY-SYNC.md («Locations and stations»).
+ * of the Sanity value last taken in). docs/SANITY-SYNC.md («Locations and stations»).
  *
  * Where the graph keeps each field:
  *   name         canonicalName                                       (Sanity `title`)
@@ -13,24 +13,13 @@
  * Values are compared in one form: names and types whitespace-tidied (src/utils/tidyText.ts: the graph has `"Airfield "`),
  * coordinates as `lat,lng` to 6 decimals (Sanity's `alt` is not kept), a gallery as its image assets in order.
  *
- * Per field, against its stamp:
- *   unchanged  Sanity still holds what the stamp says: nothing
- *   clean      Sanity changed, the graph still holds the stamped value: apply
- *   already    Sanity changed (or there is no stamp yet) and the graph already holds the new value: the stamp moves; a
- *              name or type is rewritten only to tidy it
- *   conflict   Sanity changed and the graph value was edited: left alone, listed
- *   kept       no stamp, Sanity unchanged since the import, the graph differs: the graph edit stays, the stamp moves
- *   review     no stamp, Sanity changed since the import, the graph differs: no baseline to tell who edited, so left
- *              alone, listed (`--accept-review=<slug>,…` applies Sanity's)
- *
- * With no stamp, the baseline export (scripts/lib/baseline.ts) is the baseline where it is the version the graph was
- * imported from (same `_updatedAt` as the node's `sanityUpdatedAt`): a graph still holding its value was not edited, so
- * Sanity's change is clean; a graph holding something else was edited too, so it is a conflict. The file is local; once
- * a field is stamped, the stamp is its baseline.
+ * Sanity is master until the cutover (#548): a graph value that differs is overwritten, whether Sanity changed or not.
+ *   clean      the graph differs from Sanity: Sanity's value is written
+ *   already    the graph holds it and the stamp does not say so: the stamp moves; a name or type is rewritten to tidy it
  */
 
 import { API, sha, type Doc } from './person-sync.ts'
-import { imageSources, sanMigRef, type ImageSource } from './person-rule.ts'
+import { imageSources, isTakableSlug, sanMigRef, type ImageSource } from './person-rule.ts'
 import { tidyText } from '../../src/utils/tidyText.ts'
 import { isSanityImage } from './sanity-image.ts'
 
@@ -62,7 +51,7 @@ export interface GraphPlace {
   stamps:          Partial<Record<`${PlaceFieldName}_sha`, string | null>>
 }
 
-export type PlaceVerdict = 'clean' | 'already' | 'conflict' | 'kept' | 'review'
+export type PlaceVerdict = 'clean' | 'already'
 export interface FieldVerdict { field: PlaceFieldName; verdict: PlaceVerdict }
 
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6
@@ -96,31 +85,17 @@ export function graphValue(g: GraphPlace, f: PlaceFieldName): string {
     case 'coordinates': return coordinatesKey(g.lat, g.lng)
     case 'type':        return tidyText(g.type) ?? ''
     case 'gallery':     return g.imageRefs.join(' ')
-    case 'slug':        return g.slug
+    case 'slug':        return g.slug.trim()   // a stray blank is no rename
   }
 }
 
-/** The fields of one place that need a decision or a stamp. A field Sanity has not changed is left out. */
-export function classifyPlace(kind: PlaceKind, g: GraphPlace, s: Doc, baseline?: Doc): FieldVerdict[] {
+/** The fields of one place that need a write or a stamp. */
+export function classifyPlace(kind: PlaceKind, g: GraphPlace, s: Doc): FieldVerdict[] {
   const out: FieldVerdict[] = []
-  const sanityUnchanged = s._updatedAt === g.sanityUpdatedAt
-  const base = baseline && baseline._updatedAt === g.sanityUpdatedAt ? baseline : undefined
   for (const field of kind.fields) {
-    const now = sanityValue(s, field), graph = graphValue(g, field)
-    const stamp = g.stamps[`${field}_sha`]
-    const push = (verdict: PlaceVerdict) => out.push({ field, verdict })
-
-    if (stamp) {
-      if (sha(now) === stamp) continue
-      if (graph === now) push('already')
-      else if (sha(graph) === stamp) push('clean')
-      else push('conflict')
-      continue
-    }
-    if (graph === now) push('already')
-    else if (sanityUnchanged) push('kept')
-    else if (base) push(graph === sanityValue(base, field) ? 'clean' : 'conflict')
-    else push('review')
+    const now = sanityValue(s, field)
+    if (graphValue(g, field) !== now) out.push({ field, verdict: 'clean' })
+    else if (g.stamps[`${field}_sha`] !== sha(now)) out.push({ field, verdict: 'already' })
   }
   return out
 }
@@ -167,8 +142,7 @@ export interface PlaceRow {
   slug:   string
   props:  Record<string, string | number | null>
   stamps: Record<string, string>
-  /** null while a field is held for review: sanityUpdatedAt must not move past it. */
-  at:     string | null
+  at:     string
 }
 export interface PlaceRename { id: string; from: string; to: string }
 export interface PlaceGalleryRow { id: string; images: ImageSource[] }
@@ -184,21 +158,18 @@ export interface PlacePlan {
 export function planPlace(kind: PlaceKind, g: GraphPlace, s: Doc, verdicts: FieldVerdict[], plan: PlacePlan): void {
   const props: Record<string, string | number | null> = {}
   const taken: PlaceFieldName[] = []
-  let reviewHeld = false
   for (const { field, verdict } of verdicts) {
-    if (verdict === 'conflict') { plan.held.push(`${g.slug}: ${field} (conflict)`); continue }
-    if (verdict === 'review') { plan.held.push(`${g.slug}: ${field} (review)`); reviewHeld = true; continue }
     // An empty name in Sanity would blank the page's title: never taken.
-    if (field === 'name' && !sanityValue(s, 'name')) { plan.held.push(`${g.slug}: name (empty in Sanity)`); reviewHeld = true; continue }
+    if (field === 'name' && !sanityValue(s, 'name')) { plan.held.push(`${g.slug}: name (empty in Sanity)`); continue }
+    if (field === 'slug' && verdict === 'clean' && !isTakableSlug(sanitySlug(s))) { plan.held.push(`${g.slug}: slug «${sanitySlug(s)}» (empty or malformed in Sanity)`); continue }
     taken.push(field)
-    if (verdict === 'kept') continue
     if (field === 'gallery') { if (verdict === 'clean') plan.galleries.push({ id: g.sanityId, images: sanityImages(s) }); continue }
     if (field === 'slug') { if (verdict === 'clean') plan.renames.push({ id: g.sanityId, from: g.slug, to: sanitySlug(s) }); continue }
     if (verdict === 'already' && !needsTidy(g, field)) continue
     Object.assign(props, propsFor(kind, s, field))
   }
   if (!taken.length) return
-  plan.rows.push({ id: g.sanityId, slug: g.slug, props, stamps: stampsFor(kind, s, taken), at: reviewHeld ? null : s._updatedAt })
+  plan.rows.push({ id: g.sanityId, slug: g.slug, props, stamps: stampsFor(kind, s, taken), at: s._updatedAt })
 }
 
 /** The properties of a place new in Sanity: the import's rule, tidied, with stamps. Its gallery is written as for an edit. */
@@ -244,14 +215,11 @@ export const graphQuery = (kind: PlaceKind) => `
 /** Every slug of the kind, nodes from Sanity or not, to keep a new or renamed slug from taking one that is used. */
 export const slugsQuery = (kind: PlaceKind) => `MATCH (n:\`${kind.label}\`) RETURN n.slug AS slug, n.sanityId AS sanityId`
 
-/**
- * Apply one batch of properties and stamps. `at` is null while a field is held for review: sanityUpdatedAt is what tells a
- * stamp-less field that Sanity changed since the import, so it must not move past it.
- */
+/** Apply one batch of properties and stamps. */
 export const applyQuery = (kind: PlaceKind) => `
   UNWIND $rows AS row
   MATCH (n:\`${kind.label}\` {sanityId: row.id})
-  SET n += row.props, n += row.stamps, n.sanityUpdatedAt = coalesce(row.at, n.sanityUpdatedAt)
+  SET n += row.props, n += row.stamps, n.sanityUpdatedAt = row.at
   RETURN count(n) AS n`
 
 export const createQuery = (kind: PlaceKind) => `

@@ -2,20 +2,14 @@
  * Apply the Sanity → graph sync of organizations and districts (#300, part of #156). The rules, and the hash check that
  * decides what is written, are in scripts/lib/org-sync.ts and docs/SANITY-SYNC.md («Organizations and districts»).
  *
- * Per field, against its `<field>_sha` stamp:
- *   clean       → Sanity's value is applied; the stamp moves
- *   already     → only the stamp moves
- *   kept        → the graph edit stays; the stamp moves
- *   conflict    → left alone, listed (Sanity changed and the graph value was edited)
- *   review      → left alone, listed (no stamp, Sanity changed since the import);
- *                 `--accept-review=<slug>,…` applies Sanity's value for the named nodes
- * Graph edits are never overwritten. A document new in Sanity gets a node by the import's rule (an organization with
+ * Sanity is master: a field where the graph differs is overwritten, an editor's change too (#548).
+ * A document new in Sanity gets a node by the import's rule (an organization with
  * the `NN-` sort prefix split off, a district as a Unit of type district). The slug is not changed by a rename. Nodes with
  * no Sanity document are listed, not touched; Sanity documents in LEFT_TO_JAN are listed, not brought in.
  *
  * Before writing, the nodes it will change are saved to data/sanity-delta/<type>-before-<time>.json.
  *
- * Usage: node scripts/sync/sync-org.ts --type=organization|district|all [--production] [--write] [--accept-review=<slug>,…]
+ * Usage: node scripts/sync/sync-org.ts --type=organization|district|all [--production] [--write]
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'
@@ -23,25 +17,18 @@ import { resolve } from 'node:path'
 import neo4j from 'neo4j-driver'
 import { loadEnv } from '../lib/env.ts'
 import { connectNeo4j, neo4jDriver, type Doc } from '../lib/person-sync.ts'
-import { loadBaselineFile } from '../lib/baseline.ts'
 import {
   DISTRICT, LEFT_TO_JAN, ORGANIZATION, applyQuery, backupQuery, classifyOrg, createQuery, fetchSanityOrgs, graphQuery, newOrgProps,
-  newSlug, planOrg, sanityValue, slugsQuery, type FieldVerdict, type GraphOrg, type OrgFieldName, type OrgKind, type OrgRow, type OrgVerdict,
+  newSlug, planOrg, sanityValue, slugsQuery, type GraphOrg, type OrgFieldName, type OrgKind, type OrgRow, type OrgVerdict,
 } from '../lib/org-sync.ts'
 import { tombstonedIds } from '../lib/tombstones.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
 const typeArg = process.argv.find(a => a.startsWith('--type='))?.slice('--type='.length)
-const acceptReview = new Set(
-  (process.argv.find(a => a.startsWith('--accept-review='))?.slice('--accept-review='.length) ?? '')
-    .split(',').map(x => x.trim()).filter(Boolean))
 const BATCH = 100
 const OUT = resolve(process.cwd(), 'data', 'sanity-delta')
 const SLUG_RE = /^[a-z0-9-]+$/
-/** The export the graph was imported from (local only; CI goes by the stamps). */
-const baselinePath = (kind: OrgKind) => resolve(process.cwd(), 'data', 'sanity-baseline-2026-04', `sanity-${kind.key}.json`)
-
 const KINDS: Record<string, OrgKind> = { organization: ORGANIZATION, district: DISTRICT }
 const kinds: OrgKind[] = typeArg === 'all' ? Object.values(KINDS) : typeArg && KINDS[typeArg] ? [KINDS[typeArg]] : []
 if (!kinds.length) {
@@ -54,7 +41,6 @@ const name = (d: Doc) => (typeof d.name === 'string' ? d.name : '')
 
 async function syncKind(kind: OrgKind, driver: ReturnType<typeof neo4jDriver>, errors: string[]): Promise<boolean> {
   const read = driver.session({ defaultAccessMode: neo4j.session.READ })
-  const baseline = loadBaselineFile(baselinePath(kind))
   let docs, graph: Map<string, GraphOrg>, taken: Set<string>
   try {
     docs = await fetchSanityOrgs(kind)
@@ -67,22 +53,18 @@ async function syncKind(kind: OrgKind, driver: ReturnType<typeof neo4jDriver>, e
   } finally { await read.close() }
   const sanity = new Map(docs.map(d => [d._id, d]))
 
-  // Changed in Sanity (or not stamped yet).
+  // Where the graph differs from Sanity, or the stamp is behind.
   const count: Partial<Record<OrgFieldName, Record<OrgVerdict, number>>> = {}
   const held: string[] = []
   const rows: OrgRow[] = []
-  const withReview = new Set<string>()
   for (const g of graph.values()) {
     const s = sanity.get(g.sanityId)
     if (!s) continue
-    let verdicts: FieldVerdict[] = classifyOrg(kind, g, s, baseline.get(g.sanityId))
-    for (const v of verdicts) (count[v.field] ??= { clean: 0, already: 0, conflict: 0, kept: 0, review: 0 })[v.verdict]++
-    if (verdicts.some(v => v.verdict === 'review')) withReview.add(g.slug)
-    verdicts = verdicts.map(v => v.verdict === 'review' && acceptReview.has(g.slug) ? { ...v, verdict: 'clean' as const } : v)
+    const verdicts = classifyOrg(kind, g, s)
+    for (const v of verdicts) (count[v.field] ??= { clean: 0, already: 0 })[v.verdict]++
     const row = planOrg(kind, g, s, verdicts, held)
     if (row) rows.push(row)
   }
-  for (const slug of acceptReview) if (!withReview.has(slug) && [...graph.values()].some(g => g.slug === slug)) errors.push(`--accept-review: ${slug} has no review fields`)
 
   // New in Sanity, and the slugs as they will be.
   const left = docs.filter(d => !graph.has(d._id) && LEFT_TO_JAN.has(d._id))

@@ -27,14 +27,11 @@ describe('classifyTransport', () => {
     expect(verdictOf(g, doc(), 'name')).toBeUndefined()
   })
 
-  it('applies a Sanity change when the graph still holds the stamped value', () => {
-    const g = graph({ rawUnit: '1403 AAF', stamps: { unit_sha: sha('1403 AAF') } })
-    expect(verdictOf(g, doc(), 'unit')).toBe('clean')
-  })
-
-  it('reports a conflict when the graph value was edited since the stamp', () => {
-    const g = graph({ canonicalName: 'Nona Rhea II', stamps: { name_sha: sha('Old name') } })
-    expect(verdictOf(g, doc(), 'name')).toBe('conflict')
+  it('writes Sanity\'s value when the graph differs, whoever changed it', () => {
+    expect(verdictOf(graph({ rawUnit: '1403 AAF', stamps: { unit_sha: sha('1403 AAF') } }), doc(), 'unit')).toBe('clean')
+    // Edited in the graph, Sanity unchanged since the stamp.
+    expect(verdictOf(graph({ canonicalName: 'Nona Rhea II', stamps: { name_sha: sha('Nona Rhea') } }), doc(), 'name')).toBe('clean')
+    expect(verdictOf(graph({ sanityUpdatedAt: '2026-05-11', rawUnit: '1403 AAF' }), doc(), 'unit')).toBe('clean')
   })
 
   it('only moves the stamp when the graph already holds the new value', () => {
@@ -42,18 +39,9 @@ describe('classifyTransport', () => {
     expect(verdictOf(g, doc(), 'name')).toBe('already')
   })
 
-  it('keeps a graph edit without a stamp when Sanity has not changed since the import', () => {
-    const g = graph({ sanityUpdatedAt: '2026-05-11', rawUnit: '1403 AAF' })
-    expect(verdictOf(g, doc(), 'unit')).toBe('kept')
-  })
-
-  it('sends a difference with no stamp and a newer Sanity to review', () => {
-    expect(verdictOf(graph({ rawUnit: '1403 AAF' }), doc(), 'unit')).toBe('review')
-  })
-
-  it("reads the editor's unit before the import's rawUnit", () => {
-    const g = graph({ unit: 'Edited unit', rawUnit: '1403 AAF', stamps: { unit_sha: sha('1403 AAF') } })
-    expect(verdictOf(g, doc(), 'unit')).toBe('conflict')
+  it("reads the editor's unit before the import's rawUnit, and overwrites it", () => {
+    const g = graph({ unit: 'Edited unit', rawUnit: '446 BS-1403 AAF', stamps: { unit_sha: sha('446 BS-1403 AAF') } })
+    expect(verdictOf(g, doc(), 'unit')).toBe('clean')
   })
 
   it('treats empty on both sides as the same value', () => {
@@ -105,26 +93,18 @@ describe('gallery', () => {
     expect(verdictOf(graph({ imageRefs: [ref('a'), ref('b')] }), withGallery('a', 'b'), 'gallery')).toBe('already')
   })
 
-  it('adds the images the import left out, on the first run, even where Sanity is unchanged', () => {
-    const s = withGallery('a', 'b', 'c')
-    expect(verdictOf(graph({ sanityUpdatedAt: s._updatedAt }), s, 'gallery')).toBe('clean')
-    expect(verdictOf(graph({ imageRefs: [ref('a'), ref('c')] }), s, 'gallery')).toBe('clean')
-  })
-
-  it('does not guess when the graph holds an image Sanity does not, or holds them in another order', () => {
-    const s = withGallery('a', 'b')
-    expect(verdictOf(graph({ imageRefs: [ref('x')], sanityUpdatedAt: s._updatedAt }), s, 'gallery')).toBe('kept')
-    expect(verdictOf(graph({ imageRefs: [ref('b'), ref('a')], sanityUpdatedAt: s._updatedAt }), s, 'gallery')).toBe('kept')
-    expect(verdictOf(graph({ imageRefs: [ref('x')] }), s, 'gallery')).toBe('review')
-  })
-
-  it('leaves a stamped gallery alone until Sanity changes it, and never overwrites an edited one', () => {
+  it('writes Sanity\'s gallery when the graph holds other images, or another order', () => {
     const s = withGallery('a', 'b')
     const stamps = { gallery_sha: sha(`${ref('a')} ${ref('b')}`) }
     expect(verdictOf(graph({ imageRefs: [ref('a'), ref('b')], stamps }), s, 'gallery')).toBeUndefined()
-    const old = { gallery_sha: sha(ref('a')) }   // Sanity has since added b
-    expect(verdictOf(graph({ imageRefs: [ref('a')], stamps: old }), s, 'gallery')).toBe('clean')
-    expect(verdictOf(graph({ imageRefs: [ref('x')], stamps: old }), s, 'gallery')).toBe('conflict')
+    expect(verdictOf(graph({ imageRefs: [ref('a')], stamps }), s, 'gallery')).toBe('clean')
+    expect(verdictOf(graph({ imageRefs: [ref('x')] }), s, 'gallery')).toBe('clean')
+    expect(verdictOf(graph({ imageRefs: [ref('b'), ref('a')], stamps }), s, 'gallery')).toBe('clean')
+  })
+
+  it('counts a photo Sanity lists twice once, at its first place', () => {
+    const stamps = { gallery_sha: sha(`${ref('a')} ${ref('b')}`) }
+    expect(verdictOf(graph({ imageRefs: [ref('a'), ref('b')], stamps }), withGallery('a', 'b', 'a'), 'gallery')).toBeUndefined()
   })
 
   it('has no properties of its own, and is stamped on a new transport', () => {

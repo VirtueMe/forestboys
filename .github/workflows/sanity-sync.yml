@@ -4,9 +4,9 @@ name: Sanity → graph sync (daily)
 # and keeps the Aura Free instance alive — it is deleted after a period
 # without writes. The heartbeat runs whatever the syncs did.
 #
-# CI has no data/: the baseline a sync compares against is the stamps on the
-# nodes (`--stamp`, docs/SANITY-SYNC.md), not a file. Each run keeps its plans
-# and the undo snapshots as an artifact.
+# Sanity is master until the cutover: each run overwrites what differs in the
+# graph (docs/SANITY-SYNC.md). Each run keeps its plans and the undo snapshots
+# as an artifact.
 #
 # Run it by hand (Actions → Run workflow) with «write» unticked for a dry run
 # that only reads production.

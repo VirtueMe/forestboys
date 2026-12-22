@@ -12,7 +12,7 @@ const doc = (description: unknown, over: Record<string, unknown> = {}): Doc =>
   ({ _id: 't1', _updatedAt: '2026-10-05T10:00:00Z', description, ...over })
 
 const graph = (over: Partial<GraphDescription> = {}): GraphDescription =>
-  ({ sanityId: 't1', slug: 'nona-rhea', stamp: undefined, content: null, ...over })
+  ({ sanityId: 't1', slug: 'nona-rhea', stamp: undefined, contents: [], ...over })
 const stored = (blocks: unknown) => JSON.stringify(blocks)
 const stampOf = (d: Doc) => sha(sanityValue(d))
 
@@ -42,12 +42,12 @@ describe('what is compared and stamped', () => {
   it('is the same however the graph spells the JSON', () => {
     const d = doc([block('Nona Rhea')])
     const reordered = JSON.stringify(JSON.parse(JSON.stringify(importedBlocks(d))), null, 1)
-    expect(graphValue(reordered)).toBe(sanityValue(d))
+    expect(graphValue([reordered])).toBe(sanityValue(d))
   })
 
   it('reads no content, and a description with no text, as empty', () => {
-    expect(graphValue(null)).toBe('')
-    expect(graphValue(stored([block('')]))).toBe('')
+    expect(graphValue([])).toBe('')
+    expect(graphValue([stored([block('')])])).toBe('')
   })
 })
 
@@ -64,46 +64,34 @@ describe('classifyDescription', () => {
     expect(classifyDescription(graph({ stamp: sha('') }), doc(undefined))).toBe('unchanged')
   })
 
-  it('leaves text the graph already has, with no stamp, for review — never overwrites it', () => {
-    expect(classifyDescription(graph({ content: stored([block('Skrevet i grafen')]) }), d)).toBe('review')
+  it('leaves alone a text the graph holds and has stamped', () => {
+    expect(classifyDescription(graph({ stamp: stampOf(d), contents: [stored(text)] }), d)).toBe('unchanged')
+    expect(classifyDescription(graph({ contents: [stored(text)] }), d)).toBe('already')
   })
 
-  it('only stamps text the graph already has that equals Sanity', () => {
-    expect(classifyDescription(graph({ content: stored(text) }), d)).toBe('already')
+  it('writes Sanity\'s text over one edited or added in the graph, and over a removal', () => {
+    const edited = [stored([block('Rettet i grafen')])]
+    expect(classifyDescription(graph({ contents: edited }), d)).toBe('clean')
+    expect(classifyDescription(graph({ stamp: stampOf(d), contents: edited }), d)).toBe('clean')
+    expect(classifyDescription(graph({ stamp: stampOf(d), contents: [] }), d)).toBe('new')
   })
 
-  it('does nothing while Sanity is unchanged since the stamp, whatever the graph holds', () => {
-    expect(classifyDescription(graph({ stamp: stampOf(d), content: stored(text) }), d)).toBe('unchanged')
-    expect(classifyDescription(graph({ stamp: stampOf(d), content: stored([block('Rettet i grafen')]) }), d)).toBe('unchanged')
-    expect(classifyDescription(graph({ stamp: stampOf(d), content: null }), d)).toBe('unchanged')
+  it('removes a text Sanity does not have', () => {
+    expect(classifyDescription(graph({ contents: [stored(text)] }), doc(undefined))).toBe('clean')
   })
 
-  describe('after Sanity changed', () => {
-    const before = doc([block('Gammel tekst')])
-    const after = doc([block('Ny tekst')])
-
-    it('applies it when the graph still holds the stamped text (clean)', () => {
-      expect(classifyDescription(graph({ stamp: stampOf(before), content: stored(importedBlocks(before)) }), after)).toBe('clean')
-    })
-
-    it('only moves the stamp when the graph already holds the new text', () => {
-      expect(classifyDescription(graph({ stamp: stampOf(before), content: stored(importedBlocks(after)) }), after)).toBe('already')
-    })
-
-    it('is a conflict when the graph text was edited, or taken away', () => {
-      expect(classifyDescription(graph({ stamp: stampOf(before), content: stored([block('Rettet i grafen')]) }), after)).toBe('conflict')
-      expect(classifyDescription(graph({ stamp: stampOf(before), content: null }), after)).toBe('conflict')
-    })
-
-    it('removes the text when Sanity emptied it and the graph is still as stamped', () => {
-      expect(classifyDescription(graph({ stamp: stampOf(before), content: stored(importedBlocks(before)) }), doc(undefined))).toBe('clean')
-    })
+  it('compares a text split into sections as a whole (#259)', () => {
+    const two = doc([block('Første del'), block('Andre del')])
+    const [a, b] = importedBlocks(two) as unknown[]
+    expect(classifyDescription(graph({ stamp: stampOf(two), contents: [stored([a]), stored([b])] }), two)).toBe('unchanged')
+    expect(classifyDescription(graph({ stamp: stampOf(two), contents: [stored([a])] }), two)).toBe('clean')
   })
 
-  it('is clean for a node stamped before AIR 27 references were linked: the linked text is a change Sanity did not make, and the graph is untouched', () => {
-    const withRef = doc([block('Se AIR-27-2159-22 p24')])
-    const oldStamp = sha(stableJson(withRef.description))
-    expect(classifyDescription(graph({ stamp: oldStamp, content: stored(withRef.description) }), withRef)).toBe('clean')
+  it('reads a photo link the copy rewrote as Sanity\'s own, so it is not written again (#413)', () => {
+    const at = (href: string) => [{ ...block('bilde'), markDefs: [{ _key: 'l', _type: 'link', href }] }]
+    const id = 'a'.repeat(40)
+    const s = doc(at(`https://cdn.sanity.io/images/7r6kqtqy/production/${id}-10x10.png`))
+    expect(classifyDescription(graph({ stamp: stampOf(s), contents: [stored(at(`/images/${id}?w=900`))] }), s)).toBe('unchanged')
   })
 })
 
@@ -145,38 +133,19 @@ describe('the tables are marked on the way in (#260)', () => {
   it('reads a graph already migrated as the import, not as an edit', () => {
     const d = doc([table])
     const migrated = JSON.stringify([{ ...table, style: 'preformatted' }])
-    expect(graphValue(migrated)).toBe(sanityValue(d))
-    expect(classifyDescription({ sanityId: 'x', slug: 's', stamp: stampOf(doc([block('old')])), content: migrated }, d)).toBe('already')
+    expect(graphValue([migrated])).toBe(sanityValue(d))
+    expect(classifyDescription({ sanityId: 'x', slug: 's', stamp: stampOf(doc([block('old')])), contents: [migrated] }, d)).toBe('already')
   })
 })
 
 describe('outlines (#301)', () => {
   const outline = KINDS.outline
-  const text = (t: string) => [block(t)]
-  const d = (t: string, at = '2026-10-05T10:00:00Z') => doc(text(t), { _id: 'o1', _updatedAt: at })
-  const g = (t: string, over: Partial<GraphDescription> = {}) => graph({ sanityId: 'o1', slug: 'olga', content: stored(text(t)), ...over })
 
   it('keeps the id the import gave a Description, and takes the blocks as they are', () => {
     expect(descriptionId(outline, 'olga')).toBe('desc:Outline:olga:1')
     const ref = block('Se AIR-27-2159-22 p24')
     expect(sanityValue(doc([ref]), outline)).toBe(stableJson(importedBlocks(doc([ref]), outline)))
     expect(stableJson(importedBlocks(doc([ref]), outline))).not.toBe(stableJson(importedBlocks(doc([ref]))))
-  })
-
-  it('takes Sanity\'s change when the graph still holds the baseline\'s text', () => {
-    expect(classifyDescription(g('before'), d('after'), outline, d('before', '2026-04-01T00:00:00Z'))).toBe('clean')
-  })
-
-  it('holds a graph text that is neither the baseline\'s nor Sanity\'s', () => {
-    expect(classifyDescription(g('edited'), d('after'), outline, d('before', '2026-04-01T00:00:00Z'))).toBe('conflict')
-  })
-
-  it('sends a differing text to review when there is no baseline', () => {
-    expect(classifyDescription(g('before'), d('after'), outline)).toBe('review')
-  })
-
-  it('finds the graph already right without looking at the baseline', () => {
-    expect(classifyDescription(g('same'), d('same'), outline, d('older', '2026-04-01T00:00:00Z'))).toBe('already')
   })
 
   it('leaves the Linge members outline alone', () => {
@@ -199,35 +168,11 @@ describe('a description with a container', () => {
   })
 
   it('is not empty for the graph side', () => {
-    expect(graphValue(onlyTable)).not.toBe('')
-    expect(graphValue(onlyTable)).toBe(stableJson([table('Mannskap')]))
+    expect(graphValue([onlyTable])).toBe(stableJson([table('Mannskap')]))
   })
 
-  it('is never imported over: with no stamp, Sanity\'s text sends it to review, not to «new»', () => {
-    const d = doc([block('Nona Rhea')])
-    expect(classifyDescription(graph({ content: onlyTable }), d, transport)).toBe('review')
-  })
-
-  it('is never imported over, with a stamp from a time Sanity had no text: a conflict, not «clean»', () => {
-    const before = doc(undefined)
-    const now = doc([block('Nona Rhea')])
-    expect(classifyDescription(graph({ stamp: stampOf(before), content: onlyTable }), now, transport)).toBe('conflict')
-  })
-
-  it('is a conflict when Sanity changed and the graph has a box or a table added to the text it was stamped with', () => {
-    const before = doc([block('Nona Rhea')])
-    const now = doc([block('Nona Rhea, changed')])
-    const edited = stored([...(importedBlocks(before) as unknown[]), box('Merk dette')])
-    expect(classifyDescription(graph({ stamp: stampOf(before), content: edited }), now, transport)).toBe('conflict')
-  })
-
-  it('is left alone while Sanity is unchanged since the stamp', () => {
-    const d = doc([block('Nona Rhea')])
-    expect(classifyDescription(graph({ stamp: stampOf(d), content: onlyTable }), d, transport)).toBe('unchanged')
-  })
-
-  it('does not lose a container-only description when Sanity empties its text', () => {
-    const before = doc([block('Nona Rhea')])
-    expect(classifyDescription(graph({ stamp: stampOf(before), content: onlyTable }), doc(undefined), transport)).not.toBe('clean')
+  it('is written over by Sanity\'s text like any other', () => {
+    expect(classifyDescription(graph({ contents: [onlyTable] }), doc([block('Nona Rhea')]), transport)).toBe('clean')
+    expect(classifyDescription(graph({ contents: [onlyTable] }), doc(undefined), transport)).toBe('clean')
   })
 })

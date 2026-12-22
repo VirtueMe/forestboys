@@ -58,12 +58,6 @@ describe.skipIf(!ENABLED)('org sync writes, against the local Neo4j', () => {
     expect((node.p as Record<string, unknown>).color_sha).toBeDefined()
   })
 
-  it('keeps sanityUpdatedAt where it was while a field is held for review', async () => {
-    await run(applyQuery(DISTRICT), { rows: [{ id: `${P}dist`, props: {}, stamps: {}, at: null }] })
-    const [node] = await run(`MATCH (u:Unit {sanityId: $id}) RETURN u.sanityUpdatedAt AS at`, { id: `${P}dist` })
-    expect(node.at).toBe('2026-04-08T00:00:00Z')
-  })
-
   it('creates a district as a Unit of type district and an organization as an Organization', async () => {
     const d = { _id: `${P}newdist`, _updatedAt: '2026-10-04T00:00:00Z', name: 'Nytt distrikt' }
     const o = doc('neworg', { name: 'Ny org' })

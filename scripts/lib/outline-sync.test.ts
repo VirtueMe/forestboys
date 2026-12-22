@@ -44,24 +44,10 @@ describe('classifyOutline', () => {
     expect(verdict(v, 'people')).toBe('clean')
   })
 
-  it('applies a title Sanity changed while the graph holds the stamped one, and holds an edited title', () => {
-    const was = doc({ title: 'Old' }), stamps = stampsFor(was, KNOWN)
-    expect(verdict(classifyOutline(node({ canonicalName: 'Old', stamps }), doc(), KNOWN), 'title')).toBe('clean')
-    expect(verdict(classifyOutline(node({ canonicalName: 'Mine', stamps }), doc(), KNOWN), 'title')).toBe('conflict')
-  })
-
-  it('without a stamp: clean from the baseline, conflict, or review without one', () => {
-    const base = doc({ title: 'Old' })
-    expect(verdict(classifyOutline(node({ canonicalName: 'Old' }), doc(), KNOWN, base), 'title')).toBe('clean')
-    expect(verdict(classifyOutline(node({ canonicalName: 'Mine' }), doc(), KNOWN, base), 'title')).toBe('conflict')
-    expect(verdict(classifyOutline(node({ canonicalName: 'Old' }), doc(), KNOWN), 'title')).toBe('review')
-  })
-
-  it('never calls a mention a conflict: the missing ones are added', () => {
-    const was = doc({ people: [{ _ref: 'p1' }] }), stamps = stampsFor(was, KNOWN)
-    const v = classifyOutline(node({ mentions: ['p3'], stamps }), doc(), KNOWN)
-    expect(verdict(v, 'people')).toBe('clean')
-    expect(verdict(classifyOutline(node({ mentions: ['p1', 'p2', 'p3'], stamps }), doc(), KNOWN), 'people')).toBe('already')
+  it('writes Sanity\'s title and mentions over the graph\'s, a mention too many included', () => {
+    const stamps = stampsFor(doc(), KNOWN)
+    expect(verdict(classifyOutline(node({ canonicalName: 'Mine', stamps }), doc(), KNOWN), 'title')).toBe('clean')
+    expect(verdict(classifyOutline(node({ mentions: ['p1', 'p2', 'p3'], stamps }), doc(), KNOWN), 'people')).toBe('clean')
   })
 })
 
@@ -69,17 +55,11 @@ describe('planOutline', () => {
   it('writes the title, the people to join and the gallery, with the stamps of what it took', () => {
     const s = doc()
     const g = node({ canonicalName: 'Old', mentions: ['p1'], imageRefs: [] })
-    const row = planOutline(g, s, [{ field: 'title', verdict: 'review' }, { field: 'people', verdict: 'clean' }, { field: 'gallery', verdict: 'clean' }], KNOWN, [])!
+    const row = planOutline(g, s, [{ field: 'title', verdict: 'already' }, { field: 'people', verdict: 'clean' }, { field: 'gallery', verdict: 'clean' }], KNOWN)!
     expect(row.props).toEqual({})
     expect(row.people).toEqual(['p1', 'p2'])
     expect(row.gallery?.map(i => i.assetRef)).toEqual([IMG])
-    expect(Object.keys(row.stamps).sort()).toEqual(['gallery_sha', 'people_sha'])
-  })
-
-  it('holds a conflict and a review', () => {
-    const held: string[] = []
-    expect(planOutline(node(), doc(), [{ field: 'title', verdict: 'conflict' }, { field: 'gallery', verdict: 'review' }], KNOWN, held)).toBeNull()
-    expect(held).toEqual(['olga: title (conflict)', 'olga: gallery (review)'])
+    expect(Object.keys(row.stamps).sort()).toEqual(['gallery_sha', 'people_sha', 'title_sha'])
   })
 })
 

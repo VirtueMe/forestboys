@@ -63,6 +63,13 @@ export function rewriteDescriptionLinks(content: string, available: ReadonlySet<
   return { content: out, images, left }
 }
 
+/**
+ * A description's text as the copy leaves it: every Sanity image url as its `/images/` link. The syncs compare both sides
+ * in this form, so a copied description is not a difference from Sanity (#548).
+ */
+export const asBucketLinks = (content: string): string =>
+  rewriteDescriptionLinks(content, { has: () => true } as unknown as ReadonlySet<string>).content
+
 export class ChecksumMismatch extends Error {
   readonly img: SanityImage
   constructor(img: SanityImage, got: string) {

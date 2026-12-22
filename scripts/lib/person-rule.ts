@@ -157,6 +157,9 @@ const DOMAIN_ATTRIBUTION: Record<string, string> = {
  *  through `importableLinks`, which trims first. */
 export const isImportableUrl = (url: string) => /^https?:\/\/.*$/i.test(url)
 
+/** A slug the sync may rename a page to. An empty or malformed one is held and listed, so it cannot stop the run. */
+export const isTakableSlug = (slug: string) => /^[a-z0-9-]+$/.test(slug)
+
 export interface SanityLink { url: string; title: string | undefined }
 
 /**
@@ -220,13 +223,18 @@ const SANITY_CDN = 'https://cdn.sanity.io/images/7r6kqtqy/production'
 
 export interface ImageSource { id: string; url: string; assetRef: string; order: number; caption?: string }
 
+/** A Sanity gallery as compared with the graph's: `<hash>-<WxH>.<ext>|<caption>` per photo, in order. */
+export const galleryValue = (gallery: unknown): string =>
+  imageSources(gallery).map(i => `${i.url.slice(i.url.lastIndexOf('/') + 1)}|${i.caption ?? ''}`).join('\n')
+
 export function imageSources(gallery: unknown): ImageSource[] {
   if (!Array.isArray(gallery)) return []
   const out: ImageSource[] = []
   gallery.forEach((item: { asset?: { _ref?: string }; caption?: unknown }, idx) => {
     const ref = item.asset?._ref
     const m = ref ? /^image-([a-f0-9]+)-(\d+x\d+)-(\w+)$/.exec(ref) : null
-    if (!ref || !m) return
+    // A photo listed twice is one photo on the node, at its first place: the sync would otherwise never find them equal.
+    if (!ref || !m || out.some(i => i.assetRef === ref)) return
     const img: ImageSource = { id: `img:sanity:${ref}`, url: `${SANITY_CDN}/${m[1]}-${m[2]}.${m[3]}`, assetRef: ref, order: idx + 1 }
     if (typeof item.caption === 'string' && item.caption) img.caption = item.caption
     out.push(img)

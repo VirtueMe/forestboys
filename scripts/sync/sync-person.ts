@@ -1,12 +1,9 @@
 /**
  * Apply the Sanity → graph sync for people (docs/SANITY-SYNC.md).
  *
- * Changed people — per field, only verdicts that are safe
- * (scripts/lib/person-sync.ts):
- *   clean    → apply the Sanity value with the original rule
- *   already  → nothing to write but the stamp
- *   not-imported (description) → import it
- *   conflict / review → left alone, listed
+ * Sanity is master (#548): a field where the graph differs from what the rule
+ * makes of Sanity is overwritten, an editor's change too; a field the graph
+ * already holds only gets its stamp.
  *
  * Slug changes follow Sanity: the graph app isn't live, while the live site
  * already uses Sanity's slugs (and Jan reuses freed slugs — the Reidulf
@@ -17,34 +14,22 @@
  * node + claims, RANK (the known rank), type, links, gallery, description.
  * The rank history (HELD_RANK) is Jan's and never synced (docs/PERSON-RANKS.md).
  *
- * Every applied field is stamped (`<field>_sha`, `<field>_graphSha`) so it
- * is compared against what was applied from now on, not the April export.
+ * Every applied field is stamped (`<field>_sha`, `<field>_graphSha`).
  * On a clean run, `(:SyncState {source: 'sanity', type: 'person'})` is set
  * to the newest `_updatedAt` seen.
  *
- * Refuses to write unless calibration is 100% (the rule still reproduces
- * the graph) and every new person resolves (slug free, rank exists).
+ * Refuses to write unless every new person resolves (slug free, rank exists).
  * One transaction per person. Before writing, the affected people's
  * properties and RANK / HELD_RANK / REFERENCED_IN / HAS_IMAGE / HAS_CONTENT edges
  * are saved to data/sanity-delta/person-before-<time>.json, so the run can
  * be undone.
- *
- * Review fields (no baseline — the graph was imported from a Sanity state
- * older than the April export) are left alone unless the person is named in
- * --accept-review: then Sanity's value applies as if clean. Naming a person
- * is the judgement that the graph holds no edits of its own beyond what can
- * be detected, and what can be detected still blocks the field: scalar
- * fields saved in the editor (`<field>_sourceRef: 'admin-edit'` — a conflict,
- * not review), gallery edges with editor props (hero, scope…), graph links
- * Sanity doesn't have. Editor saves before 2026-10-02 carry no marker.
  *
  * People deleted in Sanity are listed with what deleting them would do
  * (scripts/lib/person-deletions.ts): their event edges move to the person
  * Jan merged them into, where the Sanity event shows one; the rest goes.
  * Only the people named in --accept-delete are deleted.
  *
- * Usage: node scripts/sync/sync-person.ts [--write] [--accept-review=<slug>,…] [--accept-delete=<slug>,…]
- *        node scripts/sync/sync-person.ts --stamp [--write]   stamp the baseline into the graph, nothing else (#80)
+ * Usage: node scripts/sync/sync-person.ts [--production] [--write] [--accept-delete=<slug>,…]
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'
@@ -53,22 +38,17 @@ import neo4j, { type ManagedTransaction } from 'neo4j-driver'
 import { loadEnv } from '../lib/env.ts'
 import { preformattedFromSanity } from '../lib/preformatted-blocks.ts'
 import {
-  FIELDS, calibrate, classify, fetchGraphPeople, fetchSanityPeople, loadApril, connectNeo4j, stampsFromBaseline, verifyStamps,
-  sanityLinks, slugCollisions, stampFor, str, type Doc, type GraphPerson,
+  FIELDS, classify, fetchGraphPeople, fetchSanityPeople, connectNeo4j,
+  slugCollisions, stampFor, str, type Doc, type GraphPerson,
 } from '../lib/person-sync.ts'
-import { imageSources, importableLinks, linkSource, parsePerson, personClaims, rankEdge, sanMigRef } from '../lib/person-rule.ts'
+import { imageSources, isTakableSlug, importableLinks, linkSource, parsePerson, personClaims, rankEdge, sanMigRef } from '../lib/person-rule.ts'
 import { deletionStmts, deletionSummary, planDeletions } from '../lib/person-deletions.ts'
-import { writeStampUndo } from '../lib/stamp-undo.ts'
 import { PERSON_RENAME_ALIASES, DROP_DANGLING_ALIASES, dropShadowedAliases } from '../../functions/_lib/slug-alias-cypher.ts'
 import { isSanityImage } from '../lib/sanity-image.ts'
 import { tombstonedIds } from '../lib/tombstones.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
-const stampOnly = process.argv.includes('--stamp')
-const acceptReview = new Set(
-  (process.argv.find(a => a.startsWith('--accept-review='))?.slice('--accept-review='.length) ?? '')
-    .split(',').map(x => x.trim()).filter(Boolean))
 const acceptDelete = new Set(
   (process.argv.find(a => a.startsWith('--accept-delete='))?.slice('--accept-delete='.length) ?? '')
     .split(',').map(x => x.trim()).filter(Boolean))
@@ -99,8 +79,9 @@ function scalarStmt(id: string, field: 'home' | 'secretName' | 'birthYear', valu
   }
 }
 
-/** Name: canonicalName (when clean), and the parts the rule derives from it — each only
- *  while it is still the migration's own claim, so graph edits (known rank, status) survive. */
+/** Name: canonicalName (when it differs), and the parts the rule derives from it. Where the name states a rank or a
+ *  status, the graph takes it; where it states none, only the migration's own claim goes — a rank, type or status set in
+ *  the editor is nothing Sanity holds. */
 function nameStmts(id: string, name: string, setCanonical: boolean, g: GraphPerson, summary: string[]): Stmt[] {
   const parsed = parsePerson(name)
   const out: Stmt[] = []
@@ -108,49 +89,47 @@ function nameStmts(id: string, name: string, setCanonical: boolean, g: GraphPers
 
   const migrationRank = !!g.knownRank?.sourceRef?.startsWith('sanity-migration:')
   const want = rankEdge(id, parsed)
-  if (migrationRank && g.knownRank?.rankSlug !== want.rankSlug) {
+  const rankIsSanitys = !!parsed.rank || migrationRank
+  if (rankIsSanitys && g.knownRank?.rankSlug !== want.rankSlug) {
     out.push({
       text: `${P}
-             MATCH (p)-[k:RANK]->() DELETE k
-             WITH p MATCH (rk:Rank {slug: $rank})
+             MATCH (rk:Rank {slug: $rank})
+             OPTIONAL MATCH (p)-[k:RANK]->() DELETE k
+             WITH DISTINCT p, rk
              CREATE (p)-[:RANK {state: 'candidate', sourceRef: $ref}]->(rk)`,
       params: { id, rank: want.rankSlug, ref: want.sourceRef },
     })
-    summary.push(`rank ${g.knownRank?.rankSlug} → ${want.rankSlug}`)
-  } else if (!migrationRank && g.knownRank?.rankSlug !== want.rankSlug) {
-    summary.push(`rank kept (set in the editor; name suggests ${want.rankSlug})`)
+    summary.push(`rank ${g.knownRank?.rankSlug ?? 'none'} → ${want.rankSlug}`)
   }
 
-  if (!g.statusSourceRef || g.statusSourceRef.startsWith('sanity-migration:')) {
-    if (parsed.status && g.status !== parsed.status.value) {
-      out.push({ text: `${P} SET p.status = $v, p.status_state = 'candidate', p.status_sourceRef = $ref`,
-                 params: { id, v: parsed.status.value, ref: sanMigRef('person', id, `name-marker:${parsed.status.marker}`) } })
-      summary.push(`status → ${parsed.status.value}`)
-    } else if (!parsed.status && g.statusSourceRef) {
-      out.push({ text: `${P} REMOVE p.status, p.status_sourceRef SET p.status_state = 'unknown'`, params: { id } })
-      summary.push('status removed')
-    }
+  if (parsed.status && g.status !== parsed.status.value) {
+    out.push({ text: `${P} SET p.status = $v, p.status_state = 'candidate', p.status_sourceRef = $ref`,
+               params: { id, v: parsed.status.value, ref: sanMigRef('person', id, `name-marker:${parsed.status.marker}`) } })
+    summary.push(`status → ${parsed.status.value}`)
+  } else if (!parsed.status && g.statusSourceRef?.startsWith('sanity-migration:')) {
+    out.push({ text: `${P} REMOVE p.status, p.status_sourceRef SET p.status_state = 'unknown'`, params: { id } })
+    summary.push('status removed')
   }
 
-  // Type follows the migration's rank: a parsed rank makes a soldier, the Menig default a civilian.
+  // Type follows the rank: a parsed rank makes a soldier, the Menig default a civilian.
   const wantType = parsed.rank ? 'soldier' : 'civilian'
-  if (migrationRank && !g.adminEdited.includes('type') && g.type !== wantType) {
-    out.push({ text: `${P} SET p.type = $v`, params: { id, v: wantType } })
+  if (g.type !== wantType && (parsed.rank || (migrationRank && g.typeSourceRef !== 'admin-edit'))) {
+    out.push({ text: `${P} SET p.type = $v REMOVE p.type_sourceRef`, params: { id, v: wantType } })
     summary.push(`type → ${wantType}`)
   }
 
-  if (!g.serviceClassSourceRef || g.serviceClassSourceRef.endsWith(':rank-parsed-from-name')) {
-    if (parsed.rank && !g.serviceClassSourceRef) {
-      out.push({ text: `${P} SET p.serviceClass = 'military', p.serviceClass_state = 'candidate', p.serviceClass_sourceRef = $ref`,
-                 params: { id, ref: sanMigRef('person', id, 'rank-parsed-from-name') } })
-    } else if (!parsed.rank && g.serviceClassSourceRef) {
-      out.push({ text: `${P} REMOVE p.serviceClass, p.serviceClass_state, p.serviceClass_sourceRef`, params: { id } })
-    }
+  if (parsed.rank && g.serviceClass !== 'military') {
+    out.push({ text: `${P} SET p.serviceClass = 'military', p.serviceClass_state = 'candidate', p.serviceClass_sourceRef = $ref`,
+               params: { id, ref: sanMigRef('person', id, 'rank-parsed-from-name') } })
+    summary.push('serviceClass → military')
+  } else if (!parsed.rank && g.serviceClassSourceRef?.endsWith(':rank-parsed-from-name')) {
+    out.push({ text: `${P} REMOVE p.serviceClass, p.serviceClass_state, p.serviceClass_sourceRef`, params: { id } })
+    summary.push('serviceClass removed')
   }
   return out
 }
 
-/** Replace the person's REFERENCED_IN edges with Sanity's links (only called when the graph's set is Sanity-derived). */
+/** Replace the person's REFERENCED_IN edges with Sanity's links. */
 function linksStmt(id: string, d: Doc): Stmt {
   const sources = importableLinks(d.links).map(l => linkSource(l.url, l.title))
   return {
@@ -188,10 +167,11 @@ function descriptionStmt(id: string, slug: string, d: Doc): Stmt {
     text: `${P}
            OPTIONAL MATCH (p)-[:HAS_CONTENT]->(old:Description) DETACH DELETE old
            WITH DISTINCT p
-           CREATE (p)-[:HAS_CONTENT]->(:Description {id: $descId, order: 1, content: $content})
+           FOREACH (_ IN CASE WHEN $content IS NULL THEN [] ELSE [1] END |
+             CREATE (p)-[:HAS_CONTENT]->(:Description {id: $descId, order: 1, content: $content}))
            SET p.description_sourceRef = $ref, p.description_state = 'candidate',
                p.description_sanityUpdatedAt = $updatedAt`,
-    params: { id, descId: `desc:person:${slug}:1`, content: JSON.stringify(preformattedFromSanity(d.description)),
+    params: { id, descId: `desc:person:${slug}:1`, content: hasText(d.description) ? JSON.stringify(preformattedFromSanity(d.description)) : null,
               ref: sanMigRef('person', id, 'description'), updatedAt: d._updatedAt },
   }
 }
@@ -202,52 +182,40 @@ function stampStmt(id: string, stamps: Record<string, string>): Stmt {
 
 // ── Plans ──
 
-/** Graph edits the sync can see on an accepted-review person, per field. */
-type Blocked = Map<string, Set<string>>
-
-function planChanged(g: GraphPerson, s: Doc, april: Doc | undefined, skipped: string[], renames: Rename[], blocked: Blocked): Plan | null {
-  const verdicts = classify(g, s, april).map(v =>
-    v.verdict === 'review' && acceptReview.has(g.slug) && !blocked.get(g.sanityId)?.has(v.field)
-      ? { ...v, verdict: 'clean' as const } : v)
-  if (!verdicts.length) return null
+function planChanged(g: GraphPerson, s: Doc, renames: Rename[], held: string[]): Plan | null {
+  const verdicts = classify(g, s)
   const plan: Plan = { sanityId: g.sanityId, slug: g.slug, summary: [], stmts: [] }
   const stamps: Record<string, string> = {}
-  const sanitySlug = str((s.slug as { current?: string } | undefined)?.current)
-  const slugApplies = verdicts.some(v => v.field === 'slug' && v.verdict === 'clean')
-  const finalSlug = slugApplies ? sanitySlug : g.slug
+  const sanitySlug = str((s.slug as { current?: string } | undefined)?.current).trim()
+  const finalSlug = verdicts.some(v => v.field === 'slug' && v.verdict === 'clean') && isTakableSlug(sanitySlug) ? sanitySlug : g.slug
+  const name = str(s.name).trim()
+
+  // The rank, status and type the name states are checked whether or not the name itself differs.
+  if (name) {
+    const setCanonical = verdicts.some(v => v.field === 'name' && v.verdict === 'clean')
+    plan.stmts.push(...nameStmts(g.sanityId, str(s.name), setCanonical, g, plan.summary))
+    if (setCanonical) plan.summary.push('name')
+  }
 
   for (const { field, verdict } of verdicts) {
     const f = fieldByName.get(field)!
-    if (verdict === 'conflict' || verdict === 'review') { skipped.push(`${g.slug}: ${field} (${verdict})`); continue }
-    if (field === 'slug') {
-      if (verdict === 'clean') {
-        renames.push({ id: g.sanityId, from: g.slug, to: sanitySlug })
-        plan.summary.push(`slug ${g.slug} → ${sanitySlug}`)
-      }
-      Object.assign(stamps, stampFor(f, s))
+    // An empty name in Sanity would blank the page, and an empty or malformed slug its address: never taken.
+    if ((field === 'name' && !name) || (field === 'slug' && verdict === 'clean' && !isTakableSlug(sanitySlug))) {
+      held.push(`${g.slug}: ${field} «${field === 'name' ? '' : sanitySlug}»`)
       continue
-    }
-    if (verdict === 'not-imported') {
-      if (field === 'description' && hasText(s.description)) {
-        plan.stmts.push(descriptionStmt(g.sanityId, finalSlug, s))
-        plan.summary.push('description imported')
-        Object.assign(stamps, stampFor(f, s))
-      }
-      continue
-    }
-
-    // clean or already
-    if (field === 'name') {
-      plan.stmts.push(...nameStmts(g.sanityId, str(s.name), verdict === 'clean', g, plan.summary))
-      if (verdict === 'clean') plan.summary.push('name')
-    } else if (verdict === 'clean') {
-      if (field === 'home' || field === 'secretName' || field === 'birthYear') plan.stmts.push(scalarStmt(g.sanityId, field, s[field]))
-      if (field === 'links')       plan.stmts.push(linksStmt(g.sanityId, s))
-      if (field === 'gallery')     plan.stmts.push(galleryStmt(g.sanityId, s))
-      if (field === 'description') plan.stmts.push(descriptionStmt(g.sanityId, finalSlug, s))
-      plan.summary.push(field)
     }
     Object.assign(stamps, stampFor(f, s))
+    if (verdict !== 'clean' || field === 'name') continue
+    if (field === 'slug') {
+      renames.push({ id: g.sanityId, from: g.slug, to: sanitySlug })
+      plan.summary.push(`slug ${g.slug} → ${sanitySlug}`)
+      continue
+    }
+    if (field === 'home' || field === 'secretName' || field === 'birthYear') plan.stmts.push(scalarStmt(g.sanityId, field, s[field]))
+    if (field === 'links')       plan.stmts.push(linksStmt(g.sanityId, s))
+    if (field === 'gallery')     plan.stmts.push(galleryStmt(g.sanityId, s))
+    if (field === 'description') plan.stmts.push(descriptionStmt(g.sanityId, finalSlug, s))
+    plan.summary.push(field)
   }
   if (Object.keys(stamps).length) plan.stmts.push(stampStmt(g.sanityId, stamps))
   return plan.stmts.length ? plan : null
@@ -301,102 +269,19 @@ function planNew(s: Doc): Plan {
   return { sanityId: id, slug, summary: ['new'], stmts }
 }
 
-// ── Stamp only (#80) ──
-
-/**
- * Writes the baseline into the graph as per-field stamps, so the sync no longer needs the baseline file
- * (24 MB, local only — CI cannot read it). Changes no data field and moves no SyncState. Dry run unless
- * --write; refuses to write unless every person gets, from its stamps, the verdicts the file gives.
- */
-async function stampPeople(graph: Map<string, GraphPerson>, sanity: Map<string, Doc>, april: Map<string, Doc>) {
-  if (!april.size) {
-    console.error('--stamp needs the baseline file: there is nothing to stamp from.')
-    process.exitCode = 1
-    return
-  }
-  const rows = [...graph.values()]
-    .map(g => ({ id: g.sanityId, slug: g.slug, stamps: stampsFromBaseline(g, april.get(g.sanityId)) }))
-    .filter(r => Object.keys(r.stamps).length)
-  const fieldCount = rows.reduce((n, r) => n + Object.keys(r.stamps).filter(k => k.endsWith('_sha')).length, 0)
-  const untrusted = [...graph.values()].filter(g => april.get(g.sanityId)?._updatedAt !== g.sanityUpdatedAt && !Object.keys(g.stamps).length).length
-  const { checked, differ } = verifyStamps(graph, sanity, april)
-
-  console.log(`Stamp only: ${rows.length} people, ${fieldCount} fields to stamp from the baseline`)
-  console.log(`Not stamped: ${untrusted} people with neither a trustworthy baseline nor a stamp (a Sanity change to one goes to review)`)
-  console.log(`Check: ${checked} people give the same verdicts from the stamps as from the file${differ.length ? ` — ${differ.length} DIFFER` : ''}`)
-  for (const d of differ.slice(0, 5)) console.log(`  ${d.slug}: file ${JSON.stringify(d.withFile)} · stamps ${JSON.stringify(d.withStamps)}`)
-
-  if (!write) { console.log('\n(dry run — pass --write to stamp)'); return }
-  if (differ.length) {
-    console.error('\nRefusing to write: the stamps must give the same verdicts as the baseline file.')
-    process.exitCode = 1
-    return
-  }
-  // The keys this run adds, per person — some already carry stamps from earlier applies, so the undo cannot be "remove every _sha".
-  console.log(`Undo file: ${writeStampUndo('person', rows)}`)
-  const driver = await connectNeo4j()
-  const ws = driver.session()
-  try {
-    for (let i = 0; i < rows.length; i += 200) {
-      await ws.executeWrite(tx => tx.run(`UNWIND $rows AS x MATCH (p:Person {sanityId: x.id}) SET p += x.stamps`,
-        { rows: rows.slice(i, i + 200).map(r => ({ id: r.id, stamps: r.stamps })) }))
-    }
-    console.log(`Stamped ${rows.length} people (${fieldCount} fields).`)
-  } finally {
-    await ws.close()
-    await driver.close()
-  }
-}
-
 // ── Main ──
 
 async function main() {
-  const april = loadApril()
   const [sanityDocs, graph] = await Promise.all([fetchSanityPeople(), fetchGraphPeople()])
   const sanity = new Map(sanityDocs.map(d => [d._id, d]))
-  if (stampOnly) return stampPeople(graph, sanity, april)
-
-  // Calibration compares what the rule makes of the baseline with the graph, so it needs the
-  // baseline file — a dev-machine check (after a rule change, run sanity-person-fields.ts). Without
-  // the file (CI) it is skipped, and says so, instead of passing on zero checks.
-  const calib = april.size ? calibrate(graph, sanity, april) : null
-  const off = calib ? Object.entries(calib).filter(([, c]) => c.agree !== c.total) : []
-  console.log(`Calibration: ${!calib ? 'skipped — no baseline file (the stamps on the nodes are the baseline)' : off.length ? off.map(([n, c]) => `${n} ${c.total - c.agree} differ`).join(', ') : 'rule reproduces the graph (100%)'}`)
 
   const driver = await connectNeo4j()
   const errors: string[] = []
   try {
-    // Accepted review people: every slug must have review fields; detectable graph edits block their field.
-    const blocked: Blocked = new Map()
-    const bySlug = new Map([...graph.values()].map(g => [g.slug, g]))
-    for (const slug of acceptReview) {
-      const g = bySlug.get(slug)
-      const s = g && sanity.get(g.sanityId)
-      if (!g || !s || !classify(g, s, april.get(g.sanityId)).some(v => v.verdict === 'review')) {
-        errors.push(`--accept-review: ${slug} has no review fields`)
-        continue
-      }
-      const keep = new Set(sanityLinks(s))
-      if (g.links.some(l => !keep.has(l))) (blocked.get(g.sanityId) ?? blocked.set(g.sanityId, new Set()).get(g.sanityId)!).add('links')
-    }
-    if (acceptReview.size) {
-      const rs = driver.session({ defaultAccessMode: neo4j.session.READ })
-      const edited = await rs.run(`
-        UNWIND $slugs AS slug
-        MATCH (p:Person {slug: slug})-[h:HAS_IMAGE]->(s:Source)
-        WHERE ${isSanityImage('s')} AND any(k IN keys(h) WHERE NOT k IN ['order', 'caption'])
-        RETURN DISTINCT p.sanityId AS id`, { slugs: [...acceptReview] })
-      await rs.close()
-      for (const rec of edited.records) {
-        const id = rec.get('id') as string
-        ;(blocked.get(id) ?? blocked.set(id, new Set()).get(id)!).add('gallery')
-      }
-    }
-
-    const skipped: string[] = []
     const renames: Rename[] = []
+    const held: string[] = []
     const changed = [...graph.values()]
-      .map(g => sanity.get(g.sanityId) ? planChanged(g, sanity.get(g.sanityId)!, april.get(g.sanityId), skipped, renames, blocked) : null)
+      .map(g => sanity.get(g.sanityId) ? planChanged(g, sanity.get(g.sanityId)!, renames, held) : null)
       .filter((p): p is Plan => !!p)
     const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
     const created = sanityDocs.filter(d => !graph.has(d._id) && !dead.has(d._id)).map(planNew)
@@ -407,8 +292,6 @@ async function main() {
       if (!d) errors.push(`--accept-delete: ${slug} is not deleted in Sanity`)
       else if (d.blockers.length) errors.push(`--accept-delete: ${slug} has graph edits: ${d.blockers.join('; ')}`)
     }
-    for (const [id, fields] of blocked) skipped.push(`${graph.get(id)!.slug}: ${[...fields].join(', ')} (graph edits — accept-review blocked)`)
-
     // New people must resolve.
     const session = driver.session({ defaultAccessMode: neo4j.session.READ })
     // Every Person slug after the renames, plus the new people, must be unique.
@@ -424,7 +307,6 @@ async function main() {
     const rr = await session.run(`UNWIND $ranks AS r OPTIONAL MATCH (k:Rank {slug: r}) RETURN r, k IS NOT NULL AS ok`, { ranks })
     for (const rec of rr.records) if (!rec.get('ok')) errors.push(`rank missing: ${rec.get('r')}`)
     for (const c of created) if (!c.slug) errors.push(`no slug: ${c.sanityId}`)
-    for (const r of renames) if (!/^[a-z0-9-]+$/.test(r.to)) errors.push(`odd slug: ${r.from} → ${r.to}`)
     await session.close()
 
     const fieldCounts: Record<string, number> = {}
@@ -432,15 +314,15 @@ async function main() {
     console.log(`\nChanged people to apply: ${changed.length}`)
     for (const [k, n] of Object.entries(fieldCounts).sort()) console.log(`  ${k.padEnd(12)} ${n}`)
     console.log(`Slug renames: ${renames.length}`)
+    if (held.length) console.log(`Not taken from Sanity (empty or malformed): ${held.length}\n  ${held.join('\n  ')}`)
     console.log(`New people: ${created.length} (${created.filter(c => c.stmts.length === 4).length} with description)`)
-    console.log(`Left alone: ${skipped.length} field(s) — see plan file`)
     console.log(`Deleted in Sanity: ${deletions.length} (${deleted.length} accepted)`)
     for (const d of deletions) console.log(`  ${acceptDelete.has(d.slug) ? '✓' : ' '} ${deletionSummary(d)}`)
     if (errors.length) console.log(`\nErrors (${errors.length}):\n  ${errors.join('\n  ')}`)
 
     mkdirSync(resolve(OUT, '..'), { recursive: true })
     writeFileSync(OUT, JSON.stringify({
-      generatedAt: new Date().toISOString(), calibration: calib, errors, skipped, renames,
+      generatedAt: new Date().toISOString(), errors, held, renames,
       changed: changed.map(p => ({ slug: p.slug, summary: p.summary })),
       deletions: deletions.map(d => ({ ...d, accepted: acceptDelete.has(d.slug) })),
       created: created.map(p => ({ slug: p.slug, name: p.stmts[0].params.props && (p.stmts[0].params.props as { canonicalName: string }).canonicalName, rank: p.stmts[0].params.rank })),
@@ -448,8 +330,8 @@ async function main() {
     console.log(`Plan: ${OUT}`)
 
     if (!write) { console.log('\n(dry run — pass --write to apply)'); return }
-    if (off.length || errors.length) {
-      console.error('\nRefusing to write: calibration must be 100% and there must be no errors.')
+    if (errors.length) {
+      console.error('\nRefusing to write: there are errors.')
       process.exitCode = 1
       return
     }
@@ -460,9 +342,10 @@ async function main() {
       MATCH (p:Person {sanityId: id})
       RETURN id, properties(p) AS props,
              [(p)-[h:RANK|HELD_RANK]->(k) | {type: type(h), rank: k.slug, props: properties(h)}] AS ranks,
-             [(p)-[:REFERENCED_IN]->(s) | s.id] AS links,
+             [(p)-[h:REFERENCED_IN]->(s) | {id: s.id, props: properties(h)}] AS links,
              [(p)-[h:HAS_IMAGE]->(s) | {id: s.id, props: properties(h)}] AS images,
-             [(p)-[:HAS_CONTENT]->(d) | properties(d)] AS descriptions`,
+             [(p)-[:HAS_CONTENT]->(d) |
+               {props: properties(d), edges: [(d)-[c]-(o) | {type: type(c), out: startNode(c) = d, other: coalesce(o.slug, o.id), props: properties(c)}]}] AS descriptions`,
       { ids: changed.map(c => c.sanityId) })
     const snapDeleted = await ws.run(`
       UNWIND $ids AS id

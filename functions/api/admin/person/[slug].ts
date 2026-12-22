@@ -6,8 +6,7 @@
  *
  * A claim field whose value changes is marked `<field>_sourceRef: 'admin-edit'`
  * and `<field>_state: 'verified'` (`unknown` when cleared), like the known
- * rank — so the Sanity sync can tell a graph edit from an older Sanity state
- * (docs/SANITY-SYNC.md, "Review — no baseline").
+ * rank. Until cutover the Sanity sync overwrites what Sanity holds (#548).
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
