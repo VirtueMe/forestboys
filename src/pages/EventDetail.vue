@@ -150,14 +150,20 @@
         <section v-if="links.length" class="section">
           <h2 class="section-heading">Nyttige lenker</h2>
           <div class="links-list">
-            <a
+            <SourceRow
               v-for="link in links"
+              :id="link.sourceId"
               :key="link.link"
-              :href="link.link"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="ext-link"
-            >{{ link.title || link.link }} <span class="ext-icon" aria-hidden="true">↗</span></a>
+              :type="link.sourceType"
+              :title="link.title"
+            >
+              <a
+                :href="link.link"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="ext-link"
+              >{{ link.title || link.link }} <span class="ext-icon" aria-hidden="true">↗</span></a>
+            </SourceRow>
           </div>
         </section>
 
@@ -177,6 +183,7 @@
 </template>
 
 <script setup lang="ts">
+import SourceRow from '@/components/SourceRow.vue'
 import { ref, computed, onMounted, inject, type Ref } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
 import { useDetailSlug } from '@/composables/useDetailSlug.ts'
@@ -520,7 +527,7 @@ onMounted(async () => {
   color: var(--focus);
   text-decoration: none;
   padding: 2px 0;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .ext-link:hover { text-decoration: underline; }

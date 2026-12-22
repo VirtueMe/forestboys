@@ -31,8 +31,8 @@ describe('fetchEventDetailFromNeo4j: Nyttige lenker', () => {
     })
     const detail = await fetchEventDetailFromNeo4j('nrk-1')
     expect(detail?.links).toEqual([
-      { _key: 'src:1', title: 'BBC Homeservice Artil 1940', link: 'https://genome.ch.bbc.co.uk/schedules/service_home_service/1940-04-09' },
-      { _key: 'src:2', title: 'Hartivg Kiran 9 april', link: 'https://www.nb.no/items/47d82876b74ba5ff3aecc814f6a7912b' },
+      { _key: 'src:1', sourceId: 'src:1', title: 'BBC Homeservice Artil 1940', link: 'https://genome.ch.bbc.co.uk/schedules/service_home_service/1940-04-09' },
+      { _key: 'src:2', sourceId: 'src:2', title: 'Hartivg Kiran 9 april', link: 'https://www.nb.no/items/47d82876b74ba5ff3aecc814f6a7912b' },
     ])
   })
 
@@ -46,7 +46,7 @@ describe('fetchEventDetailFromNeo4j: Nyttige lenker', () => {
     const links = (await fetchEventDetailFromNeo4j('nrk-1'))?.links
     expect(links).toEqual([
       { _key: 'https://example.org/a', title: undefined, link: 'https://example.org/a' },
-      { _key: 's', title: undefined, link: 'https://example.org/b' },
+      { _key: 's', sourceId: 's', title: undefined, link: 'https://example.org/b' },
     ])
   })
 

@@ -64,20 +64,26 @@
       </summary>
       <div class="section-body">
         <div v-if="totalLinkCount" class="link-list">
-          <a
+          <SourceRow
             v-for="r in externalRefs"
+            :id="r.id"
             :key="r.id"
-            :href="r.url"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="ref-item"
+            :type="r.type"
+            :title="r.title"
           >
-            <span class="ref-title">{{ r.title ?? r.url }}</span>
-            <span class="ref-meta">
-              <span v-if="r.nbBacked" class="ref-nb" title="Nasjonalbiblioteket">NB</span>
-              <span v-if="r.domain" class="ref-domain">{{ r.domain }}</span>
-            </span>
-          </a>
+            <a
+              :href="r.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="ref-item"
+            >
+              <span class="ref-title">{{ r.title ?? r.url }}</span>
+              <span class="ref-meta">
+                <span v-if="r.nbBacked" class="ref-nb" title="Nasjonalbiblioteket">NB</span>
+                <span v-if="r.domain" class="ref-domain">{{ r.domain }}</span>
+              </span>
+            </a>
+          </SourceRow>
         </div>
         <PartEmpty v-else :part="PART.links" text="Ingen lenker registrert ennå." />
       </div>
@@ -86,6 +92,7 @@
 </template>
 
 <script setup lang="ts">
+import SourceRow from '@/components/SourceRow.vue'
 /**
  * LocationViewPane — read-only sections for a Location page: Kart
  * (mini map; marker links to /map/<slug>), Beskrivelse, Hendelser (events AT / FROM / TO this place), Galleri,

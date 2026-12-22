@@ -65,14 +65,16 @@ export function useEventsList() {
   return { events, loading, init, renameEvent }
 }
 
-export interface EventLink { _key: string; title?: string; link: string }
+export interface EventLink { _key: string; title?: string; link: string; sourceId?: string; sourceType?: string | null }
 
 /** Same shape as Sanity's `links` array, which is what the pages read. */
-export function toEventLinks(rows: { id: string | null; title: string | null; url: string | null }[]): EventLink[] {
+export function toEventLinks(rows: { id: string | null; title: string | null; url: string | null; type?: string | null }[]): EventLink[] {
   return rows.map(l => ({
     _key:  l.id ?? l.url!,
     title: l.title?.trim() || undefined,
     link:  l.url!.trim(),
+    sourceId:   l.id ?? undefined,
+    sourceType: l.type,
   }))
 }
 

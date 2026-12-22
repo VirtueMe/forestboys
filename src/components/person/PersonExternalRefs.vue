@@ -2,26 +2,33 @@
   <section class="section">
     <h2 class="section-heading">Lenker<span v-if="refs.length"> ({{ refs.length }})</span></h2>
     <div v-if="refs.length" class="link-list">
-      <a
+      <SourceRow
         v-for="r in refs"
+        :id="r.id"
         :key="r.id"
-        :href="r.url"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="ref-item"
+        :type="r.type"
+        :title="r.title"
       >
-        <span class="ref-title">{{ r.title ?? r.url }}</span>
-        <span class="ref-meta">
-          <span v-if="r.nbBacked" class="ref-nb" title="Nasjonalbiblioteket">NB</span>
-          <span v-if="r.domain" class="ref-domain">{{ r.domain }}</span>
-        </span>
-      </a>
+        <a
+          :href="r.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="ref-item"
+        >
+          <span class="ref-title">{{ r.title ?? r.url }}</span>
+          <span class="ref-meta">
+            <span v-if="r.nbBacked" class="ref-nb" title="Nasjonalbiblioteket">NB</span>
+            <span v-if="r.domain" class="ref-domain">{{ r.domain }}</span>
+          </span>
+        </a>
+      </SourceRow>
     </div>
     <PartEmpty v-else :part="PART.links" text="Ingen lenker registrert ennå." />
   </section>
 </template>
 
 <script setup lang="ts">
+import SourceRow from '@/components/SourceRow.vue'
 /**
  * PersonExternalRefs — "Lenker" section: external Source nodes the
  * Person is REFERENCED_IN. Always renders the heading; shows an empty
