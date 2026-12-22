@@ -34,12 +34,12 @@ export const COPY_SUFFIX = ' (kopi)'
 
 /**
  * What belongs to the original's history in the archive and not to its content, so the copy does not take it:
- * the identity (`slug`, `sanityId`), the state (the copy is a draft), the Sanity bookkeeping (`sanityUpdatedAt`, `*_sha`,
+ * the identity (`slug`, `id`, `sanityId`), the state (the copy is a draft), the Sanity bookkeeping (`sanityUpdatedAt`, `*_sha`,
  * `*_graphSha`, `*_sanityUpdatedAt`), the provenance of a claim (`*_sourceRef`, `*_state`: how sure the archive is of the
  * original's value, which says nothing about the copy's) and the outline stamps (`originOutline`, `originSha`).
  */
 export function isCopiedProp(key: string): boolean {
-  if (['slug', 'state', 'sanityId', 'sanityUpdatedAt', 'sanityImportedAt', 'sanityRev', 'originOutline', 'originSha'].includes(key)) return false
+  if (['slug', 'id', 'state', 'sanityId', 'sanityUpdatedAt', 'sanityImportedAt', 'sanityRev', 'originOutline', 'originSha'].includes(key)) return false
   return !/_(sha|graphSha|sanityUpdatedAt|sourceRef|state)$/.test(key)
 }
 

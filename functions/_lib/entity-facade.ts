@@ -100,7 +100,7 @@ export interface CreateInput {
   summary?: readonly string[]
 }
 
-/** Creates the node and logs it. False when there is one with that slug already: nothing is written then, `extra` included. */
+/** Creates the node, with its permanent `id` (#545), and logs it. False when there is one with that slug already: nothing is written then, `extra` included. */
 export async function createEntity(env: Neo4jEnv, input: CreateInput): Promise<boolean> {
   checkLabels([input.label])
   const { label, slug } = input
@@ -109,7 +109,7 @@ export async function createEntity(env: Neo4jEnv, input: CreateInput): Promise<b
     statement: `OPTIONAL MATCH (x:\`${label}\` {slug: $slug})
                 WITH x WHERE x IS NULL
                 CREATE (e:\`${label}\` {slug: $slug})
-                SET e += $props
+                SET e += $props, e.id = randomUUID()
                 ${logChange('$label')}
                 RETURN count(c) AS n`,
     guard: true,

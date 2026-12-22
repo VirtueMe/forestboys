@@ -172,6 +172,9 @@ async function main() {
     }
     try {
       // ── 3. Delete ──
+      // Each event keeps its permanent id (#545): working copies refer by it.
+      const keptIds = new Map(backup.records.map(r => r.get('props') as { sanityId: string; id?: string }).map(p => [p.sanityId, p.id]))
+      for (const n of nodes) n.id = keptIds.get(n.sanityId as string) ?? null
       const ids = backup.records.map(r => (r.get('props') as { sanityId: string }).sanityId)
       await run(`
         UNWIND $rows AS id
@@ -182,7 +185,7 @@ async function main() {
       console.log(`Deleted ${ids.length} events.`)
 
       // ── 4. Create ──
-      await run(`UNWIND $rows AS n CREATE (e:Operation) SET e = n, e.state = 'published'`, nodes)
+      await run(`UNWIND $rows AS n CREATE (e:Operation) SET e = n, e.state = 'published', e.id = coalesce(n.id, randomUUID())`, nodes)
       for (const s of SINGLE) {
         await run(`
           UNWIND $rows AS x

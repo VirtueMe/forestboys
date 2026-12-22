@@ -142,7 +142,7 @@ async function main() {
           const images = imageSources(d.gallery).map(i => ({ ...i, caption: i.caption ?? null }))
           const links = importableLinks(d.links).map(l => linkSource(l.url, l.title))
           await ws.executeWrite(async tx => {
-            await tx.run(`CREATE (n:\`${p.label}\`) SET n = $props, n.state = 'published'`, { props })
+            await tx.run(`CREATE (n:\`${p.label}\`) SET n = $props, n.state = 'published', n.id = randomUUID()`, { props })
             await tx.run(`
               MATCH (n:\`${p.label}\` {sanityId: $id})
               UNWIND $images AS img

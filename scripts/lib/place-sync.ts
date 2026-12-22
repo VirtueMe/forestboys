@@ -256,7 +256,7 @@ export const applyQuery = (kind: PlaceKind) => `
 
 export const createQuery = (kind: PlaceKind) => `
   UNWIND $rows AS row
-  CREATE (n:\`${kind.label}\`) SET n = row.props, n.state = 'published'
+  CREATE (n:\`${kind.label}\`) SET n = row.props, n.state = 'published', n.id = randomUUID()
   RETURN count(n) AS n`
 
 /**
