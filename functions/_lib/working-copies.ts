@@ -7,9 +7,9 @@
  */
 
 import type { R2Bucket } from '@cloudflare/workers-types'   // the scripts' project has no global one
-import { WORKING_PREFIX, fromMetadata, toMetadata, workingKey, type WorkingCopy, type WorkingCopySummary } from '../../src/utils/workingCopy.ts'
+import { WORKING_PREFIX, fromMetadata, toMetadata, workingKey, type WorkingCopy, type WorkingCopySummary, type WorkingKind } from '../../src/utils/workingCopy.ts'
 
-export async function readWorkingCopy(bucket: R2Bucket, kind: string, slug: string): Promise<{ copy: WorkingCopy, etag: string } | null> {
+export async function readWorkingCopy(bucket: R2Bucket, kind: WorkingKind, slug: string): Promise<{ copy: WorkingCopy, etag: string } | null> {
   const o = await bucket.get(workingKey(kind, slug))
   return o ? { copy: await o.json<WorkingCopy>(), etag: o.etag } : null
 }
@@ -28,7 +28,7 @@ export async function writeWorkingCopy(bucket: R2Bucket, copy: WorkingCopy, etag
 }
 
 /** Remove a working copy, whatever it holds. R2 has no conditional delete. */
-export const removeWorkingCopy = (bucket: R2Bucket, kind: string, slug: string): Promise<void> => bucket.delete(workingKey(kind, slug))
+export const removeWorkingCopy = (bucket: R2Bucket, kind: WorkingKind, slug: string): Promise<void> => bucket.delete(workingKey(kind, slug))
 
 /** Every working copy, from the metadata alone: no body is read. */
 export async function listWorkingCopies(bucket: R2Bucket): Promise<WorkingCopySummary[]> {
