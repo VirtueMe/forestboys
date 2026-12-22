@@ -6,6 +6,8 @@ export function memoryR2(initial: Record<string, unknown> = {}) {
   const store = new Map<string, { body: string; etag: number; meta?: Record<string, string> }>(
     Object.entries(initial).map(([k, v]) => [k, { body: JSON.stringify(v), etag: 1 }]),
   )
+  // An ETag is never used twice, also after a delete, as R2's (a hash of the content) is not for another content.
+  let last = 1
   return {
     store,
     json: (key: string) => (store.has(key) ? JSON.parse(store.get(key)!.body) as Record<string, unknown> : undefined),
@@ -13,7 +15,7 @@ export function memoryR2(initial: Record<string, unknown> = {}) {
     keys: (prefix = '') => [...store.keys()].filter(k => k.startsWith(prefix)).sort(),
     get: (key: string) => {
       const o = store.get(key)
-      return Promise.resolve(o ? { httpEtag: `"${o.etag}"`, json: () => Promise.resolve(JSON.parse(o.body)), text: () => Promise.resolve(o.body) } : null)
+      return Promise.resolve(o ? { etag: `${o.etag}`, httpEtag: `"${o.etag}"`, json: () => Promise.resolve(JSON.parse(o.body)), text: () => Promise.resolve(o.body) } : null)
     },
     head: (key: string) => {
       const o = store.get(key)
@@ -22,10 +24,10 @@ export function memoryR2(initial: Record<string, unknown> = {}) {
     put: (key: string, value: string, opts?: Put) => {
       const o = store.get(key)
       if (opts?.onlyIf?.etagDoesNotMatch === '*' && o) return Promise.resolve(null)
-      if (opts?.onlyIf?.etagMatches && o && `${o.etag}` !== opts.onlyIf.etagMatches) return Promise.resolve(null)
-      const etag = (o?.etag ?? 0) + 1
+      if (opts?.onlyIf?.etagMatches && (!o || `${o.etag}` !== opts.onlyIf.etagMatches)) return Promise.resolve(null)
+      const etag = ++last
       store.set(key, { body: value, etag, meta: opts?.customMetadata })
-      return Promise.resolve({ httpEtag: `"${etag}"` })
+      return Promise.resolve({ etag: `${etag}`, httpEtag: `"${etag}"` })
     },
     list: ({ prefix = '', delimiter }: { prefix?: string; cursor?: string; delimiter?: string } = {}) => {
       const keys = [...store.keys()].filter(k => k.startsWith(prefix)).sort()
