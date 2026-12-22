@@ -10,9 +10,11 @@
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { planRename } from '~/_lib/slug-rename.ts'
+import { renameBlock } from '~/_lib/rename-block.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  PROPOSALS?:     R2Bucket
 }
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, params }) => {
@@ -32,6 +34,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params }
 
     const plan = await planRename(env, { label: current.label, from, to: body.slug })
     if ('error' in plan) return json({ error: plan.error }, plan.status)
+    if (!env.PROPOSALS) return json({ error: 'PROPOSALS R2 binding missing' }, 500)
+    const blocked = await renameBlock(env.PROPOSALS, current.label, from)
+    if (blocked) return json({ error: blocked }, 409)
     return json({
       ok: true, from: plan.from, to: plan.to,
       descriptions:  plan.rewrites.length,

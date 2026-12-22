@@ -15,10 +15,10 @@ const bucket = (objects: Record<string, unknown> = {}) => ({
   get: (key: string) => Promise.resolve(key in objects ? { json: () => Promise.resolve(objects[key]) } : null),
 })
 
-const call = (mod: { onRequestPost: unknown }, objects: Record<string, unknown> = {}, body: unknown = { slug: 'new-name' }) =>
+const call = (mod: { onRequestPost: unknown }, objects: Record<string, unknown> = {}, body: unknown = { slug: 'new-name' }, kind = 'outline') =>
   (mod.onRequestPost as (c: unknown) => Promise<Response>)({
     request: new Request('https://x.test', { method: 'POST', body: JSON.stringify(body) }),
-    env: { PROPOSALS: bucket(objects) }, params: { slug: 'old-name' }, waitUntil: () => {},
+    env: { PROPOSALS: bucket(objects) }, params: { kind, slug: 'old-name' }, waitUntil: () => {},
   })
 
 const manifest = (status: string) => ({ entities: [{ entityId: 'Person:a', status }] })
@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.mocked(renameSlug).mockReset().mockResolvedValue({ ok: true, label: 'Outline', from: 'old-name', to: 'new-name', descriptions: 1, links: 3, skipped: 0 })
 })
 
-describe('outline rename', () => {
+describe('renaming a page', () => {
   it('the preview says what would change and renames nothing', async () => {
     const res = await call(preview)
     expect(await res.json()).toEqual({ ok: true, from: 'old-name', to: 'new-name', descriptions: 1, links: 3, restoresAlias: false })
@@ -64,6 +64,24 @@ describe('outline rename', () => {
     vi.mocked(listRecords).mockResolvedValue([{ bundleId: 'b2', status: 'pending' }] as never)
     expect((await call(rename)).status).toBe(409)
     expect(listRecords).toHaveBeenCalledWith(expect.anything(), 'Outline:old-name')
+    expect(renameSlug).not.toHaveBeenCalled()
+  })
+
+  it('renames any other kind by its label, and waits for that page\'s open bundle', async () => {
+    expect((await call(rename, {}, undefined, 'person')).status).toBe(200)
+    expect(renameSlug).toHaveBeenCalledWith(expect.anything(), { label: 'Person', from: 'old-name', to: 'new-name' }, expect.anything())
+    expect(listRecords).toHaveBeenCalledWith(expect.anything(), 'Person:old-name')
+
+    vi.mocked(listRecords).mockResolvedValue([{ bundleId: 'b3', status: 'pending' }] as never)
+    expect((await call(preview, {}, undefined, 'unit')).status).toBe(409)
+  })
+
+  it('looks at no outline index or bot job for another kind', async () => {
+    expect((await call(rename, made('pending'), undefined, 'station')).status).toBe(200)
+  })
+
+  it('refuses a kind it does not rename, the event among them', async () => {
+    for (const kind of ['event', 'source', 'nothing']) expect((await call(rename, {}, undefined, kind)).status).toBe(400)
     expect(renameSlug).not.toHaveBeenCalled()
   })
 
