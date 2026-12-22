@@ -94,6 +94,7 @@ import { ref, computed, watch, onMounted, onActivated, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import AppMap from '../components/AppMap.vue'
 import AppDrawer from '../components/AppDrawer.vue'
+import { useDrawerSheet } from '../composables/useDrawerSheet'
 import FilterPanel from '../components/FilterPanel.vue'
 import { useDraftFilter } from '../composables/useDraftFilter.ts'
 import ItemCard from '../components/ItemCard.vue'
@@ -116,6 +117,7 @@ const route = useRoute()
 const { locations, stations, people, orgColors, districtColors, loading, init, refreshIfStale } = useLocationCache()
 const { position, denied, init: geoInit, request: geoRequest } = useGeolocation()
 const mapRef = ref<InstanceType<typeof AppMap> | null>(null)
+const drawerSheet = useDrawerSheet()
 const drawerRef = ref<InstanceType<typeof AppDrawer> | null>(null)
 const selected = ref<MapItem | IdbPerson | null>(null)
 
@@ -203,7 +205,7 @@ const HANDLE_ROW_H = 44
 
 const cardsPerPage = computed(() => {
   const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768
-  const drawerH = isDesktop ? (typeof window !== 'undefined' ? window.innerHeight : 900) : 420
+  const drawerH = isDesktop ? (typeof window !== 'undefined' ? window.innerHeight : 900) : drawerSheet.restingPx.value
   const available = drawerH - HANDLE_ROW_H - 10
   return Math.max(1, Math.floor(available / (CARD_HEIGHT + CARD_GAP)))
 })

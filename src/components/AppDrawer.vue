@@ -7,7 +7,16 @@
 
     <!-- Row 1: identity — count + title + Kartoversikt -->
     <div class="header-identity">
-      <div class="handle"></div>
+      <div
+        class="handle-zone"
+        @pointerdown="onHandleDown"
+        @pointermove="onHandleMove"
+        @pointerup="onHandleUp"
+        @pointercancel="onHandleUp"
+        @click="onHandleClick"
+      >
+        <div class="handle"></div>
+      </div>
       <span v-if="titleCount !== undefined" class="title-badge">{{ titleCount }}</span>
       <button
         v-if="onOverview"
@@ -117,10 +126,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import PageDots from './PageDots.vue'
+import { useDrawerSheet, attachDrawerSheet, detachDrawerSheet, syncViewport } from '../composables/useDrawerSheet'
 
-defineProps<{
+const props = defineProps<{
   title: string
   titleCount?: number
   pageCount: number
@@ -144,6 +154,42 @@ function onTouchEnd(e: TouchEvent) {
   if (Math.abs(dx) < 40) return
 }
 
+const sheet = useDrawerSheet()
+let dragStartY = 0
+let dragStartH = 0
+let dragging = false
+let moved = false
+let lastDragEnd = 0
+function onHandleDown(e: PointerEvent) {
+  dragging = true
+  moved = false
+  dragStartY = e.clientY
+  dragStartH = sheet.heightPx.value
+  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+}
+function onHandleMove(e: PointerEvent) {
+  if (!dragging) return
+  const dy = dragStartY - e.clientY
+  if (Math.abs(dy) > 4) moved = true
+  if (moved) sheet.dragTo(dragStartH + dy)
+}
+function onHandleUp() {
+  if (!dragging) return
+  dragging = false
+  if (moved) { lastDragEnd = Date.now(); sheet.release() }
+}
+// A tap (no drag) toggles half ↔ full; peek opens to half.
+function onHandleClick() {
+  // The click a browser fires at the end of a drag is not a tap.
+  if (Date.now() - lastDragEnd < 50) return
+  sheet.set(sheet.state.value === 'half' ? 'full' : 'half')
+}
+onMounted(() => { attachDrawerSheet(); window.addEventListener('resize', syncViewport) })
+onBeforeUnmount(() => { window.removeEventListener('resize', syncViewport); detachDrawerSheet() })
+
+// A detail with a back bar needs more than the peek strip.
+watch(() => props.onBack, back => { if (back && sheet.state.value === 'peek') sheet.set('half') })
+
 defineExpose({
   page,
   resetPage: () => { page.value = 0 },
@@ -157,6 +203,7 @@ defineExpose({
   left: 0;
   right: 0;
   height: var(--drawer-height);
+  max-height: calc(100dvh - var(--nav-height));
   background: var(--paper-raised);
   border-top: 2px solid var(--rule);
   display: flex;
@@ -246,6 +293,13 @@ defineExpose({
   flex-shrink: 0;
 }
 
+.handle-zone {
+  padding: var(--space-sm) var(--space-xs);
+  margin: calc(-1 * var(--space-sm)) 0;
+  touch-action: none;
+  cursor: grab;
+}
+@media (min-width: 768px) { .handle-zone { display: none; } }
 .handle {
   width: 36px;
   height: 4px;
