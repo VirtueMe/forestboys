@@ -13,13 +13,22 @@
     rel="noopener noreferrer"
     class="source-popover-link"
   >Åpne kilde ↗</a>
-  <p v-else-if="!source" class="source-popover-meta source-popover-missing">
+  <RouterLink
+    v-if="source && hasSourcePage(source.type)"
+    :to="sourcePagePath(id)"
+    class="source-popover-link source-popover-about"
+  >
+    Om kilden
+  </RouterLink>
+  <p v-if="!source" class="source-popover-meta source-popover-missing">
     Kilden finnes ikke i grafen ennå ({{ id }}).
   </p>
 </template>
 
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
 import { sourceTypeLabel } from '@/utils/labels.ts'
+import { hasSourcePage, sourcePagePath } from '@/utils/sourcePath.ts'
 /**
  * SourceRefDetails — the body of one SourceRef's details: type, title,
  * reference (page), domain and a link. SourceRef places it either as a
@@ -42,6 +51,7 @@ function typeLabel(type: string | null): string {
 </script>
 
 <style scoped>
+.source-popover-about { margin-left: var(--space-sm); }
 .source-popover-header {
   display: flex;
   align-items: center;

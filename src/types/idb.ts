@@ -127,7 +127,8 @@ export interface IdbEventDetail {
   description?: unknown[]   // raw SanityBlock[] — not pre-flattened
   thumbnailUrl?: string
   gallery?: IdbGalleryImage[]
-  links?: { _key: string; title?: string; link: string }[]
+  /** `sourceId` and `sourceType` are missing on a detail cached before #13; the link is then shown without «Om kilden». */
+  links?: { _key: string; title?: string; link: string; sourceId?: string; sourceType?: string | null }[]
   locationFrom?: { title: string; slug: string } | null
   locationTo?: { title: string; slug: string } | null
   stationFrom?: { title: string; slug: string } | null

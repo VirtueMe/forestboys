@@ -58,16 +58,17 @@ function eventPage(label: string): Record<string, QueryDef> {
       RETURN p.slug AS slug, p.canonicalName AS name
       ORDER BY pos, name`,
     },
-    // «Nyttige lenker»: the sources the event is referenced in (books, schedules, archive items). The
-    // relationship stores no order, so they come by title.
+    // «Nyttige lenker»: the sources the event is referenced in (books, schedules, archive items). Same
+    // order as the person page: nb.no-backed first, then type, then title (#13).
     links: {
       access: 'public',
       params: { slug: 'string' },
       cypher: `
       MATCH (e:\`${label}\` {slug: $slug})-[:REFERENCED_IN]->(src:Source)
       WHERE ${visible('e')} AND ${visible('src')} AND src.url IS NOT NULL AND trim(src.url) <> ''
-      RETURN DISTINCT src.id AS id, src.title AS title, src.url AS url
-      ORDER BY coalesce(src.title, src.url), src.url`,
+      RETURN DISTINCT src.id AS id, src.title AS title, src.url AS url, src.type AS type,
+             coalesce(src.nbBacked, false) AS nbBacked
+      ORDER BY nbBacked DESC, type, coalesce(title, url), url`,
     },
   }
 }

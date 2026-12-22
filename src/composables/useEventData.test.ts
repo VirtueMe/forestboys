@@ -47,7 +47,7 @@ describe('useEventData: the page shows what the graph holds, and nothing else', 
     expect(d.locationFrom.value?.slug).toBe('oslo')
     expect(d.stationFrom.value?.slug).toBe('stn-1')
     expect(d.gallery.value).toHaveLength(1)
-    expect(d.links.value).toEqual([{ _key: 'src:1', title: 'Kilde', link: 'https://example.org/k' }])
+    expect(d.links.value).toEqual([{ _key: 'src:1', sourceId: 'src:1', title: 'Kilde', link: 'https://example.org/k' }])
     expect(d.savedSections.value).toHaveLength(1)
   })
 
