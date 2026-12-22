@@ -95,7 +95,7 @@ export function stripBridgeProps(props: Record<string, unknown>): { kept: Record
 
 /**
  * The path of an entity on a site that runs this application (src/router/index.ts), or null when the
- * kind has no page of its own (an Article, a Source): the exporter then gives the path itself.
+ * kind has no page of its own (an Article): the exporter then gives the path itself.
  */
 export function entityPath(kind: string, key: string): string | null {
   switch (kind) {
@@ -109,6 +109,7 @@ export function entityPath(kind: string, key: string): string | null {
     case 'Incident':      return `/events/${key}`
     case 'Outline':
     case 'Unit':          return `/outlines/${key}`
+    case 'Source':        return `/source/${key}`
     default:              return null
   }
 }

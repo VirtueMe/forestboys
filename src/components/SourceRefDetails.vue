@@ -19,6 +19,7 @@
 </template>
 
 <script setup lang="ts">
+import { sourceTypeLabel } from '@/utils/labels.ts'
 /**
  * SourceRefDetails — the body of one SourceRef's details: type, title,
  * reference (page), domain and a link. SourceRef places it either as a
@@ -35,24 +36,8 @@ defineProps<{
 
 const emit = defineEmits<{ close: [] }>()
 
-const TYPE_LABELS: Record<string, string> = {
-  book:         'Bok',
-  website:      'Nettside',
-  registry:     'Register',
-  encyclopedia: 'Leksikon',
-  reference:    'Oppslagsverk',
-  newspaper:    'Avis',
-  map:          'Kart',
-  archive:      'Arkiv',
-  video:        'Video',
-  academic:     'Akademisk',
-  report:       'Rapport',
-  editorial:    'Redaksjonell vurdering',
-  photograph:   'Fotografi',
-}
 function typeLabel(type: string | null): string {
-  if (!type) return ''
-  return TYPE_LABELS[type] ?? type
+  return type ? sourceTypeLabel(type) : ''
 }
 </script>
 

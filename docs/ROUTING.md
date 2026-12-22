@@ -19,6 +19,7 @@
 /outlines                  Oversikter list
 /outlines/new              Create an outline: title + slug (admins), then the page opens in edit mode (#433)
 /outlines/:slug            Oversikt detail
+/source/:slug              One source (#179); the slug is the Source's id. Photographs have no page
 /registre                  Registre (stub)
 /about                     Om oss
 /endringslogg              Endringslogg — releases from CHANGELOG.md + commits since the latest tag
