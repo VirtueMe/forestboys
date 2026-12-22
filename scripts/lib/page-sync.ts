@@ -15,7 +15,6 @@ import { importedBlocks } from './description-sync.ts'
 import { stableJson } from './sanity-sha.ts'
 
 export type PageName = 'home' | 'about'
-export const PAGE_NAMES: PageName[] = ['home', 'about']
 
 /** What a card should be, from Sanity. */
 export interface WantedCard {
@@ -32,7 +31,8 @@ export interface WantedCard {
 }
 
 export interface GraphCard {
-  page:      string
+  /** Our name of the page, not its slug. */
+  page:      PageName
   id:        string
   sanityKey: string | null
   title:     string | null
@@ -183,13 +183,19 @@ export function pageDocs(docs: (Doc & { _type: string })[]): PageDocs {
 
 /* ── Graph ────────────────────────────────────────────────── */
 
-/** `$pages` maps our two page names to the `Page` slugs, so a test can use its own. */
+/** A row of `graphQuery` as a card. `pages` maps our two page names to the `Page` slugs, so a test can use its own. */
+export function toGraphCard(row: Record<string, unknown>, pages: Record<PageName, string>): GraphCard {
+  const page = (Object.keys(pages) as PageName[]).find(n => pages[n] === row.slug)!
+  const order = row.order as number | { toNumber(): number }
+  return { ...(row as unknown as GraphCard), page, order: typeof order === 'number' ? order : order.toNumber() }
+}
+
 export const graphQuery = `
   MATCH (p:Page)-[:HAS_CARD]->(c:Card) WHERE p.slug IN $slugs
   OPTIONAL MATCH (c)-[:HAS_CONTENT]->(d:Description)
   WITH p, c, d ORDER BY d.order
   WITH p, c, [x IN collect(d.content) WHERE x IS NOT NULL] AS contents
-  RETURN p.slug AS page, c.id AS id, c.sanityKey AS sanityKey, c.title AS title, toInteger(c.order) AS order,
+  RETURN p.slug AS slug, c.id AS id, c.sanityKey AS sanityKey, c.title AS title, toInteger(c.order) AS order,
          head([(c)-[:HAS_HERO_IMAGE]->(i:Source) | i.id]) AS hero, contents`
 
 export const backupQuery = `
@@ -210,8 +216,7 @@ const createCards = `
 const setProps = `
   UNWIND $rows AS row
   MATCH (:Page {slug: row.slug})-[:HAS_CARD]->(c:Card {id: row.id})
-  SET c += row.props
-  RETURN count(c) AS n`
+  SET c += row.props`
 
 /** One section: Sanity has one text per card. The old sections go, with their citations (they are in the backup). */
 const setText = `
@@ -246,7 +251,7 @@ export function writesFor(plan: PagePlan, pages: Record<PageName, string>): { qu
   const picture = (w: WantedCard, id: string) => ({ ...at(w, id), image: w.image })
   const changed = (what: CardChange) => plan.update.filter(u => u.changes.includes(what))
   return [
-    { query: removeCards, rows: plan.remove.map(g => ({ slug: g.page, id: g.id })) },
+    { query: removeCards, rows: plan.remove.map(g => ({ slug: pages[g.page], id: g.id })) },
     { query: createCards, rows: plan.create.map(({ id, wanted: w }) => {
       const { headingLevel, ...create } = w.create
       return { ...at(w, id), props: { ...create, ...(headingLevel && { headingLevel }), title: w.title, order: w.order, sanityKey: w.key } }

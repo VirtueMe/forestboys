@@ -101,6 +101,7 @@ jobs:
       # The start page's and the about page's cards (#535): here Sanity writes over what the admin pages changed. Before the
       # image copy, which takes a new card picture.
       - name: Page sync
+        if: ${{ !cancelled() }}
         run: node scripts/sync/sync-page.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
       - name: Event sync
         if: ${{ !cancelled() }}

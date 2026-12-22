@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import neo4j from 'neo4j-driver'
 import { neo4jDriver } from './person-sync.ts'
-import { backupQuery, graphQuery, planPages, wantedCards, writesFor, type GraphCard, type PageDocs, type PageName } from './page-sync.ts'
+import { backupQuery, graphQuery, planPages, toGraphCard, wantedCards, writesFor, type PageDocs, type PageName } from './page-sync.ts'
 
 const ENABLED = process.env.NEO4J_TEST === '1'
 const RUN = Math.random().toString(36).slice(2, 8)
@@ -34,13 +34,8 @@ const docs = (cards: { _key: string, title: string, description: unknown }[]): P
 })
 
 async function sync(d: PageDocs) {
-  const graph = (await run(graphQuery, { slugs: Object.values(PAGES) }))
-    .map(o => ({ ...o, order: neo4j.isInt(o.order) ? o.order.toNumber() : o.order }) as GraphCard)
-  const wanted = wantedCards(d)
-  // The library names the two pages 'home' and 'about'; the graph rows carry the test's slugs.
-  const named = graph.map(g => ({ ...g, page: g.page === PAGES.home ? 'home' : 'about' }))
-  const plan = planPages(wanted, named)
-  plan.remove = plan.remove.map(g => ({ ...g, page: PAGES[g.page as PageName] }))
+  const graph = (await run(graphQuery, { slugs: Object.values(PAGES) })).map(o => toGraphCard(o, PAGES))
+  const plan = planPages(wantedCards(d), graph)
   // Card ids are unique in the whole graph, so the test's cards are not `card:home:1`.
   plan.create = plan.create.map(c => ({ ...c, id: `${P}${c.id}` }))
   const s = driver.session({ defaultAccessMode: neo4j.session.WRITE })
