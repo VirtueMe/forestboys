@@ -9,6 +9,8 @@
       @created="onScalarCreated"
     />
 
+    <PageSlugEditor v-if="!createMode" kind="station" :slug="slug" />
+
     <StationNamesEditor
       v-if="!createMode"
       ref="namesEditor"
@@ -51,6 +53,7 @@
 </template>
 
 <script setup lang="ts">
+import PageSlugEditor from '@/components/PageSlugEditor.vue'
 /**
  * StationEditPane — admin "Rediger" pane for a Station. Bundles the
  * scalar editor, the other names (HAS_NAME) and the Beskrivelse description

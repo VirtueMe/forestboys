@@ -29,9 +29,9 @@ test.describe('duplicate, in the edit header', () => {
   // The recorded page is the only one the replay knows, so the stub answers with its own slug: the copy "is" this page.
   test('and the page opens in edit mode', async ({ page }) => {
     await open(page, 'admin', { status: 200, json: { ok: true, slug: person.slug, sections: 1 } })
-    await expect(page.getByRole('button', { name: 'Rediger' })).not.toHaveClass(/active/)
+    await expect(page.getByRole('button', { name: 'Rediger', exact: true })).not.toHaveClass(/active/)
     await page.getByTestId('duplicate-btn').click()
-    await expect(page.getByRole('button', { name: 'Rediger' })).toHaveClass(/active/)
+    await expect(page.getByRole('button', { name: 'Rediger', exact: true })).toHaveClass(/active/)
   })
 
   test('a refused copy says so and stays on the page', async ({ page }) => {

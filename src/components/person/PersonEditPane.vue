@@ -9,6 +9,8 @@
       @created="onScalarCreated"
     />
 
+    <PageSlugEditor v-if="!createMode" kind="person" :slug="person.slug" />
+
     <DescriptionEditor
       ref="descEditor"
       :saved="savedSections"
@@ -43,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import PageSlugEditor from '@/components/PageSlugEditor.vue'
 /**
  * PersonEditPane — the admin "Rediger" pane on a person page. Bundles the
  * three editors (Grunnleggende, Beskrivelse, the four Relation lists).

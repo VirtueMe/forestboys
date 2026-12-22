@@ -18,7 +18,7 @@ An admin has the tabs *Forhåndsvisning / Rediger / Forslag*. **Rediger** holds:
 | Editor | Writes | Endpoint |
 | --- | --- | --- |
 | Bot («Be om forslag») | a request for a proposal bundle | `/api/proposals/*` |
-| `OutlineSlugEditor` | the address | `POST /api/admin/outline/:slug/rename-preview`, `…/rename` (the endpoints of every kind, `api/admin/[kind]/[slug]`) |
+| `PageSlugEditor` | the address | `POST /api/admin/outline/:slug/rename-preview`, `…/rename` (the endpoints of every kind, `api/admin/[kind]/[slug]`) |
 | `DescriptionEditor` | the description sections | `PATCH /api/admin/outline/:slug/sections` |
 | `OutlinePeopleEditor` | the mentioned people | `PATCH /api/admin/outline/:slug/people` |
 
@@ -34,7 +34,7 @@ editors above. The node has no `sanityId`, so the Sanity sync leaves it alone (`
 
 ### Rename (#456)
 
-`OutlineSlugEditor` has its own button: «Endre adressen» asks `rename-preview` what would change, and confirming it
+`PageSlugEditor` has its own button: «Endre adressen» asks `rename-preview` what would change, and confirming it
 posts `rename`. The page then loads again under the new slug, so unsaved changes in the other editors are lost (the
 question says so). The rename is `renameSlug` (`SCHEMA.md`, *SlugAlias*): the old address leads on, links in
 descriptions are rewritten, and what the outline produced follows (`originOutline`).

@@ -1,13 +1,13 @@
 <template>
   <section class="section">
-    <h2 class="section-heading"><label for="edit-outline-slug">Slug</label></h2>
+    <h2 class="section-heading"><label :for="`edit-${kind}-slug`">Slug</label></h2>
     <SlugField
-      id="edit-outline-slug"
+      :id="`edit-${kind}-slug`"
       ref="slugField"
       v-model="draft"
       :saved="slug"
-      query="slug.outline"
-      taken-message="Slug finnes allerede for en informasjonsside."
+      :query="`slug.${kind}`"
+      taken-message="Slug finnes allerede."
     />
     <div v-if="dirty" class="slug-actions">
       <button type="button" class="slug-save" :disabled="busy || !slugField?.usable" @click="ask">
@@ -19,9 +19,9 @@
     <RenameConfirm
       v-model="open"
       :plan="plan"
-      route="/outlines/"
+      :route="PREFIX[kind]"
       confirm-label="Endre adressen"
-      warning="Siden lastes på nytt: ulagrede endringer i de andre feltene går tapt."
+      :warning="registry ? undefined : 'Siden lastes på nytt: ulagrede endringer i de andre feltene går tapt.'"
       :busy="busy"
       @confirm="rename"
     />
@@ -30,17 +30,31 @@
 
 <script setup lang="ts">
 /**
- * OutlineSlugEditor — change an outline's address (#456). It has a button of its own and not the other editors' save:
- * they write to the slug the page has, so after a rename the page is loaded again under the new one.
+ * PageSlugEditor — change a page's address (#456, #287). It has a button of its own and not the other editors' save:
+ * they write to the slug the page has, so after a rename the page is loaded again under the new one. Where the page
+ * keeps track of unsaved changes, the rename waits until there are none, since loading again would drop them.
  */
 import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import SlugField from '@/components/SlugField.vue'
 import RenameConfirm from '@/components/RenameConfirm.vue'
 import { authFetch } from '@/composables/useAuth.ts'
+import { useSaveRegistry } from '@/composables/useSaveRegistry.ts'
 import type { RenamePreview } from '@/utils/renameSummary.ts'
 
-const props = defineProps<{ slug: string }>()
-const emit = defineEmits<{ renamed: [slug: string] }>()
+/** The kinds with an edit pane of their own page; an event renames with its other fields. */
+type Kind = 'person' | 'organization' | 'unit' | 'station' | 'transport' | 'location' | 'equipment' | 'outline'
+// The address the reader sees. Not `KIND_ROUTES`: that has `/map/` for a location, its other address.
+const PREFIX: Record<Kind, string> = {
+  person: '/person/', organization: '/organization/', unit: '/district/', station: '/station/',
+  transport: '/transport/', location: '/location/', equipment: '/equipment/', outline: '/outlines/',
+}
+
+const props = defineProps<{ kind: Kind; slug: string }>()
+
+const route    = useRoute()
+const router   = useRouter()
+const registry = useSaveRegistry()
 
 const slugField = ref<InstanceType<typeof SlugField> | null>(null)
 const draft = ref(props.slug)
@@ -59,12 +73,20 @@ function revert() {
   slugField.value?.lock()
 }
 
+/** Whether something on the page is not saved; says so where it is. */
+function unsaved(): boolean {
+  registry?.flushAll()
+  if (!registry?.dirtyCount.value) return false
+  error.value = `Lagre eller angre først: ${registry.dirtyLabels.value.join(', ')}.`
+  return true
+}
+
 /** Both calls: the draft goes as it is, and an answer that is not ok is shown as it is. */
 async function post<T>(action: 'rename-preview' | 'rename'): Promise<T | null> {
   busy.value  = true
   error.value = null
   try {
-    const res = await authFetch(`/api/admin/outline/${encodeURIComponent(props.slug)}/${action}`, {
+    const res = await authFetch(`/api/admin/${props.kind}/${encodeURIComponent(props.slug)}/${action}`, {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify({ slug: draft.value.trim() }),
@@ -82,6 +104,7 @@ async function post<T>(action: 'rename-preview' | 'rename'): Promise<T | null> {
 
 /** Nothing is written by the question. */
 async function ask() {
+  if (unsaved()) return
   const preview = await post<RenamePreview>('rename-preview')
   if (!preview) return
   plan.value = preview
@@ -90,8 +113,10 @@ async function ask() {
 
 async function rename() {
   open.value = false
+  if (unsaved()) return
   const done = await post<{ slug: string }>('rename')
-  if (done) emit('renamed', done.slug)
+  // The same route with the new slug, so /location/ stays /location/.
+  if (done) await router.replace({ params: { ...route.params, slug: done.slug }, query: route.query, hash: route.hash })
 }
 </script>
 

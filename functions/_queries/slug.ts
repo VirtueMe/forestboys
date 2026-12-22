@@ -1,7 +1,7 @@
 /**
  * Slug checks: «is this slug taken?» for the editors that choose one. Editor only, and an editor sees drafts too, so a
- * draft holds its slug. One query per kind: the label is fixed here, never sent. Event and Outline also count the old
- * address of another page (#96); `own` is the slug the page has now, so its own alias does not block it.
+ * draft holds its slug. One query per kind: the label is fixed here, never sent. The old address of another page counts
+ * too (#96); `own` is the slug the page has now, so its own alias does not block it.
  *
  * `slug.resolve` is the public one: a link names a page by slug, and a visitor is sent to it. The kinds are fixed here
  * (the same as `KIND_ROUTES` in `src/utils/slugResolver.ts`), and a draft, or an old address that leads to a draft,
@@ -15,14 +15,6 @@ const RESOLVE_KINDS = RESOLVE_LABELS.map(l => `n:\`${l}\``).join(' OR ')
 
 /** The slug as the database spells it, hyphens and the like removed, to compare with the keys. */
 const FLAT = "toLower(replace(replace(replace(replace(replace(n.slug, '-', ''), ' ', ''), '_', ''), '.', ''), '/', ''))"
-
-function plain(label: string): QueryDef {
-  return {
-    access: 'editor',
-    params: { slug: 'string' },
-    cypher: `MATCH (n:\`${label}\` {slug: $slug}) RETURN n.slug AS slug LIMIT 1`,
-  }
-}
 
 function withAlias(labels: string[], route: string): QueryDef {
   const any = labels.map(l => `n:\`${l}\``).join(' OR ')
@@ -62,13 +54,13 @@ export const slugQueries = defineQueries('slug', {
       RETURN labels(n)[0] AS label, a.slug AS slug, n.slug AS target
       LIMIT 10`,
   },
-  person:       plain('Person'),
-  unit:         plain('Unit'),
-  organization: plain('Organization'),
-  location:     plain('Location'),
-  station:      plain('Station'),
-  transport:    plain('Transport'),
-  equipment:    plain('EquipmentType'),
+  person:       withAlias(['Person'], '/person/'),
+  unit:         withAlias(['Unit'], '/district/'),
+  organization: withAlias(['Organization'], '/organization/'),
+  location:     withAlias(['Location'], '/map/'),
+  station:      withAlias(['Station'], '/station/'),
+  transport:    withAlias(['Transport'], '/transport/'),
+  equipment:    withAlias(['EquipmentType'], '/equipment/'),
   event:        withAlias(['Incident', 'Operation'], '/events/'),
   outline:      withAlias(['Outline'], '/outlines/'),
 })
