@@ -226,3 +226,27 @@ describe.skipIf(!ENABLED)('renaming a unit, against the local Neo4j (#287)', () 
       { d: `desc:Person:${P}member:1`, to: `/district/${P}unit-2` })).toBe(1)
   })
 })
+
+describe.skipIf(!ENABLED)('renaming every kind of page with an edit pane, against the local Neo4j (#287)', () => {
+  beforeAll(cleanup)
+  afterAll(cleanup)
+
+  const KINDS = [
+    ['Person', '/person/'], ['Organization', '/organization/'], ['Unit', '/district/'], ['Station', '/station/'],
+    ['Transport', '/transport/'], ['Location', '/map/'], ['EquipmentType', '/equipment/'],
+  ] as const
+
+  it.each(KINDS)('%s: the old address stays with the page, is refused to another, and can be taken back', async (label, route) => {
+    const k = label.toLowerCase()
+    const [a, b, other] = [`${P}${k}-a`, `${P}${k}-b`, `${P}${k}-other`]
+    await runCypher(env, `CREATE (:\`${label}\` {slug: $a, canonicalName: 'A'}), (:\`${label}\` {slug: $other, canonicalName: 'B'})`, { a, other })
+
+    expect(await renameSlug(env, { label, from: a, to: other }, BY, AT)).toMatchObject({ status: 409 })   // a live page has it
+    expect(await renameSlug(env, { label, from: a, to: b }, BY, AT)).toMatchObject({ ok: true })
+    expect(await findAlias(env, route, a)).toEqual({ label, slug: b })
+    expect(await renameSlug(env, { label, from: other, to: a }, BY, AT)).toMatchObject({ status: 409 })   // an old address has it
+    expect(await renameSlug(env, { label, from: b, to: a }, BY, AT)).toMatchObject({ ok: true })          // its own, taken back
+    expect(await findAlias(env, route, a)).toBeNull()
+    expect(await findAlias(env, route, b)).toEqual({ label, slug: a })
+  })
+})

@@ -443,7 +443,7 @@ export async function applyEntityOps(
       case 'set-props': {
         const set = Object.fromEntries(Object.entries(op.props).map(([k, v]) => [k, v.to ?? null]))
         // A page with an address of its own is renamed by the rename helper, after the rest: it keeps the old slug as an
-        // alias and rewrites the links to it (#96). Other kinds (a Unit, a Source) just get the property.
+        // alias and rewrites the links to it (#96). A kind without an address (a Source) just gets the property.
         const renameTo = routeOf(kind) && typeof set.slug === 'string' && set.slug !== slug ? set.slug : null
         if (renameTo) { rename = renameTo; delete set.slug }
         if (!Object.keys(set).length) break      // only the rename; it is reported when it runs
