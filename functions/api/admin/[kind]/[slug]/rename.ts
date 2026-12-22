@@ -12,7 +12,7 @@ import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { renameSlug } from '~/_lib/slug-rename.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
-import { renameBlock } from '~/_lib/rename-block.ts'
+import { checkRename } from '~/_lib/rename-block.ts'
 import { renameLabel } from '~/_lib/rename-label.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
@@ -32,8 +32,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   if (!body || typeof body.slug !== 'string') return json({ error: 'slug required' }, 400)
 
   try {
-    const blocked = await renameBlock(env.PROPOSALS, label, from)
-    if (blocked) return json({ error: blocked }, 409)
+    const check = await checkRename(env, env.PROPOSALS, { label, from, to: body.slug })
+    if ('error' in check) return json({ error: check.error }, check.status)
     const r = await renameSlug(env, { label, from, to: body.slug }, { actor: actorOf(guard), via: 'editor' })
     if ('error' in r) return json({ error: r.error }, r.status)
     waitUntil(invalidateSitemap(env))

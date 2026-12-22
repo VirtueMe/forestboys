@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 1, name: 'A', role: 'admin' })) }))
 vi.mock('~/_lib/neo4j.ts', () => ({ runCypher: vi.fn() }))
 vi.mock('~/_lib/slug-rename.ts', () => ({ planRename: vi.fn() }))
-vi.mock('~/_lib/rename-block.ts', () => ({ renameBlock: vi.fn(() => Promise.resolve(null)) }))
+vi.mock('~/_lib/entity-records.ts', () => ({ listRecords: vi.fn(() => Promise.resolve([])) }))
 
 const { runCypher } = await import('~/_lib/neo4j.ts')
 const { planRename } = await import('~/_lib/slug-rename.ts')

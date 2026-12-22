@@ -1,15 +1,27 @@
 /**
  * When a page's slug may not change (#456, #287). Bundles name an entity by slug in R2, which a rename does not rewrite:
  * accepting one afterwards would not find the page. So the rename waits until nothing is open. An outline has two more
- * things that name it: a bot job and the bundles made from it (`outlineId`). Returns the message for the editor, or null
- * when it may go ahead.
+ * things that name it: a bot job and the bundles made from it (`outlineId`).
  */
 
 import { listRecords } from './entity-records.ts'
+import { planRename, type RenameFailure, type RenamePlan, type RenameRequest } from './slug-rename.ts'
+import type { Neo4jEnv } from './neo4j.ts'
 import { bundleCounts } from '../../src/utils/bundleStatus.ts'
 import type { BundleManifest } from './bundle-validate.ts'
 
-export async function renameBlock(bucket: R2Bucket, label: string, slug: string): Promise<string | null> {
+/**
+ * May this page be renamed? The one question every rename path asks: what would change, or why not (the slug, or something
+ * open for the page). Writes nothing.
+ */
+export async function checkRename(env: Neo4jEnv, bucket: R2Bucket, req: RenameRequest): Promise<RenamePlan | RenameFailure> {
+  const plan = await planRename(env, req)
+  if ('error' in plan) return plan
+  const blocked = await renameBlock(bucket, req.label, req.from)
+  return blocked ? { error: blocked, status: 409 } : plan
+}
+
+async function renameBlock(bucket: R2Bucket, label: string, slug: string): Promise<string | null> {
   const fromOutline = label === 'Outline' ? await outlineBlock(bucket, slug) : null
   if (fromOutline) return fromOutline
 
