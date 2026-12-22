@@ -132,6 +132,24 @@ describe.skipIf(!ENABLED)('person, unit and organization queries, against the lo
     expect(await links(true)).toEqual([s('img'), s('img-draft')].sort())
   })
 
+  it('an event lists its sources as the person page does: nb.no-backed first, then type, then title (#13)', async () => {
+    await runCypher(env, `
+      CREATE (op:Operation {slug: $op, codeName: 'Order', state: 'published'})
+      WITH op UNWIND $sources AS src
+      CREATE (s:Source) SET s = src
+      CREATE (op)-[:REFERENCED_IN]->(s)`, {
+      op: s('op-order'),
+      sources: [
+        { id: s('web-a'),  type: 'website', title: 'A', url: 'https://example.test/1' },
+        { id: s('book-z'), type: 'book',    title: 'Z', url: 'https://example.test/2' },
+        { id: s('book-b'), type: 'book',    title: 'B', url: 'https://example.test/3' },
+        { id: s('nb'),     type: 'website', title: 'Y', url: 'https://example.test/4', nbBacked: true },
+      ],
+    })
+    const ids = await ask('event.operationLinks', { slug: s('op-order') }, false).then(r => r.map(x => x.id))
+    expect(ids).toEqual([s('nb'), s('book-b'), s('book-z'), s('web-a')])
+  })
+
   it('a draft event is hidden from a visitor, also by its kind-less lookup', async () => {
     expect(await ask('event.bySlug', { slug: s('op-draft') }, false)).toEqual([])
     expect(await ask('event.bySlug', { slug: s('op-draft') }, true)).toHaveLength(1)

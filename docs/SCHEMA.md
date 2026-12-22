@@ -92,6 +92,16 @@ Examples:
 
 **Parse rule:** split on `#`, then on `:`, then on `,`, then on `..`. Backward-compatible with bare `<source-id>` refs.
 
+### A Source's page — `/source/<id>` (#179)
+
+Every `Source` except a photograph (`type = 'photograph'`) has a page: title, type, author, date, link, description and
+what is `REFERENCED_IN` it. A photograph has none; it keeps its place on the page that shows it. The page is public, under
+the ordinary draft rule (*Publication state*): a draft Source is «ikke funnet» to a visitor, and a draft that cites a
+published Source is not named. Lists of sources link out to the source itself, with «Om kilden» beside it for this page.
+
+The path is what `entityPath('Source', id)` gives, so a package's `source.path` for a Source is its page. Sources are not
+in `/sitemap.txt`: an unknown id shows «ikke funnet» with status 200.
+
 ### `HAS_IMAGE` + photo metadata
 
 ```
