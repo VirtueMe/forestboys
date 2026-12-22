@@ -38,7 +38,7 @@ describe.skipIf(!ENABLED)('entity facade, against the local Neo4j', () => {
     const slug = `${P}a`
     expect(await createEntity(env, { label: 'Person', slug, props: { state: 'draft', canonicalName: 'Berit', home: null }, actor, via: 'editor' })).toBe(true)
     const [n] = await q<{ p: Record<string, unknown> }>(`MATCH (p:Person {slug: $slug}) RETURN properties(p) AS p`, { slug })
-    expect(n.p).toEqual({ slug, state: 'draft', canonicalName: 'Berit' })
+    expect(n.p).toEqual({ slug, state: 'draft', canonicalName: 'Berit', id: expect.stringMatching(/^[0-9a-f-]{36}$/) })
     const log = await changes(slug)
     expect(log).toHaveLength(1)
     expect(log[0]).toMatchObject({ entityId: `Person:${slug}`, kind: 'Person', action: 'created', actor: actor.id, actorName: 'Test Editor', via: 'editor' })

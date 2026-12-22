@@ -211,5 +211,5 @@ export const GALLERY_QUERY = `
 
 export const CREATE_QUERY = `
   UNWIND $rows AS row
-  CREATE (n:Transport) SET n = row.props, n.state = 'published'
+  CREATE (n:Transport) SET n = row.props, n.state = 'published', n.id = randomUUID()
   RETURN count(n) AS n`

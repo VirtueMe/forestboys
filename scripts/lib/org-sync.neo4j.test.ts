@@ -30,7 +30,7 @@ describe.skipIf(!ENABLED)('org sync writes, against the local Neo4j', () => {
     if (!/^(localhost|127\.0\.0\.1|::1)$/.test(host)) throw new Error(`NEO4J_URI points at ${host}: this test only runs against localhost`)
     await cleanup()
     await run(`
-      CREATE (:Organization {slug: $p + 'org', sanityId: $p + 'org', canonicalName: 'Prøveorg', sortPrefix: '09', rawName: '09-Prøveorg', color: '#112233', sanityUpdatedAt: '2026-04-08T00:00:00Z'})
+      CREATE (:Organization {slug: $p + 'org', id: $p + 'org-id', sanityId: $p + 'org', canonicalName: 'Prøveorg', sortPrefix: '09', rawName: '09-Prøveorg', color: '#112233', sanityUpdatedAt: '2026-04-08T00:00:00Z'})
       CREATE (:Unit {slug: $p + 'dist', sanityId: $p + 'dist', type: 'district', canonicalName: 'Prøvedistrikt', sanityUpdatedAt: '2026-04-08T00:00:00Z'})
       CREATE (:Unit {slug: $p + 'troop', sanityId: $p + 'troop', type: 'troop', canonicalName: 'Ikke distrikt'})`, { p: P })
   })
@@ -53,7 +53,7 @@ describe.skipIf(!ENABLED)('org sync writes, against the local Neo4j', () => {
     const [{ n: count }] = await run(applyQuery(ORGANIZATION), { rows: [{ id: row.id, props: row.props, stamps: row.stamps, at: row.at }] })
     expect(n(count)).toBe(1)
     const [node] = await run(`MATCH (o:Organization {sanityId: $id}) RETURN properties(o) AS p`, { id: s._id })
-    expect(node.p).toMatchObject({ canonicalName: 'Prøveorg', sortPrefix: '10', rawName: '10-Prøveorg', sanityUpdatedAt: s._updatedAt })
+    expect(node.p).toMatchObject({ id: `${P}org-id`, canonicalName: 'Prøveorg', sortPrefix: '10', rawName: '10-Prøveorg', sanityUpdatedAt: s._updatedAt })
     expect((node.p as Record<string, unknown>).color).toBeUndefined()
     expect((node.p as Record<string, unknown>).color_sha).toBeDefined()
   })

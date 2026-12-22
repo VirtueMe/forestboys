@@ -174,7 +174,7 @@ export const APPLY_QUERY = `
 /** The node and its single Description (`desc:Outline:<slug>:1`, the text as the import wrote it). */
 export const CREATE_QUERY = `
   UNWIND $rows AS row
-  CREATE (o:Outline) SET o = row.props, o.state = 'published'
+  CREATE (o:Outline) SET o = row.props, o.state = 'published', o.id = randomUUID()
   CREATE (o)-[:HAS_CONTENT]->(:Description {id: row.descId, order: 1, content: row.content})
   RETURN count(o) AS n`
 

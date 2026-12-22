@@ -14,6 +14,7 @@ This document defines the graph. It deliberately says nothing about how it's que
 
 | Property        | Meaning                                                                                  |
 |-----------------|------------------------------------------------------------------------------------------|
+| `id`            | A page's permanent random id (**Page id**, below). Never changes, unlike `slug`. |
 | `slug`          | URL-safe identifier. Unique within a label. The MATCH key for all reads.                 |
 | `canonicalName` | Display name. Required on every first-citizen node.                                      |
 | `sanityId`      | Original Sanity document `_id`. Kept for traceability + as MERGE target during migrations.|
@@ -27,6 +28,18 @@ This document defines the graph. It deliberately says nothing about how it's que
 - `slug` uniqueness is scoped to the label (a `Person {slug:"x"}` and a `Unit {slug:"x"}` may coexist, but two `Person {slug:"x"}` may not).
 - Migration rounds MERGE on `sanityId`; reads MATCH on `slug`.
 - A renamed page keeps its old slug as a `SlugAlias` (below). A slug is taken when a live node **or** an alias has it in the same address space (`/events/` for Operation and Incident alike), so a new page cannot take over an old address.
+
+---
+
+### Page id
+
+Every node with a page of its own (`Person`, `Unit`, `Organization`, `Station`, `Transport`, `Operation`, `Incident`, `Location`, `EquipmentType`, `Outline`; `functions/_lib/page-id.ts`) has `id`, a random UUID (#545). Unique within a label (`scripts/migrations/add-page-id-constraints.cypher`).
+
+- Every create sets it with `randomUUID()`: the editors (`createEntity`), an accepted `create-entity` (a bundle cannot choose it) and the sync. `page-id.test.ts` finds a create that does not.
+- It never changes: a rename, a sync update and a relabel keep it, a trash restore brings it back (or gives one to an entity deleted before #545), `reimport-events` carries it over by `sanityId`. A duplicate gets its own.
+- A page the sync deletes takes its id with it; one deleted and made again in Sanity is a new page.
+- It does not travel in a package and is not shown to the proposal bot.
+- Older pages got one from `scripts/migrations/backfill-page-ids.ts`.
 
 ---
 

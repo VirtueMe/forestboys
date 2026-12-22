@@ -108,6 +108,15 @@ describe.skipIf(!ENABLED)('the trash, against the local Neo4j', () => {
     expect(await slugClaim(env, '/person/', s('berit'))).toBe('alias')
   })
 
+  it('restore: an entity keeps its permanent id', async () => {
+    await seed()
+    await q(`MATCH (p:Person {slug: $p}) SET p.id = $id`, { p: s('berit'), id: s('berit-id') })
+    await deleteToTrash(env, 'person', s('berit'), by, new Date('2026-12-20T18:15:00Z'))
+    await restoreFromTrash(env, 'person', s('berit'), '20261220T181500Z', by)
+    const [p] = await q<{ id: string }>(`MATCH (p:Person {slug: $p}) RETURN p.id AS id`, { p: s('berit') })
+    expect(p.id).toBe(s('berit-id'))
+  })
+
   it('restore: the entity comes back as a draft with everything it had', async () => {
     await seed()
     const before = (await q<{ props: Record<string, unknown> }>(`MATCH (p:Person {slug: $p}) RETURN properties(p) AS props`, { p: s('berit') }))[0].props
@@ -118,7 +127,8 @@ describe.skipIf(!ENABLED)('the trash, against the local Neo4j', () => {
     expect((await log(s('berit'))).map(c => [c.action, c.summary])).toEqual([['deleted', ['trash']], ['created', ['restore']]])
 
     const [p] = await q<{ props: Record<string, unknown> }>(`MATCH (p:Person {slug: $p}) RETURN properties(p) AS props`, { p: s('berit') })
-    expect(p.props).toEqual({ ...before, state: 'draft' })
+    // Deleted without an id, as before #545, it comes back with one.
+    expect(p.props).toEqual({ ...before, state: 'draft', id: expect.stringMatching(/^[0-9a-f-]{36}$/) })
 
     const got = await q<{ what: string }>(`
       MATCH (p:Person {slug: $p})

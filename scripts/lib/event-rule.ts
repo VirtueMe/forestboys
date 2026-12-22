@@ -123,7 +123,7 @@ export function planEvent(d: Doc, lookups: Lookups): EventPlan {
 /** Create one event from its plan (the sync's new events; the re-import batches the same writes). */
 export async function writeEvent(tx: ManagedTransaction, p: EventPlan, stamps: Record<string, string>): Promise<void> {
   const id = p.sanityId
-  await tx.run(`CREATE (e:Operation) SET e = $node, e += $stamps, e.state = 'published'`, { node: p.node, stamps })
+  await tx.run(`CREATE (e:Operation) SET e = $node, e += $stamps, e.state = 'published', e.id = randomUUID()`, { node: p.node, stamps })
   for (const s of p.single) {
     await tx.run(`MATCH (e:Operation {sanityId: $id}), (t:\`${s.label}\` {slug: $target}) MERGE (e)-[:\`${s.type}\`]->(t)`, { id, target: s.target })
   }

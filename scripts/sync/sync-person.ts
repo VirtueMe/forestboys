@@ -280,7 +280,7 @@ function planNew(s: Doc): Plan {
   const stamps = Object.assign({}, ...FIELDS.map(f => stampFor(f, s))) as Record<string, string>
   const stmts: Stmt[] = [
     {
-      text: `CREATE (p:Person {sanityId: $id}) SET p += $props, p.state = 'published'
+      text: `CREATE (p:Person {sanityId: $id}) SET p += $props, p.state = 'published', p.id = randomUUID()
              WITH p MATCH (rk:Rank {slug: $rank})
              CREATE (p)-[:RANK {state: 'candidate', sourceRef: $rankRef}]->(rk)`,
       params: {

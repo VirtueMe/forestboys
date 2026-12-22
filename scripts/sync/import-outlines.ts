@@ -63,7 +63,8 @@ for (const o of outlines) {
 
   lines.push(
     `MERGE (o:Outline {slug: ${cy(slug)}})`,
-    `SET o.canonicalName    = ${cy(title)},`,
+    `SET o.id               = coalesce(o.id, randomUUID()),`,
+    `    o.canonicalName    = ${cy(title)},`,
     `    o.sanityId         = ${cy(o._id)},`,
     `    o.sanityRev        = ${cy(o._rev)},`,
     `    o.sanityImportedAt = ${cy(importedAt)};`,

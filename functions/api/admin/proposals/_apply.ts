@@ -36,6 +36,7 @@ import { originStamp, sourceIndexKey, type BundleOriginFields, type DerivedFrom 
 import { bundleCounts } from '../../../../src/utils/bundleStatus.ts'
 import type { MissingLink } from '../../../../src/utils/refusalText.ts'
 import { ENTITY_ID_RE, keyProp, nodePattern, parseNodeRef } from '~/_lib/entity-ref.ts'
+import { PAGE_LABELS } from '~/_lib/page-id.ts'
 import { deleteOwnedStatement } from '~/_lib/entity-owned.ts'
 import { DEMOTE_TO_INCIDENT, PROMOTE_TO_OPERATION } from '~/_lib/event-kind.ts'
 import { judgeStored, storedContents, type LinkProblem } from '~/_lib/link-guard.ts'
@@ -358,7 +359,7 @@ export async function applyEntityOps(
         // A Source is keyed by `id`, every other kind by `slug` (entity-ref.ts `keyProp`).
         const key = keyProp(op.kind)
         txStatements.push({
-          statement: `CREATE (n:\`${op.kind}\`) SET n = $props, n.${key} = $slug`,
+          statement: `CREATE (n:\`${op.kind}\`) SET n = $props, n.${key} = $slug${PAGE_LABELS.includes(op.kind) ? ', n.id = randomUUID()' : ''}`,
           // Whatever the props say: a bundle cannot choose its entity's state (docs/SCHEMA.md, *Publication state*).
           parameters: { props: { ...sanitizedProps, ...stamp, ...(isEntityStateKind(op.kind) ? { state: createdState } : {}), [key]: op.slug }, slug: op.slug },
         })

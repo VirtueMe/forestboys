@@ -31,7 +31,7 @@ describe.skipIf(!ENABLED)('duplicate, against the local Neo4j', () => {
     await cleanup()
     await q(`
       CREATE (p:Person {slug: $p, state: 'published', canonicalName: $pn, birthYear: 1910, birthYear_sourceRef: 'sanity', birthYear_state: 'verified',
-                        sanityId: 'zz-sanity', name_sha: 'x', type: 'civilian'})
+                        id: $p + '-id', sanityId: 'zz-sanity', name_sha: 'x', type: 'civilian'})
       CREATE (p)-[:HAS_CONTENT {order: 1}]->(:Description {id: $d1, order: 1, content: '[{"_type":"block"}]'})
       CREATE (p)-[:HAS_CONTENT {order: 2}]->(:Description {id: $d2, order: 2, content: '[]'})
       CREATE (p)-[:MEMBER_OF]->(:Unit {slug: $u, state: 'published', canonicalName: 'Test Unit'})
@@ -50,6 +50,7 @@ describe.skipIf(!ENABLED)('duplicate, against the local Neo4j', () => {
     const [copy] = await q<{ props: Record<string, unknown> }>(`MATCH (n:Person {slug: $s}) RETURN properties(n) AS props`, { s: (res as { slug: string }).slug })
     expect(copy.props).toEqual({
       slug: (res as { slug: string }).slug, state: 'draft', canonicalName: `${P}berit (kopi)`, birthYear: 1910, type: 'civilian',
+      id: expect.stringMatching(/^[0-9a-f-]{36}$/),   // its own, not the original's (#545)
     })
     const descs = await q<{ id: string; order: number }>(
       `MATCH (:Person {slug: $s})-[:HAS_CONTENT]->(d:Description) RETURN d.id AS id, d.order AS order ORDER BY d.order`, { s: (res as { slug: string }).slug })

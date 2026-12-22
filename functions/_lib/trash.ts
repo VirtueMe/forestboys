@@ -315,7 +315,8 @@ export async function restoreFromTrash(
   for (const n of snap.nodes) {
     const k = n.labels.join(':')
     const g = byLabels.get(k) ?? { labels: n.labels, rows: [] }
-    const props = n === entity ? { ...n.props, state: 'draft' } : n.props
+    // An entity deleted before pages had a permanent id (#545) is given one on the way back.
+    const props = n === entity ? { ...n.props, state: 'draft', id: n.props.id ?? crypto.randomUUID() } : n.props
     g.rows.push({ props, tmp: 'tmp' in n.ref ? `${token}${n.ref.tmp}` : null })
     byLabels.set(k, g)
   }

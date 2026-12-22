@@ -97,7 +97,7 @@ async function syncKind(kind: DescriptionKind, driver: ReturnType<typeof neo4jDr
         RETURN n.sanityId AS sanityId, n.slug AS slug,
                {sha: n.description_sha, sourceRef: n.description_sourceRef, state: n.description_state, sanityUpdatedAt: n.description_sanityUpdatedAt} AS stamps,
                [(n)-[:HAS_CONTENT]->(d:Description) WHERE d.order = 1 |
-                 {props: properties(d), edges: [(d)-[r]-(o) | {type: type(r), out: startNode(r) = d, other: coalesce(o.id, o.slug), props: properties(r)}]}] AS descriptions`, { ids })).records.map(r => r.toObject())
+                 {props: properties(d), edges: [(d)-[r]-(o) | {type: type(r), out: startNode(r) = d, other: coalesce(o.slug, o.id), props: properties(r)}]}] AS descriptions`, { ids })).records.map(r => r.toObject())
     } finally { await s.close() }
   })()
   const file = resolve(OUT, `description-before-${kind.key}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`)

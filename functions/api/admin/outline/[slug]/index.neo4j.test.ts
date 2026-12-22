@@ -44,7 +44,7 @@ describe.skipIf(!ENABLED)('create an outline, against the local Neo4j', () => {
     const res = await post({ slug: SLUG, canonicalName: 'En ny rapport' })
     expect(await res.json()).toEqual({ ok: true, slug: SLUG })
     const [row] = await runCypher<{ props: Record<string, unknown> }>(env, `MATCH (o:Outline {slug: $s}) RETURN properties(o) AS props`, { s: SLUG })
-    expect(row.props).toEqual({ slug: SLUG, canonicalName: 'En ny rapport', state: 'draft' })
+    expect(row.props).toEqual({ slug: SLUG, canonicalName: 'En ny rapport', state: 'draft', id: expect.stringMatching(/^[0-9a-f-]{36}$/) })
   })
 
   it('refuses the same slug again, and keeps the first node as it was', async () => {

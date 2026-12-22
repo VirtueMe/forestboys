@@ -148,7 +148,9 @@ async function loadEntityContext(env: Env, kind: string, slug: string): Promise<
     { slug },
   )
   if (!nodeRows.length) return null
-  const props = nodeRows[0].props || {}
+  // The permanent id (#545) is left out: the bot refers to pages by slug.
+  const props = { ...nodeRows[0].props }
+  delete props.id
 
   // Descriptions, ordered.
   const descRows = await runCypher<{ descId: string; order: number | null; content: string | null }>(
