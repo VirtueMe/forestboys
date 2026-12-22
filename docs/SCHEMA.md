@@ -40,6 +40,7 @@ Every node with a page of its own (`Person`, `Unit`, `Organization`, `Station`, 
 - A page the sync deletes takes its id with it; one deleted and made again in Sanity is a new page.
 - It does not travel in a package and is not shown to the proposal bot.
 - Older pages got one from `scripts/migrations/backfill-page-ids.ts`.
+- A working copy (#521) is stored under it and refers by it: `Person:<id>` at the end of an edge, `/person/<id>` in a link, the id in a person mark (`src/utils/workingRefs.ts`). `publishableOps` (`functions/_lib/working-refs.ts`) turns them into the slugs and labels of the day, refuses a reference to a page that is gone, and compares a description in id form, so a rename is not a change.
 
 ---
 

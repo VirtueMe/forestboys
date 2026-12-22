@@ -9,8 +9,8 @@
 import type { R2Bucket } from '@cloudflare/workers-types'   // the scripts' project has no global one
 import { WORKING_PREFIX, fromMetadata, toMetadata, workingKey, type WorkingCopy, type WorkingCopySummary, type WorkingKind } from '../../src/utils/workingCopy.ts'
 
-export async function readWorkingCopy(bucket: R2Bucket, kind: WorkingKind, slug: string): Promise<{ copy: WorkingCopy, etag: string } | null> {
-  const o = await bucket.get(workingKey(kind, slug))
+export async function readWorkingCopy(bucket: R2Bucket, kind: WorkingKind, id: string): Promise<{ copy: WorkingCopy, etag: string } | null> {
+  const o = await bucket.get(workingKey(kind, id))
   return o ? { copy: await o.json<WorkingCopy>(), etag: o.etag } : null
 }
 
@@ -19,7 +19,7 @@ export async function readWorkingCopy(bucket: R2Bucket, kind: WorkingKind, slug:
  * or null when the store has moved on and nothing was written.
  */
 export async function writeWorkingCopy(bucket: R2Bucket, copy: WorkingCopy, etag: string | null): Promise<string | null> {
-  const written = await bucket.put(workingKey(copy.kind, copy.slug), JSON.stringify(copy), {
+  const written = await bucket.put(workingKey(copy.kind, copy.id), JSON.stringify(copy), {
     onlyIf:         etag === null ? { etagDoesNotMatch: '*' } : { etagMatches: etag },
     httpMetadata:   { contentType: 'application/json' },
     customMetadata: toMetadata(copy),
@@ -28,7 +28,7 @@ export async function writeWorkingCopy(bucket: R2Bucket, copy: WorkingCopy, etag
 }
 
 /** Remove a working copy, whatever it holds. R2 has no conditional delete. */
-export const removeWorkingCopy = (bucket: R2Bucket, kind: WorkingKind, slug: string): Promise<void> => bucket.delete(workingKey(kind, slug))
+export const removeWorkingCopy = (bucket: R2Bucket, kind: WorkingKind, id: string): Promise<void> => bucket.delete(workingKey(kind, id))
 
 /** Every working copy, from the metadata alone: no body is read. */
 export async function listWorkingCopies(bucket: R2Bucket): Promise<WorkingCopySummary[]> {
