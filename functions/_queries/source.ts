@@ -25,6 +25,8 @@ export const sourceQueries = defineQueries('source', {
   sections: sectionsOf('Source', 'id'),
 
   // A draft entity that cites a published Source is not named to a visitor (#372's suggestion).
+  // ponytail: the page shows this list's length as the count, so the limit sits well above the most cited source
+  // (160 in December 2026). A source past 500 needs a count of its own.
   referrers: {
     access: 'public',
     params: { id: 'string' },
@@ -36,7 +38,7 @@ export const sourceQueries = defineQueries('source', {
       RETURN labels(x)[0] AS kind, coalesce(x.slug, x.id) AS key,
              coalesce(x.canonicalName, x.title, x.codeName, x.slug) AS name
       ORDER BY kind, name
-      LIMIT 50`,
+      LIMIT 500`,
   },
 
   // The source picker's search box (SourcePicker). Editor only; an editor finds a draft Source too.
