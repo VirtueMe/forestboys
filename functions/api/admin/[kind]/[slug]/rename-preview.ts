@@ -8,8 +8,7 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { planRename } from '~/_lib/slug-rename.ts'
-import { renameBlock } from '~/_lib/rename-block.ts'
+import { checkRename } from '~/_lib/rename-block.ts'
 import { renameLabel } from '~/_lib/rename-label.ts'
 
 interface Env extends Neo4jEnv {
@@ -29,10 +28,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params }
   if (!body || typeof body.slug !== 'string') return json({ error: 'slug required' }, 400)
 
   try {
-    const plan = await planRename(env, { label, from, to: body.slug })
+    const plan = await checkRename(env, env.PROPOSALS, { label, from, to: body.slug })
     if ('error' in plan) return json({ error: plan.error }, plan.status)
-    const blocked = await renameBlock(env.PROPOSALS, label, from)
-    if (blocked) return json({ error: blocked }, 409)
     return json({
       ok: true, from: plan.from, to: plan.to,
       descriptions:  plan.rewrites.length,
