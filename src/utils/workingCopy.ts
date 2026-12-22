@@ -10,14 +10,20 @@ import type { BundleOp } from '../../functions/_lib/bundle-validate.ts'
 
 export const WORKING_PREFIX = 'working/'
 
+/**
+ * The kinds that have working copies, spelled as the admin endpoints spell them (`/api/admin/person/…`). The key is built
+ * from it, so one spelling: `Person` would be a second copy of the same entity. A kind is added when its editors save here.
+ */
+export type WorkingKind = 'person'
+
 /** Encoded, since a slug may hold a slash or a space. */
-export const workingKey = (kind: string, slug: string) => `${WORKING_PREFIX}${kind}/${encodeURIComponent(slug)}.json`
+export const workingKey = (kind: WorkingKind, slug: string) => `${WORKING_PREFIX}${kind}/${encodeURIComponent(slug)}.json`
 
 export interface Editor { id: string; name: string; at: string }
 
 export interface WorkingCopy {
   schemaVersion: 1
-  kind:      string
+  kind:      WorkingKind
   slug:      string
   /** The display name as it would be after publishing: what an editor's list shows. */
   name:      string
@@ -26,7 +32,7 @@ export interface WorkingCopy {
   editors:   Editor[]
 }
 
-export type WorkingCopySummary = { kind: string; slug: string; name: string; editor: string; at: string }
+export type WorkingCopySummary = { kind: WorkingKind; slug: string; name: string; editor: string; at: string }
 
 /** The editors after `who` saved. */
 export const withEditor = (editors: readonly Editor[], who: Editor): Editor[] => [...editors.filter(e => e.id !== who.id), who]
@@ -39,5 +45,5 @@ export function toMetadata(c: WorkingCopy): Record<string, string> {
 
 export function fromMetadata(m: Record<string, string> | undefined): WorkingCopySummary | null {
   if (!m?.kind || !m.slug) return null
-  return { kind: m.kind, slug: m.slug, name: m.name || m.slug, editor: m.editor ?? '', at: m.at ?? '' }
+  return { kind: m.kind as WorkingKind, slug: m.slug, name: m.name || m.slug, editor: m.editor ?? '', at: m.at ?? '' }
 }
