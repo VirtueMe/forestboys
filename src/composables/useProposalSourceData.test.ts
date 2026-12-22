@@ -25,7 +25,7 @@ vi.mock('./useSourceData.ts', async () => {
           loaded.push(slug)
           source.value = { id: slug, title: 'Granlund', type: 'report', url: null, authorFreeText: null, publishedDate: null }
           savedSections.value = [{ order: 1, content: blocks('Live.'), citations: [], sourcedFrom: null }]
-          return Promise.resolve()
+          return Promise.resolve([])
         },
         resetSource: () => { source.value = null; savedSections.value = [] },
       }

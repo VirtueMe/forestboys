@@ -18,7 +18,8 @@
         <li v-for="row in rows" :key="row.id" class="row">
           <div class="row-main">
             <div class="row-head">
-              <span class="row-title">{{ row.title || row.id }}</span>
+              <RouterLink v-if="hasSourcePage(row.type)" :to="sourcePagePath(row.id)" class="row-title">{{ row.title || row.id }}</RouterLink>
+              <span v-else class="row-title">{{ row.title || row.id }}</span>
               <span class="row-type">{{ row.type || '—' }}</span>
               <span
                 class="row-license"
@@ -76,8 +77,10 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { authFetch } from '@/composables/useAuth.ts'
 import SourceEditForm from '@/components/SourceEditForm.vue'
+import { hasSourcePage, sourcePagePath } from '@/utils/sourcePath.ts'
 import { normalizeLicense, LICENSE_REF_COPYRIGHT, NOASSERTION } from '@/utils/licenseForDomain.ts'
 
 interface Row {

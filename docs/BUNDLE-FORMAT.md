@@ -190,8 +190,8 @@ node scripts/bundles/package-to-bundle.ts --package=data/packages/<name>.json \
 ```
 
 `export-package` reads each entity (properties, `HAS_CONTENT` descriptions, outbound edges), takes out the
-bookkeeping, checks the package and reports what it left out. A kind without a page of its own (an Article, a
-Source) gets a placeholder path, and the script says so. `package-to-bundle` finds each entity by `importedFrom`,
+bookkeeping, checks the package and reports what it left out. A kind without a page of its own (an Article)
+gets a placeholder path, and the script says so. `package-to-bundle` finds each entity by `importedFrom`,
 else by kind and slug, lists what would change, and with `--write` writes the bundle (`origin: package`) to a
 file. It does not send it. Ingest takes it as it is (`bundle-validate.ts`; a test pins this).
 

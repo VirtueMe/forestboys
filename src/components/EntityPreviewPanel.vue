@@ -40,6 +40,7 @@
 </template>
 
 <script setup lang="ts">
+import { KIND_LABELS } from '@/utils/labels.ts'
 /**
  * Renders the matching detail component for a kind+slug while providing
  * the proposal-wrapped data composable via the kind's injection key.
@@ -144,12 +145,6 @@ const proposedEdges = computed<ProposedEdge[]>(() => {
   return out
 })
 
-const KIND_LABELS: Record<string, string> = {
-  Person: 'Person', Unit: 'Avdeling', Organization: 'Organisasjon',
-  Station: 'Stasjon', Transport: 'Fremkomstmiddel',
-  Operation: 'Operasjon', Incident: 'Hendelse', Location: 'Sted',
-  Outline: 'Informasjon', EquipmentType: 'Utstyr', Article: 'Artikkel', Source: 'Kilde',
-}
 const RELATION_LABELS: Record<string, string> = {
   PART_OF: 'tilhører', MEMBER_OF: 'medlem', ATTENDED: 'deltok',
   PARTICIPATED_IN: 'deltok i', INVOLVED_IN: 'involvert i',

@@ -17,6 +17,7 @@ import RegistreView  from '../pages/RegistreView.vue'
 import AboutView     from '../pages/AboutView.vue'
 import OrganizationDetail from '../pages/OrganizationDetail.vue'
 import DistrictDetail     from '../pages/DistrictDetail.vue'
+import SourceDetail       from '../pages/SourceDetail.vue'
 import ChangelogView from '../pages/ChangelogView.vue'
 import AccessView    from '../pages/AccessView.vue'
 import NotFoundView  from '../pages/NotFoundView.vue'
@@ -72,6 +73,7 @@ const router = createRouter({
     { path: '/outlines/:slug',          component: OutlineDetail },
     { path: '/organization/:slug',      component: OrganizationDetail },
     { path: '/district/:slug',           component: DistrictDetail },
+    { path: '/source/:slug',             component: SourceDetail },
     { path: '/registre',               component: RegistreView },
     { path: '/about',                   component: AboutView },
     { path: '/endringslogg',            component: ChangelogView },

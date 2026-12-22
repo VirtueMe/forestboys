@@ -173,6 +173,6 @@ describe('entityPath', () => {
     expect(entityPath('Unit', 'eksportgruppe-torsvik')).toBe('/outlines/eksportgruppe-torsvik')
     expect(entityPath('EquipmentType', 'olga')).toBe('/equipment/olga')
     expect(entityPath('Article', 'code-names')).toBeNull()
-    expect(entityPath('Source', 'granlund-rapport-1942')).toBeNull()
+    expect(entityPath('Source', 'granlund-rapport-1942')).toBe('/source/granlund-rapport-1942')
   })
 })

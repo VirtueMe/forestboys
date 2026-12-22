@@ -29,7 +29,7 @@ export function useProposalSourceData(bundleId: string, entityId: string) {
 
   const slug = computed(() => entityId.match(/^Source:(\S+)$/)?.[1] ?? null)
 
-  async function loadPreview(): Promise<void> {
+  async function loadPreview(): Promise<string[]> {
     _proposal.value.loading = true
     _proposal.value.error   = null
     try {
@@ -61,7 +61,9 @@ export function useProposalSourceData(bundleId: string, entityId: string) {
         }
         live.savedSections.value = synthesizeSectionsFromModifyOps(payload)
       } else {
-        await live.loadSource(slug.value)
+        // A preview is what accept is judged on, so a part that did not load fails it.
+        const failed = await live.loadSource(slug.value)
+        if (failed.length) throw new Error(`Kunne ikke lastes: ${failed.join(', ')}`)
         applyModifyBlockOps(payload, live.savedSections.value)
       }
     } catch (e) {
@@ -69,6 +71,7 @@ export function useProposalSourceData(bundleId: string, entityId: string) {
     } finally {
       _proposal.value.loading = false
     }
+    return []
   }
 
   async function accept(message: string | null = null) {
