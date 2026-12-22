@@ -893,7 +893,8 @@ Confirmed examples in source material: **OLGA** (agent radio), **BERIT** (agent 
 
 ### Page + Card (CMS for editable public pages)
 
-Replaces the Sanity `home` and `aboutUs` document types.
+Replaces the Sanity `home` and `aboutUs` document types at the cutover. Until then Sanity is their master: the daily page
+sync writes over these cards (`SANITY-SYNC.md`, *Site pages and partners*), and a synced card carries `sanityKey`.
 
 **Page** — Identity: `slug` · Properties: `title`, `subtitle`, `updatedAt`, `author`
 

@@ -680,27 +680,38 @@ First run, local copy of production (2026-10-17): text 4 clean, 26 already; titl
 mentions added on 4 outlines; 14 galleries; links on 18 outlines (23 on
 `no-5-troop-10-i-a-commandos`); `brig-n-skotlandsbrigaden` made; no conflict, no review.
 
-### Site pages, partners and the airfield (#302)
+### Site pages and partners (#535)
 
-Four Sanity types have no sync, on purpose:
+`scripts/sync/sync-page.ts` (rules in `scripts/lib/page-sync.ts`) carries three Sanity types into the `Card`s of the
+start page and the about page, in the daily job:
 
-| Sanity | In the graph | Decision |
-|---|---|---|
-| `home` (1: `description`, `topCards` 4, `bottomCards` 2) | `Page` `home` with 7 `Card`s (`middle` 1, `top` 4, `bottom` 2) | left: the graph is the authority |
-| `aboutUs` (1: `description`) | `Page` `about`, its `middle` card | left: the graph is the authority |
-| `partner` (3: `title`, `image`, `description`) | the `bottom` cards of `Page` `about`, each with its logo as `heroImageRef` | left: already imported |
-| `airfield` (1, «RAF Sullum Voe») | none | not imported: a duplicate of the station `raf-sullom-voe` (identical coordinates), a type `station` replaced; airfields as a kind of station is #303 |
+| Sanity | In the graph |
+|---|---|
+| `home` (`description`, `topCards`, `bottomCards`) | `Page` `home`: the top cards, a title card from `description`, the bottom cards |
+| `aboutUs` (`description`) | `Page` `about`, its text card; a first line followed by a blank one is the card's title |
+| `partner` (`title`, `image`, `description`) | the `bottom` cards of `Page` `about`, each with its logo, ordered by document id |
 
-The pages were imported once with their cards (`SCHEMA.md`, *Page + Card*) and are edited in
-the admin (`AdminPagesView`), so a sync would overwrite Jan's edits. The partners are not
-`Partner` nodes but cards, which is why a search for the label finds nothing. As of 2026-10-17
-the graph's pages carry the April `updatedAt`, nobody has edited them there, and titles, text and
-images agree with Sanity's, except for three link addresses Jan changed in Sanity on 7 October
-(`about-us` → `../about` twice, `events/noric-1` → `../events/noric-1`). The graph keeps the old
-forms, and `/about-us` is not a route, so those two links on the home page lead nowhere until
-they are fixed in the admin.
+**Sanity wins here, unlike in every other sync.** It is the master until the cutover, and what the admin pages
+(`AdminPagesView`) changed on one of these cards is written over by the next run. There are no `_sha` stamps and no
+conflicts. To keep an edit, make it in Sanity. (#302 had left these pages with the graph as authority; reversed
+2026-12-22.)
 
-Still to ask Jan: does the Studio still offer an «airfield» type? Nothing here depends on it.
+- A card carries `sanityKey`, the Sanity item it stands for. The imported cards are recognised by title, else by the
+  id the import gave them, and stamped on the first run.
+- A card is written only when its title, words, links, picture or place differ. Keys and how the text is cut into
+  sections do not count. A rewritten text is one section, and its citations are gone (they are in the backup).
+- `layout`, `kind` and `headingLevel` are the graph's: set on a new card, then left to the admin.
+- A new item makes a card; an item gone from Sanity removes its card. A card made in the admin, which matches no
+  item, is listed and left.
+- An answer without the home page, the about page or any partner stops the run: nothing is removed on a failed read.
+- A write first saves both pages' cards to `data/sanity-delta/pages-before-<time>.json`. In CI that file is in the
+  run's artifact, kept 30 days.
+
+### The airfield (#302)
+
+The one `airfield` document («RAF Sullum Voe») is not imported: it duplicates the station `raf-sullom-voe` (identical
+coordinates), a type `station` replaced; airfields as a kind of station is #303. Still to ask Jan: does the Studio
+still offer an «airfield» type? Nothing here depends on it.
 
 ### Reshaped documents — curated mappings
 
