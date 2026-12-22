@@ -36,6 +36,7 @@ const KIND_ROUTES: Record<string, string> = {
   transport: '/transport',
   organizations: '/organization', organization: '/organization',
   equipment: '/equipment',
+  district: '/district', districts: '/district',
 }
 
 export type LinkTarget =

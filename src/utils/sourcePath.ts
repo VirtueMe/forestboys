@@ -5,7 +5,7 @@ export const hasSourcePage = (type: string | null): boolean => type !== 'photogr
 
 export const sourcePagePath = (id: string): string => entityPath('Source', encodeURIComponent(id))!
 
-/** Where the page that cites a Source is, or null when its kind has no page. A Unit is read at /district. */
+/** Where the page that cites a Source is, or null when its kind has no page. `entityPath` sends a Unit to /outlines, the app to /district. */
 export function referrerPath(r: { kind: string; key: string }): string | null {
   const key = encodeURIComponent(r.key)
   return r.kind === 'Unit' ? `/district/${key}` : entityPath(r.kind, key)

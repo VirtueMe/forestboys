@@ -10,7 +10,7 @@
 
 import { defineQueries, visible, type QueryDef } from './define.ts'
 
-export const RESOLVE_LABELS = ['Operation', 'Incident', 'Person', 'Location', 'Transport', 'Station', 'Outline', 'Organization', 'EquipmentType']
+export const RESOLVE_LABELS = ['Operation', 'Incident', 'Person', 'Location', 'Transport', 'Station', 'Outline', 'Organization', 'EquipmentType', 'Unit']
 const RESOLVE_KINDS = RESOLVE_LABELS.map(l => `n:\`${l}\``).join(' OR ')
 
 /** The slug as the database spells it, hyphens and the like removed, to compare with the keys. */
