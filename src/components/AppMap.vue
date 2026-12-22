@@ -38,6 +38,7 @@ const emit = defineEmits<{
 
 const mapEl = ref<HTMLElement | null>(null)
 let map: maplibregl.Map | null = null
+let resizeObs: ResizeObserver | null = null
 let userMarker: maplibregl.Marker | null = null
 
 const CARTO_STYLE = 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json'
@@ -75,6 +76,10 @@ onMounted(() => {
     zoom: props.initialView?.zoom ?? 4,
     attributionControl: false,
   })
+
+  // The drawer changes the container height; maplibre only follows window resizes.
+  resizeObs = new ResizeObserver(() => map?.resize())
+  resizeObs.observe(mapEl.value)
 
   map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
@@ -210,6 +215,7 @@ watch(() => props.userPosition, pos => {
 })
 
 onBeforeUnmount(() => {
+  resizeObs?.disconnect()
   map?.remove()
 })
 

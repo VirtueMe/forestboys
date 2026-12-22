@@ -72,7 +72,7 @@
   --nav-height:        48px;
   --content-max-width: 1320px;
   --prose-max-width:   68ch;
-  --drawer-height:     420px;
+  --drawer-height:     40dvh; /* mobile resting height; useDrawerSheet sets it live */
   --sidebar-width:     360px;
 
   /* Large screens: the whole page scales (px and rem alike — half the
