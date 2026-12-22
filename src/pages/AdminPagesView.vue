@@ -12,6 +12,11 @@
       </router-link>
     </nav>
 
+    <!-- Until the cutover: scripts/sync/sync-page.ts writes over these cards every night (#535). Remove with the sync. -->
+    <p class="sanity-note" role="note">
+      Disse sidene hentes fra Sanity hver natt. Gjør endringer i Sanity: det du endrer her, blir skrevet over.
+    </p>
+
     <div class="editor">
       <aside class="tree">
         <div v-if="loading" class="status">Laster…</div>
@@ -739,6 +744,17 @@ onUnmounted(() => ro?.disconnect())
 .tab.active {
   color: var(--focus);
   border-bottom-color: var(--focus);
+}
+
+.sanity-note {
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: var(--size-label);
+  color: var(--ink-soft);
 }
 
 .editor {
