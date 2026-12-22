@@ -9,6 +9,8 @@
       @created="onScalarCreated"
     />
 
+    <PageSlugEditor v-if="!createMode" kind="unit" :slug="slug" />
+
     <DescriptionEditor
       ref="descEditor"
       :saved="savedSections"
@@ -44,6 +46,7 @@
 </template>
 
 <script setup lang="ts">
+import PageSlugEditor from '@/components/PageSlugEditor.vue'
 /**
  * UnitEditPane — admin "Rediger" pane for a Unit. Bundles the scalar
  * editor, the Beskrivelse description editor (HAS_CONTENT), and the

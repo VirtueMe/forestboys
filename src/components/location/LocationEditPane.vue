@@ -9,6 +9,8 @@
       @created="onScalarCreated"
     />
 
+    <PageSlugEditor v-if="!createMode" kind="location" :slug="slug" />
+
     <DescriptionEditor
       ref="descEditor"
       :saved="savedSections"
@@ -43,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import PageSlugEditor from '@/components/PageSlugEditor.vue'
 /**
  * LocationEditPane — admin "Rediger" pane for a Location. Bundles the
  * scalar editor (name + coordinates + map picker) and the Beskrivelse

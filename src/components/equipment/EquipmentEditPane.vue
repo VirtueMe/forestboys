@@ -9,6 +9,8 @@
       @created="onScalarCreated"
     />
 
+    <PageSlugEditor v-if="!createMode" kind="equipment" :slug="slug" />
+
     <RelationListEditor
       v-if="!createMode"
       :parent-slug="slug"
@@ -38,6 +40,7 @@
 </template>
 
 <script setup lang="ts">
+import PageSlugEditor from '@/components/PageSlugEditor.vue'
 /**
  * EquipmentEditPane — admin "Rediger" pane for an EquipmentType.
  * Bundles the scalar editor, the Paret med (PAIRED_WITH) relation

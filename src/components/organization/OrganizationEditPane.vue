@@ -9,6 +9,8 @@
       @created="onScalarCreated"
     />
 
+    <PageSlugEditor v-if="!createMode" kind="organization" :slug="slug" />
+
     <DescriptionEditor
       ref="descEditor"
       :saved="savedSections"
@@ -66,6 +68,7 @@
 </template>
 
 <script setup lang="ts">
+import PageSlugEditor from '@/components/PageSlugEditor.vue'
 /**
  * OrganizationEditPane — admin "Rediger" pane on an Organization page.
  * Bundles the scalar editor, the Beskrivelse description editor, and

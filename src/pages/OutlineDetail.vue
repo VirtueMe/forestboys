@@ -57,7 +57,7 @@
           </p>
           <p v-if="requestError" class="bot-error">{{ requestError }}</p>
         </section>
-        <OutlineSlugEditor :slug="item.slug" @renamed="onRenamed" />
+        <PageSlugEditor kind="outline" :slug="item.slug" />
         <DescriptionEditor
           :saved="savedSections"
           :endpoint="`/api/admin/outline/${item.slug}/sections`"
@@ -122,7 +122,7 @@ import PhotoEditor from '../components/PhotoEditor.vue'
 import BundleReviewPanel from '../components/BundleReviewPanel.vue'
 import ImageSlider from '../components/ImageSlider.vue'
 import PersonExternalRefs from '../components/person/PersonExternalRefs.vue'
-import OutlineSlugEditor from '../components/outline/OutlineSlugEditor.vue'
+import PageSlugEditor from '../components/PageSlugEditor.vue'
 import OutlinePeopleEditor from '../components/outline/OutlinePeopleEditor.vue'
 import { OutlineMentionsStrategy } from '../components/relation/strategies.ts'
 import type { RelationEntry, RelationTarget } from '../components/relation/RelationStrategy.ts'
@@ -201,11 +201,6 @@ function onPeopleSaved(): void {
   mentions.value = peopleEntries.value
     .map(e => ({ slug: e.targetSlug, name: e.targetName }))
     .sort((a, b) => a.name.localeCompare(b.name, 'nb'))
-}
-
-/** The page's address has changed: go there, which loads it again under the new slug. */
-function onRenamed(slug: string): void {
-  void router.replace(`/outlines/${encodeURIComponent(slug)}`)
 }
 
 function onSectionsSaved(sections: Section[]): void {
