@@ -7,13 +7,13 @@ import { withEditor, type WorkingCopy } from '../../src/utils/workingCopy.ts'
 const fake = () => { const r2 = memoryR2(); return { r2, bucket: r2 as unknown as R2Bucket } }
 const jan  = { id: 'u1', name: 'Jan', at: '2026-12-22T10:00:00Z' }
 const kari = { id: 'u2', name: 'Kari', at: '2026-12-22T11:00:00Z' }
-const copy = (name: string, slug = 'ola'): WorkingCopy => ({
-  schemaVersion: 1, kind: 'person', slug, name, editors: [jan],
+const copy = (name: string, id = 'ola'): WorkingCopy => ({
+  schemaVersion: 1, kind: 'person', id, name, editors: [jan],
   ops: [{ op: 'set-props', props: { canonicalName: { from: 'Ola', to: name } } }],
 })
 
 describe('working copies', () => {
-  it('writes, reads and removes one under working/<kind>/<slug>.json', async () => {
+  it('writes, reads and removes one under working/<kind>/<id>.json', async () => {
     const { r2, bucket } = fake()
     const etag = await writeWorkingCopy(bucket, copy('Ola N'), null)
     expect(r2.keys()).toEqual(['working/person/ola.json'])
@@ -39,13 +39,13 @@ describe('working copies', () => {
     expect(await readWorkingCopy(bucket, 'person', 'ola')).toBeNull()
   })
 
-  it('lists them from the metadata, a slug with a slash and a space included', async () => {
+  it('lists them from the metadata, an id that needs encoding included', async () => {
     const { bucket } = fake()
     await writeWorkingCopy(bucket, copy('Ø', 'a b/c'), null)
     await writeWorkingCopy(bucket, { ...copy('Ola'), editors: withEditor([jan], kari) }, null)
-    expect((await listWorkingCopies(bucket)).sort((a, b) => a.slug.localeCompare(b.slug))).toEqual([
-      { kind: 'person', slug: 'a b/c', name: 'Ø', editor: 'Jan', at: jan.at },
-      { kind: 'person', slug: 'ola', name: 'Ola', editor: 'Kari', at: kari.at },
+    expect((await listWorkingCopies(bucket)).sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { kind: 'person', id: 'a b/c', name: 'Ø', editor: 'Jan', at: jan.at },
+      { kind: 'person', id: 'ola', name: 'Ola', editor: 'Kari', at: kari.at },
     ])
   })
 

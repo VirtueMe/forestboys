@@ -30,7 +30,7 @@ import { STATE_LABELS } from '~/_lib/entity-state.ts'
 import { DROP_STRAY_CREW } from '~/_lib/event-crew-cypher.ts'
 import { aliasTaken, aliasTakenMessage, routeOf } from '~/_lib/slug-alias.ts'
 import { renameSlug } from '~/_lib/slug-rename.ts'
-import { stableSha } from '~/_lib/stable-sha.ts'
+import { contentSha, stableSha } from '~/_lib/stable-sha.ts'
 import { isEntityStateKind } from '../../../../src/utils/entityState.ts'
 import { originStamp, sourceIndexKey, type BundleOriginFields, type DerivedFrom } from '~/_lib/bundle-origin.ts'
 import { bundleCounts } from '../../../../src/utils/bundleStatus.ts'
@@ -181,15 +181,10 @@ export async function checkDescriptionDrift(env: Neo4jEnv, entityId: string, ops
   const drifted: DriftedProp[] = []
   for (const op of setOps) {
     const live = rows.find(r => Number(r.order) === op.order)
-    const actual = live?.content ? await descriptionSha(live.content) : ''
+    const actual = live?.content ? await contentSha(live.content) : ''
     if (actual !== op.expectedSha) drifted.push({ prop: `description ${op.order}`, expected: op.expectedSha, actual })
   }
   return drifted
-}
-
-/** The sha of a description: of its blocks as a value, so another way of writing the same JSON is not a change. */
-async function descriptionSha(content: string): Promise<string> {
-  try { return await stableSha(JSON.parse(content)) } catch { return await stableSha(content) }
 }
 
 export interface DriftedBlock {
@@ -575,7 +570,7 @@ async function applySetDescription(
       descId:         there.descId,
       content:        op.content,
       previousValue:  there.content ?? '',
-      previousSha:    there.content ? await descriptionSha(there.content) : '',
+      previousSha:    there.content ? await contentSha(there.content) : '',
       previousAt:     acceptedAt,
       previousSource: `proposal:${bundleId}`,
     },

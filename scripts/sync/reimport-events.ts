@@ -172,7 +172,8 @@ async function main() {
     }
     try {
       // ── 3. Delete ──
-      // Each event keeps its permanent id (#545): working copies refer by it.
+      // Each event keeps its permanent id (#545): working copies refer by it. The ids are read from the graph, so a run
+      // that fails after the delete must not simply be run again: put the ids back from the backup file's `events[].props`.
       const keptIds = new Map(backup.records.map(r => r.get('props') as { sanityId: string; id?: string }).map(p => [p.sanityId, p.id]))
       for (const n of nodes) n.id = keptIds.get(n.sanityId as string) ?? null
       const ids = backup.records.map(r => (r.get('props') as { sanityId: string }).sanityId)

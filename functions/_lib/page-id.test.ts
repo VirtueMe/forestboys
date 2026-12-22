@@ -9,7 +9,7 @@ const SOURCES = import.meta.glob<string>(['/functions/**/*.ts', '/scripts/**/*.t
 // A node created with a page label, or with a label that is filled in (`${label}`). MERGE is not looked for: the one
 // that makes pages (import-outlines.ts) is named below. It reads the line and the next one, so a create of any other
 // shape needs the test widened.
-const CREATES = new RegExp(`CREATE \\(([a-z]+):(\\\\?\`\\$\\{[^}]+\\}\\\\?\`|(${PAGE_LABELS.join('|')})\\b)`)
+const CREATES = new RegExp(`CREATE \\(([A-Za-z0-9_]*):(\\\\?\`\\$\\{[^}]+\\}\\\\?\`|(${PAGE_LABELS.join('|')})\\b)`)
 
 describe('page ids', () => {
   it('the labels are those of the kinds that have a page', () => {
@@ -21,12 +21,13 @@ describe('page ids', () => {
       const lines = text.split('\n')
       return lines.flatMap((line, i) => {
         const node = CREATES.exec(line)?.[1]
-        return node ? [{ at: `${path}:${i + 1}`, node, near: lines.slice(i, i + 2).join('\n') }] : []
+        return node !== undefined ? [{ at: `${path}:${i + 1}`, node, near: lines.slice(i, i + 2).join('\n') }] : []
       })
     })
     expect(creates.length).toBeGreaterThanOrEqual(9)
     // The id has to be set on the node the line creates: another node's id beside it does not count.
-    const setsId = (c: { node: string; near: string }) => new RegExp(`\\b${c.node}\\.id = (coalesce\\([a-z]+\\.id, )?randomUUID\\(\\)`).test(c.near)
+    // A node with no variable cannot be given one in the next clause: it is reported.
+    const setsId = (c: { node: string; near: string }) => c.node !== '' && new RegExp(`\\b${c.node}\\.id = (coalesce\\([a-z]+\\.id, )?randomUUID\\(\\)`).test(c.near)
     expect(creates.filter(c => !setsId(c)).map(c => c.at)).toEqual([])
     expect(SOURCES['/scripts/sync/import-outlines.ts']).toContain('coalesce(o.id, randomUUID())')
   })
