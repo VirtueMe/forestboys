@@ -26,6 +26,7 @@ export const KIND_ROUTES: Record<string, string> = {
   Outline: '/outlines/',
   Organization: '/organization/',
   EquipmentType: '/equipment/',
+  Unit: '/district/',
 }
 
 export interface SlugHit { path: string; label: string; slug: string }
@@ -77,7 +78,11 @@ export function matchSlug(rows: SlugRow[], slug: string): SlugMatch {
   if (!key) return { kind: 'none' }
   const known = rows.filter(r => KIND_ROUTES[r.label])
 
-  const pick = (candidates: SlugRow[]): SlugMatch => {
+  // A unit often shares its slug with the organization it is named after (`raf`). It takes a slug that names no kind only
+  // when nothing else has it; a link to /district/ asks among the units alone.
+  const pick = (all: SlugRow[]): SlugMatch => {
+    const others = all.filter(r => r.label !== 'Unit')
+    const candidates = others.length ? others : all
     const distinct = new Map(candidates.map(c => { const h = hitOf(c); return [`${h.label}:${h.slug}`, h] }))
     if (distinct.size === 1) return { kind: 'hit', hit: [...distinct.values()][0] }
     return distinct.size ? { kind: 'ambiguous', candidates: [...distinct.values()] } : { kind: 'none' }

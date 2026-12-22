@@ -24,7 +24,7 @@ export const SITEMAP_KEY = 'sitemap'
 /** Older than this, a read rebuilds the list in the background (catches writes that skip `invalidateSitemap`). */
 export const MAX_AGE_MS = 24 * 60 * 60 * 1000
 
-/** The page of each label that has a slug. Mirrors `KIND_ROUTES` in the app, plus Unit (`/district/`). */
+/** The page of each label that has a slug. Mirrors `KIND_ROUTES` in the app. */
 export const ENTITY_ROUTES: Record<string, string> = {
   Person:        '/person/',
   Unit:          '/district/',

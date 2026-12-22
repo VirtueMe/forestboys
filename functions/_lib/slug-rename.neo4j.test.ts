@@ -205,6 +205,24 @@ describe.skipIf(!ENABLED)('slug rename, against the local Neo4j', () => {
     expect(await renameSlug(env, { label: 'Operation', from: `${P}old`, to: 'Bad Slug' }, BY)).toMatchObject({ status: 400 })
     expect(await renameSlug(env, { label: 'Operation', from: `${P}old`, to: 'new' }, BY)).toMatchObject({ status: 400 })
     expect(await renameSlug(env, { label: 'Operation', from: `${P}old`, to: `${P}old` }, BY)).toMatchObject({ status: 400 })
-    expect(await renameSlug(env, { label: 'Unit', from: `${P}old`, to: `${P}x` }, BY)).toMatchObject({ status: 400 })
+    expect(await renameSlug(env, { label: 'Source', from: `${P}old`, to: `${P}x` }, BY)).toMatchObject({ status: 400 })
+  })
+})
+
+describe.skipIf(!ENABLED)('renaming a unit, against the local Neo4j (#287)', () => {
+  beforeAll(cleanup)
+  afterAll(cleanup)
+
+  it('keeps the old /district/ address and rewrites the links to it', async () => {
+    await runCypher(env, `
+      CREATE (:Unit {slug: $u, canonicalName: 'Avdeling'})
+      CREATE (:Person {slug: $p, canonicalName: 'Ham'})-[:HAS_CONTENT]->(:Description {id: $d, order: 1, content: $c})`,
+    { u: `${P}unit`, p: `${P}member`, d: `desc:Person:${P}member:1`, c: withLinks(`/district/${P}unit`) })
+
+    const r = await renameSlug(env, { label: 'Unit', from: `${P}unit`, to: `${P}unit-2` }, BY, AT)
+    expect(r).toMatchObject({ ok: true, descriptions: 1, links: 1 })
+    expect(await findAlias(env, '/district/', `${P}unit`)).toEqual({ label: 'Unit', slug: `${P}unit-2` })
+    expect(await count(`MATCH (d:Description {id: $d}) WHERE d.content CONTAINS $to RETURN count(d) AS n`,
+      { d: `desc:Person:${P}member:1`, to: `/district/${P}unit-2` })).toBe(1)
   })
 })

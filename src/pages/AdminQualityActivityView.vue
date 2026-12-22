@@ -156,7 +156,7 @@ interface Activity {
 }
 
 /** Where a page is shown. The units are at `/district/`; that is the router's, and not (yet) in the map the link check and the renames use. */
-const ROUTES: Record<string, string> = { ...KIND_ROUTES, Unit: '/district/' }
+const ROUTES = KIND_ROUTES
 const pathOf = (e: EntityRow): string | null => (!e.gone && ROUTES[e.kind] ? ROUTES[e.kind] + encodeURIComponent(e.slug) : null)
 
 const ACTIONS: Action[] = ['created', 'edited', 'deleted']
