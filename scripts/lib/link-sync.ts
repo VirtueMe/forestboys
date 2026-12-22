@@ -1,26 +1,10 @@
 /**
- * Sanity → graph sync of the `links` of transports, locations, stations (#118) and outlines (#301). Events and people have it as a field
- * of their syncs; these three only got links when the import created the node. docs/SANITY-SYNC.md («Links»).
+ * Sanity → graph sync of `links` for transports, locations, stations and outlines (#118, #301). Sanity is master until the
+ * cutover (#548): a node's links are Sanity's links, one an editor added included. docs/SANITY-SYNC.md («Links»).
  *
- * What is a link is decided in one place, `importableLinks()` / `linkSource()` (scripts/lib/person-rule.ts, #113), so the
- * Source id and url are the same as for events and people:
- *   links[]  →  (n)-[:REFERENCED_IN]->(:Source {id: urlToId(url), url, …})
- *
- * The stamp is `links_sha`, the hash of the set of imported URLs as last taken in from Sanity (`links_sanityUpdatedAt`
- * says from which version). The node's own `sanityUpdatedAt` is not touched: the field syncs of the same node use it.
- * Only the import's edges are compared and replaced: an edge an editor made (`sourceRef: 'admin-edit'`) is not part of
- * the set and is never removed.
- *
- * Per node, against its stamp:
- *   unchanged  Sanity holds what the stamp says: nothing
- *   clean      Sanity changed, the graph still holds the stamped set: apply (links Sanity dropped go)
- *   already    Sanity changed (or there is no stamp yet) and the graph already holds the new set: the stamp moves
- *   conflict   Sanity changed and the graph's set was edited: left alone, listed
- *   gap        no stamp, and Sanity's links are as in the baseline export: the import missed some (#113) or the node
- *              was made without them. Sanity's missing links are added; nothing is removed
- *   review     no stamp, the graph differs, and there is no baseline to tell who changed what: left alone, listed
- *              (`--accept-review=<slug>,…` applies Sanity's set)
- * A node with no import links in the graph and no stamp takes Sanity's set (`clean`): there is nothing to overwrite.
+ *   clean      the graph's links differ from Sanity's: Sanity's are written, the others' edges removed (the Source stays)
+ *   already    the graph holds them and the stamp (`links_sha`) does not say so: the stamp moves
+ *   unchanged  nothing
  */
 
 import { API, sha, type Doc } from './person-sync.ts'
@@ -49,13 +33,13 @@ export const LINK_KINDS: Record<string, LinkKind> = {
 export interface GraphLinks {
   sanityId: string
   slug:     string
-  /** The URLs of the node's import edges (every REFERENCED_IN that an editor did not make). */
+  /** The URLs of every REFERENCED_IN edge of the node. */
   links:    string[]
   /** `links_sha` on the node. */
   stamp:    string | undefined
 }
 
-export type LinkVerdict = 'unchanged' | 'clean' | 'already' | 'conflict' | 'gap' | 'review'
+export type LinkVerdict = 'unchanged' | 'clean' | 'already'
 
 /** A set of URLs in the one form both sides are compared in. */
 const setKey = (urls: string[]) => [...new Set(urls)].sort().join('\n')
@@ -65,20 +49,10 @@ export const sanityLinkSources = (d: Doc): LinkSource[] => importableLinks(d.lin
 export const sanityValue = (d: Doc): string => setKey(sanityUrls(d))
 export const graphValue = (g: GraphLinks): string => setKey(g.links)
 
-/** `base` is the node's document in the baseline export, when there is one. */
-export function classifyLinks(g: GraphLinks, d: Doc, base?: Doc): LinkVerdict {
-  const now = sanityValue(d), graph = graphValue(g)
-  if (g.stamp !== undefined) {
-    if (sha(now) === g.stamp) return 'unchanged'
-    if (graph === now) return 'already'
-    return sha(graph) === g.stamp ? 'clean' : 'conflict'
-  }
-  if (graph === now) return 'already'
-  if (graph === '') return 'clean'
-  if (!base) return 'review'
-  const was = sanityValue(base)
-  if (graph === was) return 'clean'
-  return was === now ? 'gap' : 'conflict'
+export function classifyLinks(g: GraphLinks, d: Doc): LinkVerdict {
+  const now = sanityValue(d)
+  if (graphValue(g) !== now) return 'clean'
+  return g.stamp === sha(now) ? 'unchanged' : 'already'
 }
 
 /** The properties that record what was taken in. */
@@ -107,19 +81,18 @@ export async function fetchSanityLinks(kind: LinkKind): Promise<Doc[]> {
 export const graphQuery = (kind: LinkKind) => `
   MATCH (n:\`${kind.label}\`) WHERE n.sanityId IS NOT NULL
   RETURN n.sanityId AS sanityId, n.slug AS slug, n.links_sha AS stamp,
-         [(n)-[r:REFERENCED_IN]->(s:Source) WHERE s.url IS NOT NULL AND coalesce(r.sourceRef, '') <> 'admin-edit' | s.url] AS links`
+         [(n)-[r:REFERENCED_IN]->(s:Source) WHERE s.url IS NOT NULL | s.url] AS links`
 
 /**
- * Make the node's import links Sanity's: the Sources are merged by id and joined, and with `row.prune` the import edges to
- * a Source Sanity no longer lists are deleted (the Source stays; an editor's edge stays). The links are written in
- * subqueries, so a node with none still counts.
+ * Make the node's links Sanity's: the Sources are merged by id and joined, and with `row.prune` the edges to a Source
+ * Sanity does not list are deleted (the Source stays). The links are written in subqueries, so a node with none still counts.
  */
 export const applyQuery = (kind: LinkKind) => `
   UNWIND $rows AS row
   MATCH (n:\`${kind.label}\` {sanityId: row.id})
   CALL (n, row) {
     OPTIONAL MATCH (n)-[r:REFERENCED_IN]->(old:Source)
-      WHERE row.prune AND old.url IS NOT NULL AND coalesce(r.sourceRef, '') <> 'admin-edit' AND NOT old.id IN [x IN row.links | x.id]
+      WHERE row.prune AND old.url IS NOT NULL AND NOT old.id IN [x IN row.links | x.id]
     DELETE r
   }
   CALL (n, row) {

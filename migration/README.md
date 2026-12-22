@@ -6,8 +6,7 @@ the source, gallery and index rounds below), and it is where the **import rules*
 live: the TypeScript ports in `../scripts/lib/` (`person-rule.ts`, `event-rule.ts`)
 and `../scripts/sync/import-missing-refs.ts` mirror them for the nightly sync
 (`../docs/SANITY-SYNC.md`). A change to a rule is therefore made in both places,
-and the port is re-calibrated against the graph with
-`../scripts/sanity/sanity-person-fields.ts` / `sanity-event-fields.ts`.
+and a dry run of the sync shows what the change would rewrite.
 
 Dies when Jan switches over — don't invest in long-term polish.
 

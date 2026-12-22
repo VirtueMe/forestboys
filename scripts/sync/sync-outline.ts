@@ -6,13 +6,8 @@
  * It decides nothing about what goes into the graph from an outline, and requests no bundle: an outline whose text
  * changed is `stale` (functions/_lib/outline-version.ts) and the admin's «request a bundle» makes the new one.
  *
- * Per field, against its `<field>_sha` stamp:
- *   clean       → Sanity's value is applied; the stamp moves (people: the missing mentions are added, none removed)
- *   already     → only the stamp moves
- *   conflict    → left alone, listed (Sanity changed and the graph value was edited)
- *   review      → left alone, listed (no stamp, no baseline); `--accept-review` is not offered: use the April export
- * Graph edits are never overwritten. Nodes with no Sanity document are listed, not touched. The Linge members outline is
- * left alone (LEFT_ALONE).
+ * Sanity is master: a title, mention or gallery that differs in the graph is overwritten (#548). Nodes with no Sanity
+ * document are listed, not touched. The Linge members outline is left alone (LEFT_ALONE).
  *
  * Before writing, the nodes it will change are saved to data/sanity-delta/outline-before-<time>.json.
  *
@@ -24,7 +19,6 @@ import { resolve } from 'node:path'
 import neo4j from 'neo4j-driver'
 import { loadEnv } from '../lib/env.ts'
 import { connectNeo4j } from '../lib/person-sync.ts'
-import { loadBaselineFile } from '../lib/baseline.ts'
 import { preformattedFromSanity } from '../lib/preformatted-blocks.ts'
 import {
   APPLY_QUERY, BACKUP_QUERY, CREATE_QUERY, GALLERY_QUERY, GRAPH_QUERY, LEFT_ALONE, MENTIONS_QUERY, PEOPLE_QUERY, SLUGS_QUERY,
@@ -45,7 +39,6 @@ async function main() {
   const read = driver.session({ defaultAccessMode: neo4j.session.READ })
   const errors: string[] = []
   try {
-    const baseline = loadBaselineFile(resolve(process.cwd(), 'data', 'sanity-baseline-2026-04', 'sanity-outline.json'))
     const docs = await fetchSanityOutlines()
     const graph = new Map<string, GraphOutline>((await read.run(GRAPH_QUERY)).records.map(r => {
       const o = r.toObject()
@@ -56,17 +49,17 @@ async function main() {
     const taken = new Set((await read.run(SLUGS_QUERY)).records.map(r => r.get('slug') as string))
     const sanity = new Map(docs.map(d => [d._id, d]))
 
-    // Changed in Sanity (or not stamped yet).
+    // Where the graph differs from Sanity, or the stamp is behind.
     const count: Partial<Record<OutlineFieldName, Record<OutlineVerdict, number>>> = {}
-    const held: string[] = [], skipped: string[] = []
+    const skipped: string[] = []
     const rows: OutlineRow[] = []
     for (const g of graph.values()) {
       const s = sanity.get(g.sanityId)
       if (!s) continue
       if (LEFT_ALONE.has(g.sanityId)) { skipped.push(`${g.slug} (${LEFT_ALONE.get(g.sanityId)})`); continue }
-      const verdicts = classifyOutline(g, s, known, baseline.get(g.sanityId))
-      for (const v of verdicts) (count[v.field] ??= { clean: 0, already: 0, conflict: 0, review: 0 })[v.verdict]++
-      const row = planOutline(g, s, verdicts, known, held)
+      const verdicts = classifyOutline(g, s, known)
+      for (const v of verdicts) (count[v.field] ??= { clean: 0, already: 0 })[v.verdict]++
+      const row = planOutline(g, s, verdicts, known)
       if (row) rows.push(row)
     }
 
@@ -96,13 +89,11 @@ async function main() {
     const unknown = docs.reduce((n, d) => n + missingPeople(d), 0)
     if (unknown) console.log(`People Sanity names that the graph does not have: ${unknown} (skipped; they join when the person is in the graph)`)
     console.log(`No Sanity document for ${deleted.length} node(s)${deleted.length ? `: ${deleted.map(g => g.slug).join(', ')}` : ''}`)
-    console.log(`Left alone: ${held.length} field(s)`)
-    for (const h of held.slice(0, 30)) console.log(`  ${h}`)
     if (errors.length) console.log(`\nErrors (${errors.length}):\n  ${errors.join('\n  ')}`)
 
     mkdirSync(OUT, { recursive: true })
     writeFileSync(resolve(OUT, 'outline-sync-plan.json'), JSON.stringify({
-      generatedAt: new Date().toISOString(), counts: count, errors, held, skipped,
+      generatedAt: new Date().toISOString(), counts: count, errors, skipped,
       rows: rows.map(r => ({ slug: r.slug, props: r.props, people: r.people?.length ?? null, gallery: r.gallery?.length ?? null })),
       created: created.map(d => ({ slug: sanitySlug(d), title: sanityTitle(d) })), noSanityDocument: deleted.map(g => g.slug),
     }, null, 2) + '\n')

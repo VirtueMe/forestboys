@@ -4,53 +4,38 @@
  * classification and structure are separate analysis jobs that propose
  * bundles.
  *
- * Per field, against its baseline (scripts/lib/event-sync.ts):
- *   clean     → applied with the import's rule (scripts/lib/event-rule.ts)
- *   already   → only the stamp moves
- *   conflict  → left alone, listed (Sanity changed and the graph was edited)
- *   review    → left alone, listed (no baseline)
- *   reset     → applied like clean, and listed: a description edited in the graph is rewritten from
- *               Sanity, the master until the cutover (#119, RESET_FROM_SANITY in scripts/lib/event-sync.ts).
- *               The overwritten text is in the backup below. `--keep-graph-edits` switches that off for a run.
+ * Sanity is master (#548): a field where the graph differs is overwritten with
+ * the import's rule (scripts/lib/event-rule.ts), an editor's change too; what was
+ * there is in the backup below. A field the graph already holds only gets its stamp.
  * New events are created as Operations. Events deleted in Sanity are
  * listed; `--accept-delete=<slug>,…` deletes them, unless something was
  * added to them in the graph.
  *
- * Every applied event is stamped (`<field>_sha` for every field), so the
- * next run compares against what was taken in. The first run stamps all
- * events from the baseline file (EVENT_BASELINE) — after that the graph
- * carries its own baseline.
- *
- * Refuses to write unless calibration is 100%. Before writing, the
- * affected events (node, edges, description) are saved to
+ * Every applied event is stamped (`<field>_sha` for every field). Before writing,
+ * the affected events (node, edges, description) are saved to
  * data/sanity-delta/event-before-<time>.json.
  *
- * Usage: node scripts/sync/sync-event.ts [--write] [--accept-delete=<slug>,…] [--keep-graph-edits]
- *        node scripts/sync/sync-event.ts --stamp [--write]   stamp the baseline into the graph, nothing else (#80)
+ * Usage: node scripts/sync/sync-event.ts [--production] [--write] [--accept-delete=<slug>,…]
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'
-import { writeStampUndo } from '../lib/stamp-undo.ts'
 import { resolve } from 'node:path'
 import neo4j, { type ManagedTransaction } from 'neo4j-driver'
 import { loadEnv } from '../lib/env.ts'
 import { connectNeo4j, type Doc } from '../lib/person-sync.ts'
-import {
-  EVENT_FIELDS, RESET_FROM_SANITY, calibrateEvents, classifyEvent, fetchGraphEvents, fetchSanityEvents,
-  eventsToStamp, loadAprilEvents, stampsFor, verifyEventStamps, type EventVerdict, type GraphEvent,
-} from '../lib/event-sync.ts'
+import { EVENT_FIELDS, classifyEvent, fetchGraphEvents, fetchSanityEvents, stampsFor, type EventVerdict, type GraphEvent } from '../lib/event-sync.ts'
 import {
   PARTICIPANT_EDGE, SINGLE, descriptionProps, eventImages, eventLinks, loadLookups, planEvent, ref, refs, slugOf, str,
   writeEvent, type Lookups,
 } from '../lib/event-rule.ts'
 import { DROP_STRAY_CREW } from '../../functions/_lib/event-crew-cypher.ts'
 import { isSanityImage } from '../lib/sanity-image.ts'
+import { isTakableSlug } from '../lib/person-rule.ts'
+import { renameAliases, dropShadowedAliases } from '../../functions/_lib/slug-alias-cypher.ts'
 import { tombstonedIds } from '../lib/tombstones.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
-const stampOnly = process.argv.includes('--stamp')
-const reset: ReadonlySet<string> = process.argv.includes('--keep-graph-edits') ? new Set() : RESET_FROM_SANITY
 const acceptDelete = new Set(
   (process.argv.find(a => a.startsWith('--accept-delete='))?.slice('--accept-delete='.length) ?? '')
     .split(',').map(x => x.trim()).filter(Boolean))
@@ -80,17 +65,21 @@ function applyField(field: string, g: GraphEvent, d: Doc, l: Lookups): Stmt[] {
       return [{ text: `${E} SET e.${prop} = $v`, params: { id, v: str(d.title) } }]
     }
     case 'slug':
-      return [{ text: `${E} SET e.slug = $v`, params: { id, v: slugOf(d) } }]
+      // The old address keeps working, as after any rename (#96).
+      return [
+        { text: `${E} SET e.slug = $v`, params: { id, v: slugOf(d).trim() } },
+        { text: renameAliases(g.label, '/events/'), params: { renames: [{ id, from: g.slug }], at: new Date().toISOString() } },
+        { text: dropShadowedAliases(g.label, '/events/'), params: {} },
+      ]
     case 'date':
       return [{ text: `${E} SET e.date = $v`, params: { id, v: str(d.date) || null } }]
     case 'people': {
-      // Only the import's links are Sanity's to change — editor additions stay.
       const edge = g.label === 'Operation' ? 'PARTICIPATED_IN' : 'INVOLVED_IN'
       const slugs = refs(d.people).map(x => l.Person.get(x)).filter((x): x is string => !!x)
       return [{
         text: `${E}
                OPTIONAL MATCH (p:Person)-[r:PARTICIPATED_IN|INVOLVED_IN]->(e)
-                 WHERE coalesce(r.sourceRef, '') STARTS WITH 'sanity' AND NOT p.slug IN $slugs
+                 WHERE p.sanityId IS NOT NULL AND NOT p.slug IN $slugs
                DELETE r
                WITH DISTINCT e
                UNWIND range(0, size($slugs) - 1) AS i
@@ -104,7 +93,7 @@ function applyField(field: string, g: GraphEvent, d: Doc, l: Lookups): Stmt[] {
       const slugs = refs(d.transport).map(x => l.Transport.get(x)).filter((x): x is string => !!x)
       return [{
         text: `${E}
-               OPTIONAL MATCH (e)-[r:USED]->(t:Transport) WHERE NOT t.slug IN $slugs DELETE r
+               OPTIONAL MATCH (e)-[r:USED]->(t:Transport) WHERE t.sanityId IS NOT NULL AND NOT t.slug IN $slugs DELETE r
                WITH DISTINCT e
                UNWIND range(0, size($slugs) - 1) AS i
                MATCH (t:Transport {slug: $slugs[i]}) MERGE (e)-[r:USED]->(t) SET r.order = i + 1`,
@@ -130,7 +119,7 @@ function applyField(field: string, g: GraphEvent, d: Doc, l: Lookups): Stmt[] {
       return [{
         text: `${E}
                OPTIONAL MATCH (e)-[r:REFERENCED_IN]->(s:Source)
-                 WHERE coalesce(r.sourceRef, '') <> 'admin-edit' AND NOT s.id IN $ids
+                 WHERE NOT s.id IN $ids
                DELETE r
                WITH DISTINCT e
                UNWIND $links AS src
@@ -142,10 +131,9 @@ function applyField(field: string, g: GraphEvent, d: Doc, l: Lookups): Stmt[] {
     case 'description': {
       const props = descriptionProps(d)
       return [{
-        // The imported text is replaced in place; sections an editor wrote
-        // (other ids) stay. Both shapes are cleared, the older ABOUT one too.
+        // Sanity's text is the whole description: every section goes, both shapes.
         text: `${E}
-               OPTIONAL MATCH (e)-[:HAS_CONTENT]->(a:Description {id: 'desc:event:' + $id})
+               OPTIONAL MATCH (e)-[:HAS_CONTENT]->(a:Description)
                OPTIONAL MATCH (b:Description {id: 'desc:event:' + $id})-[:ABOUT]->(e)
                DETACH DELETE a, b
                WITH DISTINCT e
@@ -161,7 +149,6 @@ function applyField(field: string, g: GraphEvent, d: Doc, l: Lookups): Stmt[] {
 interface Plan { id: string; slug: string; summary: string[]; stmts: Stmt[] }
 
 async function main() {
-  const base = loadAprilEvents()
   const [sanityDocs, graph] = await Promise.all([fetchSanityEvents(), fetchGraphEvents()])
   const sanity = new Map(sanityDocs.map(d => [d._id, d]))
   const driver = await connectNeo4j()
@@ -169,59 +156,28 @@ async function main() {
   const errors: string[] = []
   try {
     const l = await loadLookups(read)
-    const calib = calibrateEvents(graph, sanity, base, l, reset)
-    const off = Object.entries(calib).filter(([, c]) => c.agree !== c.total)
-    console.log(`Calibration: ${off.length ? off.map(([n, c]) => `${n} ${c.total - c.agree} differ`).join(', ') : `${Object.values(calib)[0]?.total ? `graph equals its stamps${base.size ? ' and baseline' : ''} (${Object.values(calib)[0].total} events)` : 'nothing to check — no stamped event, and no baseline file'}`}`)
-
-    // Events not stamped yet: stamp them from the baseline file (first run).
-    const toStamp = eventsToStamp(graph, base)
-
-    // Stamp only (#80): put the baseline into the graph so the file is not needed, change nothing else.
-    // Dry run unless --write; refuses to write unless the stamps give the verdicts the file gives.
-    if (stampOnly) {
-      if (!base.size) { console.error('--stamp needs the baseline file: there is nothing to stamp from.'); process.exitCode = 1; return }
-      const stamped = [...graph.values()].filter(g => Object.keys(g.stamps).length).length
-      const { checked, differ } = verifyEventStamps(toStamp, sanity, base, l)
-      console.log(`Stamp only: ${toStamp.length} events to stamp from the baseline · ${stamped} already stamped`)
-      console.log(`Not stamped: ${graph.size - toStamp.length - stamped} events with no trustworthy baseline (a Sanity change to one goes to review)`)
-      console.log(`Check: ${checked} events give the same verdicts from the stamps as from the file${differ.length ? ` — ${differ.length} DIFFER` : ''}`)
-      for (const d of differ.slice(0, 5)) console.log(`  ${d.slug}: file ${JSON.stringify(d.withFile)} · stamps ${JSON.stringify(d.withStamps)}`)
-      if (!write) { console.log('\n(dry run — pass --write to stamp)'); return }
-      if (differ.length) { console.error('\nRefusing to write: the stamps must give the same verdicts as the baseline file.'); process.exitCode = 1; return }
-      const ws = driver.session({ defaultAccessMode: neo4j.session.WRITE })
-      try {
-        const rows = toStamp.map(g => ({ id: g.sanityId, stamps: stampsFor(base.get(g.sanityId)!, l) }))
-        console.log(`Undo file: ${writeStampUndo('event', rows)}`)
-        for (let i = 0; i < rows.length; i += 200) {
-          await ws.executeWrite(tx => tx.run(`
-            UNWIND $rows AS x MATCH (e {sanityId: x.id}) WHERE e:Operation OR e:Incident SET e += x.stamps`,
-            { rows: rows.slice(i, i + 200) }))
-        }
-        console.log(`Stamped ${rows.length} events.`)
-      } finally { await ws.close() }
-      return
-    }
-
-    // Changed in Sanity.
-    const skipped: string[] = []
+    // Where the graph differs from Sanity, or the stamp is behind.
     const changed: Plan[] = []
+    const held: string[] = []
     const verdictCount: Record<string, Record<EventVerdict, number>> = {}
-    const rewritten: string[] = []
     for (const g of graph.values()) {
       const s = sanity.get(g.sanityId)
       if (!s) continue
-      const fields = classifyEvent(g, s, base.get(g.sanityId), l, reset)
+      const fields = classifyEvent(g, s, l)
       if (!fields.length) continue
       const plan: Plan = { id: g.sanityId, slug: g.slug, summary: [], stmts: [] }
+      const notTaken = new Set<string>()
       for (const { field, verdict } of fields) {
-        ;(verdictCount[field] ??= { already: 0, clean: 0, conflict: 0, review: 0, reset: 0 })[verdict]++
-        if (verdict === 'conflict' || verdict === 'review') { skipped.push(`${g.slug}: ${field} (${verdict})`); continue }
-        if (verdict === 'clean' || verdict === 'reset') { plan.stmts.push(...applyField(field, g, s, l)); plan.summary.push(field) }
-        if (verdict === 'reset') rewritten.push(`${g.slug}: ${field}`)
+        // An empty title would blank the page, and an empty or malformed slug its address: never taken.
+        if (verdict === 'clean' && ((field === 'title' && !str(s.title).trim()) || (field === 'slug' && !isTakableSlug(slugOf(s).trim())))) {
+          held.push(`${g.slug}: ${field} (empty or malformed in Sanity)`)
+          notTaken.add(`${field}_sha`)
+          continue
+        }
+        ;(verdictCount[field] ??= { already: 0, clean: 0 })[verdict]++
+        if (verdict === 'clean') { plan.stmts.push(...applyField(field, g, s, l)); plan.summary.push(field) }
       }
-      // Stamp the fields taken in; a conflict or review field keeps its old stamp.
-      const held = new Set(fields.filter(f => f.verdict === 'conflict' || f.verdict === 'review').map(f => f.field))
-      const stamps = Object.fromEntries(Object.entries(stampsFor(s, l)).filter(([k]) => !held.has(k.replace(/_sha$/, ''))))
+      const stamps = Object.fromEntries(Object.entries(stampsFor(s, l)).filter(([k]) => !notTaken.has(k)))
       plan.stmts.push({ text: `${E} SET e += $stamps, e.sanityUpdatedAt = $at`, params: { id: g.sanityId, stamps, at: s._updatedAt } })
       changed.push(plan)
     }
@@ -254,11 +210,9 @@ async function main() {
     }
 
     // ── Report ──
-    console.log(`\nFirst-run stamps: ${toStamp.length} events`)
-    console.log(`Changed in Sanity: ${changed.length}`)
+    console.log(`\nTo write: ${changed.filter(c => c.summary.length).length} event(s) with values, ${changed.filter(c => !c.summary.length).length} stamp only`)
     for (const [f, v] of Object.entries(verdictCount).sort()) console.log(`  ${f.padEnd(13)} ${Object.entries(v).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ')}`)
-    console.log(`Rewritten from Sanity, a graph edit overwritten: ${rewritten.length}${reset.size ? '' : ' (off: --keep-graph-edits)'}`)
-    for (const r of rewritten) console.log(`  ↺ ${r}`)
+    if (held.length) console.log(`Not taken from Sanity: ${held.length}\n  ${held.join('\n  ')}`)
     console.log(`New in Sanity: ${created.length}`)
     for (const c of created) console.log(`  + ${slugOf(c.doc)} — ${str(c.doc.title).slice(0, 70)}${c.plan.unresolved.length ? ` (${c.plan.unresolved.length} unresolved refs)` : ''}`)
     console.log(`Deleted in Sanity: ${deleted.length}`)
@@ -266,22 +220,20 @@ async function main() {
       const add = additions.get(g.sanityId) ?? []
       console.log(`  ${acceptDelete.has(g.slug) ? '✓' : ' '} ${g.slug} — ${g.name ?? ''}${add.length ? `  BLOCKED: ${add.join('; ')}` : ''}`)
     }
-    console.log(`Left alone: ${skipped.length} field(s)`)
-    for (const s of skipped.slice(0, 20)) console.log(`  ${s}`)
     if (errors.length) console.log(`\nErrors (${errors.length}):\n  ${errors.join('\n  ')}`)
 
     mkdirSync(resolve(OUT, '..'), { recursive: true })
     writeFileSync(OUT, JSON.stringify({
-      generatedAt: new Date().toISOString(), calibration: calib, errors, skipped,
-      changed: changed.map(c => ({ slug: c.slug, summary: c.summary })), rewritten,
+      generatedAt: new Date().toISOString(), errors, held,
+      changed: changed.map(c => ({ slug: c.slug, summary: c.summary })),
       created: created.map(c => ({ slug: slugOf(c.doc), title: c.doc.title, unresolved: c.plan.unresolved })),
       deleted: deleted.map(g => ({ slug: g.slug, name: g.name, additions: additions.get(g.sanityId) ?? [], accepted: acceptDelete.has(g.slug) })),
     }, null, 2) + '\n')
     console.log(`Plan: ${OUT}`)
 
     if (!write) { console.log('\n(dry run — pass --write to apply)'); return }
-    if (off.length || errors.length) {
-      console.error('\nRefusing to write: calibration must be 100% and there must be no errors.')
+    if (errors.length) {
+      console.error('\nRefusing to write: there are errors.')
       process.exitCode = 1
       return
     }
@@ -292,24 +244,17 @@ async function main() {
       UNWIND $ids AS id MATCH (e {sanityId: id}) WHERE e:Operation OR e:Incident
       RETURN labels(e) AS labels, properties(e) AS props,
              [(e)-[r]-(o) | {type: type(r), out: startNode(r) = e, other: coalesce(o.slug, o.id), props: properties(r)}] AS edges,
-             [(e)-[:HAS_CONTENT]->(d:Description) WHERE d.id = 'desc:event:' + id | properties(d)]
-               + [(d:Description)-[:ABOUT]->(e) WHERE d.id = 'desc:event:' + id | properties(d)] AS descriptions`, { ids: touched })
+             [(e)-[:HAS_CONTENT]->(d:Description) |
+               {props: properties(d), edges: [(d)-[c]-(o) | {type: type(c), out: startNode(c) = d, other: coalesce(o.slug, o.id), props: properties(c)}]}]
+               + [(d:Description)-[:ABOUT]->(e) WHERE d.id = 'desc:event:' + id | {props: properties(d), edges: []}] AS descriptions,
+             [(a:CrewAssignment)-[:ON_EVENT]->(e) | {props: properties(a), person: head([(p)-[:SERVED_AS]->(a) | p.slug]),
+               transport: head([(a)-[:ABOARD]->(t) | t.slug])}] AS crew`, { ids: touched })
     const file = resolve(OUT, '..', `event-before-${new Date().toISOString().replace(/[:.]/g, '-')}.json`)
     writeFileSync(file, JSON.stringify({ created: created.map(c => c.doc._id), events: snap.records.map(r => r.toObject()) }) + '\n')
     console.log(`\nBackup of ${snap.records.length} events: ${file}`)
 
     const ws = driver.session({ defaultAccessMode: neo4j.session.WRITE })
     try {
-      if (toStamp.length) {
-        const rows = toStamp.map(g => ({ id: g.sanityId, stamps: stampsFor(base.get(g.sanityId)!, l) }))
-        console.log(`Undo file for the first-run stamps: ${writeStampUndo('event', rows)}`)
-        for (let i = 0; i < rows.length; i += 200) {
-          await ws.executeWrite(tx => tx.run(`
-            UNWIND $rows AS x MATCH (e {sanityId: x.id}) WHERE e:Operation OR e:Incident SET e += x.stamps`,
-            { rows: rows.slice(i, i + 200) }))
-        }
-        console.log(`Stamped ${toStamp.length} events from the baseline.`)
-      }
       for (const p of changed) {
         await ws.executeWrite(async (tx: ManagedTransaction) => { for (const s of p.stmts) await tx.run(s.text, s.params) })
       }

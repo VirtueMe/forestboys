@@ -21,52 +21,23 @@ describe('values', () => {
   })
 })
 
-describe('classifyLinks, with a stamp', () => {
-  const was = doc([link(A)], '2026-04-01T00:00:00Z')
-  const stamp = stampsFor(was).links_sha
+describe('classifyLinks', () => {
+  const stamp = stampsFor(doc([link(A)])).links_sha
 
-  it('leaves out a node Sanity has not changed since its stamp', () => {
-    expect(classifyLinks(node([A], stamp), was)).toBe('unchanged')
+  it('leaves out a node that holds Sanity\'s set and its stamp', () => {
+    expect(classifyLinks(node([A], stamp), doc([link(A)]))).toBe('unchanged')
+    expect(classifyLinks(node([A, B], stampsFor(doc([link(B), link(A)])).links_sha), doc([link(A), link(B)]))).toBe('unchanged')
   })
 
-  it('applies a Sanity change while the graph holds the stamped set', () => {
-    expect(classifyLinks(node([A], stamp), doc([link(A), link(B)]))).toBe('clean')
-  })
-
-  it('moves only the stamp when the graph already holds the new set', () => {
+  it('moves only the stamp when the graph already holds the set', () => {
     expect(classifyLinks(node([A, B], stamp), doc([link(A), link(B)]))).toBe('already')
-  })
-
-  it('holds a node whose links were edited in the graph and changed in Sanity', () => {
-    expect(classifyLinks(node([B], stamp), doc([link(A), link(B), link('https://c.example')]))).toBe('conflict')
-  })
-})
-
-describe('classifyLinks, without a stamp', () => {
-  it('finds the graph already right', () => {
-    expect(classifyLinks(node([A]), doc([link(A)]))).toBe('already')
     expect(classifyLinks(node([]), doc([]))).toBe('already')
   })
 
-  it('takes Sanity\'s links for a node that has none', () => {
-    expect(classifyLinks(node([]), doc([link(A)]))).toBe('clean')
-  })
-
-  it('applies Sanity\'s change when the graph still holds the baseline\'s links', () => {
-    expect(classifyLinks(node([A]), doc([link(A), link(B)]), doc([link(A)], '2026-04-01T00:00:00Z'))).toBe('clean')
-  })
-
-  it('only adds when Sanity is as in the baseline and the graph lacks a link: the import missed it (#113)', () => {
-    const base = doc([link(` ${A}`), link(B)], '2026-04-01T00:00:00Z')
-    expect(classifyLinks(node([B]), doc([link(` ${A}`), link(B)]), base)).toBe('gap')
-  })
-
-  it('holds a graph that differs from both the baseline and Sanity', () => {
-    expect(classifyLinks(node(['https://c.example']), doc([link(A), link(B)]), doc([link(A)]))).toBe('conflict')
-  })
-
-  it('sends a differing graph to review when there is no baseline', () => {
-    expect(classifyLinks(node([A]), doc([link(A), link(B)]))).toBe('review')
+  it('writes Sanity\'s set when the graph differs, a link added in the graph included', () => {
+    expect(classifyLinks(node([A], stamp), doc([link(A), link(B)]))).toBe('clean')
+    expect(classifyLinks(node([A, B], stamp), doc([link(A)]))).toBe('clean')
+    expect(classifyLinks(node([B]), doc([link(A)]))).toBe('clean')
   })
 })
 

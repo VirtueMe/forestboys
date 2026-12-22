@@ -16,19 +16,10 @@
  * Values are compared whitespace-tidied (src/utils/tidyText.ts): Sanity has `" 42-7612"`,
  * tabs and double spaces in names. The graph gets the tidied value; the stamp is the hash of it.
  *
- * Per field, against its stamp (`<field>_sha`, the Sanity value last taken in):
- *   unchanged  Sanity still holds what the stamp says: nothing
- *   clean      Sanity changed, the graph still holds the stamped value: apply
- *   already    Sanity changed (or there is no stamp yet) and the graph already holds the new
- *              value: the stamp moves; the value is rewritten only to tidy it
- *   conflict   Sanity changed and the graph value was edited: left alone, listed
- *   kept       no stamp, Sanity unchanged since the import, the graph differs: the graph edit
- *              stays, the stamp moves (a later Sanity change is then a conflict)
- *              (the gallery's exception: a graph holding Sanity's images with some missing, in order,
- *              is `clean` — only additions, see `onlyMissingImages`)
- *   review     no stamp, Sanity changed since the import, the graph differs: no baseline to
- *              tell who edited, so left alone, listed (`--accept-review=<slug>,…` applies Sanity's)
- * Graph edits are never overwritten.
+ * Sanity is master until the cutover (#548): a graph value that differs is overwritten, whether Sanity changed or not.
+ *   clean      the graph differs from Sanity: Sanity's value is written
+ *   already    the graph holds it and the stamp (`<field>_sha`, the Sanity value last taken in) does not say so: it moves
+ * A field where the two agree and the stamp says so is left out.
  */
 
 import { API, sha, type Doc } from './person-sync.ts'
@@ -54,7 +45,7 @@ export interface GraphTransport {
   stamps:          Partial<Record<`${TransportFieldName}_sha`, string | null>>
 }
 
-export type TransportVerdict = 'clean' | 'already' | 'conflict' | 'kept' | 'review'
+export type TransportVerdict = 'clean' | 'already'
 export interface FieldVerdict { field: TransportFieldName; verdict: TransportVerdict }
 
 /** The tidied value of a field in Sanity, or '' when it has none. */
@@ -74,36 +65,13 @@ export function graphRaw(g: GraphTransport, f: TransportFieldName): string | nul
 }
 export const graphField = (g: GraphTransport, f: TransportFieldName): string => tidyText(graphRaw(g, f)) ?? ''
 
-/**
- * First run of the gallery (no stamp): is the graph's gallery Sanity's with images missing, in the same order? The import
- * left them out, and adding them takes nothing from an editor, so they are added without asking who last edited.
- */
-export function onlyMissingImages(g: GraphTransport, s: Doc): boolean {
-  const sanity = sanityImages(s).map(i => i.assetRef)
-  let at = 0
-  return g.imageRefs.every(ref => { at = sanity.indexOf(ref, at) + 1; return at > 0 })
-}
-
-/** The fields of one transport that need a decision or a stamp. A field Sanity has not changed is left out. */
+/** The fields of one transport that need a write or a stamp. */
 export function classifyTransport(g: GraphTransport, s: Doc): FieldVerdict[] {
   const out: FieldVerdict[] = []
-  const sanityUnchanged = s._updatedAt === g.sanityUpdatedAt
   for (const field of TRANSPORT_FIELDS) {
-    const now = sanityField(s, field), graph = graphField(g, field)
-    const stamp = g.stamps[`${field}_sha`]
-    const push = (verdict: TransportVerdict) => out.push({ field, verdict })
-
-    if (stamp) {
-      if (sha(now) === stamp) continue
-      if (graph === now) push('already')
-      else if (sha(graph) === stamp) push('clean')
-      else push('conflict')
-      continue
-    }
-    // No stamp yet: the first run for this field.
-    if (graph === now) push('already')
-    else if (field === 'gallery' && onlyMissingImages(g, s)) push('clean')
-    else push(sanityUnchanged ? 'kept' : 'review')
+    const now = sanityField(s, field)
+    if (graphField(g, field) !== now) out.push({ field, verdict: 'clean' })
+    else if (g.stamps[`${field}_sha`] !== sha(now)) out.push({ field, verdict: 'already' })
   }
   return out
 }
@@ -175,15 +143,11 @@ export const GRAPH_QUERY = `
          n.canonicalName AS canonicalName, n.type AS type, n.regser AS regser, n.rawUnit AS rawUnit, n.unit AS unit, imageRefs,
          {name_sha: n.name_sha, type_sha: n.type_sha, unit_sha: n.unit_sha, regser_sha: n.regser_sha, gallery_sha: n.gallery_sha} AS stamps`
 
-/**
- * Apply one batch: properties and stamps, the editor's `unit` dropped where the sync wrote the unit.
- * `at` is null while a field is held for review: sanityUpdatedAt is what tells a stamp-less field
- * that Sanity changed since the import, so it must not move past it.
- */
+/** Apply one batch: properties and stamps, the editor's `unit` dropped where the sync wrote the unit. */
 export const APPLY_QUERY = `
   UNWIND $rows AS row
   MATCH (n:Transport {sanityId: row.id})
-  SET n += row.props, n += row.stamps, n.sanityUpdatedAt = coalesce(row.at, n.sanityUpdatedAt)
+  SET n += row.props, n += row.stamps, n.sanityUpdatedAt = row.at
   FOREACH (_ IN CASE WHEN row.dropUnit THEN [1] ELSE [] END | REMOVE n.unit)
   RETURN count(n) AS n`
 

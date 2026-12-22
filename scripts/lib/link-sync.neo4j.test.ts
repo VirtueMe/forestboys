@@ -1,6 +1,6 @@
 /**
- * The link sync's write against the local Neo4j (#118): the import's links made Sanity's, an editor's link left alone,
- * links only added for a `gap`, and a node with no links still counted. Opt in with `npm run test:neo4j`.
+ * The link sync's write against the local Neo4j (#118): the import's links made Sanity's, one an editor added included,
+ * and a node with no links still counted. Opt in with `npm run test:neo4j`.
  *
  * Safe by construction: localhost only, every node has a slug or id starting `zz-test-<run>-`, and everything made is
  * removed afterwards, and what a crashed run left is removed first.
@@ -47,24 +47,17 @@ describe.skipIf(!ENABLED)('link sync writes, against the local Neo4j', () => {
   })
   afterAll(async () => { await cleanup(); await driver.close() })
 
-  it('reads the import\'s links and leaves out the editor\'s', async () => {
+  it('reads every link, the editor\'s too', async () => {
     const rows = await run(graphQuery(KIND))
     const mine = rows.find(r => r.sanityId === `${P}sid`)!
-    expect([...mine.links as string[]].sort()).toEqual([A, B])
+    expect([...mine.links as string[]].sort()).toEqual([A, B, OWN])
     expect(mine.stamp).toBeNull()
   })
 
-  it('adds the missing links and removes none for a gap', async () => {
-    const d = doc(A, C)
-    const [{ n: count }] = await run(applyQuery(KIND), { rows: [{ id: d._id, links: sanityLinkSources(d), prune: false, stamps: stampsFor(d) }] })
-    expect(n(count)).toBe(1)
-    expect((await urls()).map(r => r[0])).toEqual([A, B, C, OWN])
-  })
-
-  it('makes the import\'s links Sanity\'s and keeps the editor\'s link, and stamps', async () => {
+  it('makes the node\'s links Sanity\'s, the editor\'s link gone, and stamps', async () => {
     const d = doc(A, C)
     await run(applyQuery(KIND), { rows: [{ id: d._id, links: sanityLinkSources(d), prune: true, stamps: stampsFor(d) }] })
-    expect(await urls()).toEqual([[A, null], [C, null], [OWN, 'admin-edit']])
+    expect(await urls()).toEqual([[A, null], [C, null]])
     const [{ stamp }] = await run(`MATCH (n:Station {sanityId: $id}) RETURN n.links_sha AS stamp`, { id: d._id })
     expect(stamp).toBe(stampsFor(d).links_sha)
   })
@@ -73,6 +66,6 @@ describe.skipIf(!ENABLED)('link sync writes, against the local Neo4j', () => {
     const d = doc()
     const [{ n: count }] = await run(applyQuery(KIND), { rows: [{ id: d._id, links: [], prune: true, stamps: stampsFor(d) }] })
     expect(n(count)).toBe(1)
-    expect(await urls()).toEqual([[OWN, 'admin-edit']])
+    expect(await urls()).toEqual([])
   })
 })

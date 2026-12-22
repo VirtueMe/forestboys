@@ -11,16 +11,13 @@
  * `content` is Sanity's Portable Text with its AIR 27 references made links
  * (src/utils/archiveRefs.ts, #106), so a description is stored the same way for every type.
  *
- * The stamp is the hash of that value as it was last taken in from Sanity:
+ * Sanity is master until the cutover (#548): a graph text that differs is overwritten, whether Sanity changed or not, and a
+ * text split into sections is compared as a whole. The stamp is the hash of the value last taken in from Sanity:
  *   description_sha, description_sourceRef, description_state, description_sanityUpdatedAt.
- * Per node, against its stamp:
- *   unchanged  Sanity has not changed since the last import (or both are empty): nothing to do
- *   new        no stamp, nothing in the graph, text in Sanity: import it
- *   clean      Sanity changed, the graph still holds the stamped text: apply
- *   already    Sanity changed, the graph already holds the new text: only the stamp moves
- *   conflict   Sanity changed and the graph text was edited: left alone, listed
- *   review     no stamp, and the graph already has text of its own: left alone, listed
- * Graph text is never overwritten: only `new` and `clean` write it.
+ *   unchanged  the graph holds Sanity's text (or both are empty) and the stamp says so
+ *   new        nothing in the graph, text in Sanity: import it
+ *   clean      the graph differs: Sanity's text is written (none in Sanity: the graph's goes)
+ *   already    the graph holds Sanity's text and the stamp does not say so: only the stamp moves
  */
 
 import { stableJson } from './sanity-sha.ts'
@@ -28,6 +25,7 @@ import { API, sha, type Doc } from './person-sync.ts'
 import { linkArchiveBlocks } from '../../src/utils/archiveRefs.ts'
 import { blocksToText } from '../../src/utils/portableText.ts'
 import { preformattedFromSanity } from './preformatted-blocks.ts'
+import { asBucketLinks } from './image-backfill.ts'
 
 export interface DescriptionKind {
   /** Used in ids, provenance and the SyncState row. */
@@ -40,8 +38,6 @@ export interface DescriptionKind {
   idKey?:     string
   /** Take Sanity's blocks as they are, without making AIR 27 references links (outlines were imported so, and their text is hashed). */
   plainBlocks?: true
-  /** A node with no stamp is compared with the April export (data/sanity-baseline-2026-04/sanity-<type>.json): a graph still holding the export's text was not edited. */
-  baseline?:  true
   /** Sanity documents the sync leaves alone, by id, with the reason. */
   skip?:      ReadonlyMap<string, string>
 }
@@ -51,7 +47,7 @@ export const KINDS: Record<string, DescriptionKind> = {
   station:   { key: 'station',   label: 'Station',   sanityType: 'station' },
   location:  { key: 'location',  label: 'Location',  sanityType: 'location' },
   // The bundles of the "N.O.R.I.C.(1) (LINGE) Medlemmer" outline were made by the earlier import: nothing to change there (#301).
-  outline:   { key: 'outline',   label: 'Outline',   sanityType: 'outline', idKey: 'Outline', plainBlocks: true, baseline: true,
+  outline:   { key: 'outline',   label: 'Outline',   sanityType: 'outline', idKey: 'Outline', plainBlocks: true,
                skip: new Map([['917b8cb9-6a12-4a96-91eb-8444691d6797', 'Linge members: its bundles are made']]) },
 }
 
@@ -70,15 +66,14 @@ export function importedBlocks(d: Doc, kind?: DescriptionKind): unknown[] | null
 }
 
 /** What is compared and stamped: the imported blocks as stable JSON, or '' for no text. */
-export const sanityValue = (d: Doc, kind?: DescriptionKind): string => { const b = importedBlocks(d, kind); return b ? stableJson(b) : '' }
+export const sanityValue = (d: Doc, kind?: DescriptionKind): string => { const b = importedBlocks(d, kind); return b ? asBucketLinks(stableJson(b)) : '' }
 
-/** The same for what the graph holds (the Description's `content` string). */
-export function graphValue(content: string | null | undefined): string {
-  if (!content) return ''
-  try {
-    const blocks = JSON.parse(content)
-    return hasText(blocks) ? stableJson(blocks) : ''
-  } catch { return content }
+/** The same for what the graph holds: the `content` strings of the node's Descriptions, in order, as one text. */
+export function graphValue(contents: readonly string[]): string {
+  const blocks = contents.flatMap((c): unknown[] => {
+    try { const v = JSON.parse(c); return Array.isArray(v) ? v : [v] } catch { return [{ _type: 'unreadable', raw: c }] }
+  })
+  return hasText(blocks) || blocks.some(b => (b as { _type?: string })._type === 'unreadable') ? asBucketLinks(stableJson(blocks)) : ''
 }
 
 export interface GraphDescription {
@@ -86,24 +81,17 @@ export interface GraphDescription {
   slug:     string
   /** `description_sha` on the node: the hash of what was last taken in from Sanity. */
   stamp:    string | undefined
-  /** `content` of the node's order-1 Description, or null when it has none. */
-  content:  string | null
+  /** `content` of the node's Descriptions, in order. */
+  contents: string[]
 }
 
-export type DescriptionVerdict = 'unchanged' | 'new' | 'clean' | 'already' | 'conflict' | 'review'
+export type DescriptionVerdict = 'unchanged' | 'new' | 'clean' | 'already'
 
-export function classifyDescription(g: GraphDescription, d: Doc, kind?: DescriptionKind, base?: Doc): DescriptionVerdict {
-  const now = sanityValue(d, kind), graph = graphValue(g.content)
-  if (g.stamp === undefined) {
-    if (graph === now) return now === '' ? 'unchanged' : 'already'
-    if (graph === '') return 'new'
-    // The April export is the baseline: a graph still holding its text was not edited, so Sanity's change is clean.
-    if (base) return graph === sanityValue(base, kind) ? 'clean' : 'conflict'
-    return 'review'
-  }
-  if (sha(now) === g.stamp) return 'unchanged'
-  if (graph === now) return 'already'
-  return sha(graph) === g.stamp ? 'clean' : 'conflict'
+export function classifyDescription(g: GraphDescription, d: Doc, kind?: DescriptionKind): DescriptionVerdict {
+  const now = sanityValue(d, kind), graph = graphValue(g.contents)
+  if (graph !== now) return graph === '' ? 'new' : 'clean'
+  if (g.stamp === sha(now) || (g.stamp === undefined && now === '')) return 'unchanged'
+  return 'already'
 }
 
 /** The properties that record what was taken in, following the person descriptions' pattern. */
@@ -136,32 +124,40 @@ export async function fetchSanityDescriptions(kind: DescriptionKind): Promise<Do
   }
 }
 
-/** The graph side, by Sanity id: the stamp and the order-1 Description's content. */
+/** The graph side, by Sanity id: the stamp and the Descriptions' content, in order. */
 export const GRAPH_QUERY = (kind: DescriptionKind) => `
   MATCH (n:\`${kind.label}\`) WHERE n.sanityId IS NOT NULL
-  RETURN n.sanityId AS sanityId, n.slug AS slug, n.description_sha AS stamp,
-         head([(n)-[:HAS_CONTENT]->(d:Description) WHERE d.order = 1 | d.content]) AS content`
+  CALL (n) {
+    OPTIONAL MATCH (n)-[:HAS_CONTENT]->(d:Description)
+    WITH d ORDER BY coalesce(d.order, 1), d.id
+    RETURN [c IN collect(d.content) WHERE c IS NOT NULL] AS contents
+  }
+  RETURN n.sanityId AS sanityId, n.slug AS slug, n.description_sha AS stamp, contents`
 
 /**
- * Put `row.content` in the order-1 Description and record the stamp. A Description that is there
- * keeps its node, id and edges (an editor's CITES and SOURCED_FROM stay): only the text changes.
+ * Put `row.content` in the order-1 Description, drop the node's other sections, and record the stamp. An order-1
+ * Description that is there keeps its node, id and edges (CITES and SOURCED_FROM stay): only the text changes.
  */
 export const UPSERT_QUERY = (kind: DescriptionKind) => `
   UNWIND $rows AS row
   MATCH (n:\`${kind.label}\` {sanityId: row.id})
   OPTIONAL MATCH (n)-[:HAS_CONTENT]->(old:Description) WHERE old.order = 1
   WITH n, row, head(collect(old)) AS old
+  CALL (n, old) {
+    OPTIONAL MATCH (n)-[:HAS_CONTENT]->(other:Description) WHERE old IS NULL OR other <> old
+    DETACH DELETE other
+  }
   FOREACH (o IN CASE WHEN old IS NULL THEN [] ELSE [old] END | SET o.content = row.content)
   FOREACH (_ IN CASE WHEN old IS NULL THEN [1] ELSE [] END |
     CREATE (n)-[:HAS_CONTENT]->(:Description {id: row.descId, order: 1, content: row.content}))
   SET n += row.stamps
   RETURN count(DISTINCT n) AS n`
 
-/** Sanity emptied the text and the graph was still as stamped: the Description goes, with its edges. */
+/** Sanity has no text: the node's Descriptions go, with their edges. */
 export const REMOVE_QUERY = (kind: DescriptionKind) => `
   UNWIND $rows AS row
   MATCH (n:\`${kind.label}\` {sanityId: row.id})
-  OPTIONAL MATCH (n)-[:HAS_CONTENT]->(old:Description) WHERE old.order = 1
+  OPTIONAL MATCH (n)-[:HAS_CONTENT]->(old:Description)
   DETACH DELETE old
   WITH DISTINCT n, row
   SET n += row.stamps

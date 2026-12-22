@@ -2,30 +2,22 @@
  * Apply the Sanity → graph sync of descriptions for transports, stations, locations and outlines — #99, #301. The rules, and the hash check that decides what is written,
  * are in scripts/lib/description-sync.ts and docs/SANITY-SYNC.md.
  *
- * Per node, against its `description_sha` stamp:
- *   new, clean  → Sanity's text goes in the order-1 Description (an existing one keeps its node
- *                 and edges, so an editor's citations stay); the stamp moves
- *   already     → only the stamp moves
- *   conflict    → left alone, listed (Sanity changed and the graph text was edited)
- *   review      → left alone, listed (no stamp, and the graph has text of its own)
- *   unchanged   → nothing
- * Graph text is never overwritten. Nodes with no Sanity document, and Sanity documents with
- * no node, are left alone (they come with their type's own import).
+ * Sanity is master: a node whose text differs gets Sanity's, an editor's text too (#548). Nodes with no Sanity document,
+ * and Sanity documents with no node, are left alone (they come with their type's own import).
  *
  * Before writing, the nodes it will change (stamp and order-1 Description) are saved to
  * data/sanity-delta/description-before-<type>-<time>.json.
  *
- * Usage: node scripts/sync/sync-description.ts --type=transport|all [--write]
+ * Usage: node scripts/sync/sync-description.ts --type=transport|station|location|outline|all [--production] [--write]
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import neo4j from 'neo4j-driver'
 import { loadEnv } from '../lib/env.ts'
-import { connectNeo4j, neo4jDriver, sha } from '../lib/person-sync.ts'
-import { loadBaselineFile } from '../lib/baseline.ts'
+import { connectNeo4j, neo4jDriver } from '../lib/person-sync.ts'
 import {
-  GRAPH_QUERY, KINDS, REMOVE_QUERY, STAMP_QUERY, UPSERT_QUERY, classifyDescription, descriptionId, fetchSanityDescriptions, graphValue,
+  GRAPH_QUERY, KINDS, REMOVE_QUERY, STAMP_QUERY, UPSERT_QUERY, classifyDescription, descriptionId, fetchSanityDescriptions,
   importedBlocks, stampsFor, type DescriptionKind, type DescriptionVerdict, type GraphDescription,
 } from '../lib/description-sync.ts'
 loadEnv()
@@ -46,24 +38,19 @@ async function syncKind(kind: DescriptionKind, driver: ReturnType<typeof neo4jDr
   const docs = await fetchSanityDescriptions(kind)
   const graph = new Map<string, GraphDescription>((await read.run(GRAPH_QUERY(kind))).records.map(r => [
     r.get('sanityId') as string,
-    { sanityId: r.get('sanityId'), slug: r.get('slug'), stamp: r.get('stamp') ?? undefined, content: r.get('content') ?? null },
+    { sanityId: r.get('sanityId'), slug: r.get('slug'), stamp: r.get('stamp') ?? undefined, contents: r.get('contents') },
   ]))
   await read.close()
-  const baseline = kind.baseline ? loadBaselineFile(resolve(process.cwd(), 'data', 'sanity-baseline-2026-04', `sanity-${kind.sanityType}.json`)) : new Map()
-
-  const count: Record<DescriptionVerdict, number> = { unchanged: 0, new: 0, clean: 0, already: 0, conflict: 0, review: 0 }
+  const count: Record<DescriptionVerdict, number> = { unchanged: 0, new: 0, clean: 0, already: 0 }
   const upsert: Record<string, unknown>[] = [], remove: Record<string, unknown>[] = [], stampOnly: Record<string, unknown>[] = []
-  const held: string[] = []
   const skipped: string[] = []
-  let noNode = 0, editedSinceImport = 0
+  let noNode = 0
   for (const d of docs) {
     const g = graph.get(d._id)
     if (!g) { noNode++; continue }
     if (kind.skip?.has(d._id)) { skipped.push(`${g.slug} (${kind.skip.get(d._id)})`); continue }
-    const v = classifyDescription(g, d, kind, baseline.get(d._id))
+    const v = classifyDescription(g, d, kind)
     count[v]++
-    if (v === 'unchanged' && g.stamp !== undefined && sha(graphValue(g.content)) !== g.stamp) editedSinceImport++
-    if (v === 'conflict' || v === 'review') { held.push(`${g.slug} (${v})`); continue }
     if (v === 'new' || v === 'clean') {
       const blocks = importedBlocks(d, kind)
       const row = { id: d._id, descId: descriptionId(kind, g.slug), content: blocks ? JSON.stringify(blocks) : null, stamps: stampsFor(kind, d) }
@@ -73,15 +60,12 @@ async function syncKind(kind: DescriptionKind, driver: ReturnType<typeof neo4jDr
   }
 
   console.log(`\n${kind.label}: ${docs.length} in Sanity, ${graph.size} in the graph`)
-  console.log(`  new ${count.new} · clean ${count.clean} · already ${count.already} · unchanged ${count.unchanged} · conflict ${count.conflict} · review ${count.review}`)
-  console.log(`  no node for ${noNode} Sanity document(s) · graph text edited since the import (not a conflict until Sanity changes): ${editedSinceImport}`)
+  console.log(`  new ${count.new} · clean ${count.clean} · already ${count.already} · unchanged ${count.unchanged}`)
+  console.log(`  no node for ${noNode} Sanity document(s)`)
   for (const k of skipped) console.log(`  skipped: ${k}`)
-  for (const h of held.slice(0, 20)) console.log(`  left alone: ${h}`)
-  if (held.length > 20) console.log(`  … and ${held.length - 20} more`)
-
   mkdirSync(OUT, { recursive: true })
   writeFileSync(resolve(OUT, `description-sync-${kind.key}-plan.json`), JSON.stringify({
-    generatedAt: new Date().toISOString(), counts: count, noNode, editedSinceImport, held,
+    generatedAt: new Date().toISOString(), counts: count, noNode,
     upsert: upsert.map(a => a.id), remove: remove.map(a => a.id), stampOnly: stampOnly.map(s => s.id),
   }, null, 2) + '\n')
 
@@ -96,7 +80,7 @@ async function syncKind(kind: DescriptionKind, driver: ReturnType<typeof neo4jDr
         UNWIND $ids AS id MATCH (n:\`${kind.label}\` {sanityId: id})
         RETURN n.sanityId AS sanityId, n.slug AS slug,
                {sha: n.description_sha, sourceRef: n.description_sourceRef, state: n.description_state, sanityUpdatedAt: n.description_sanityUpdatedAt} AS stamps,
-               [(n)-[:HAS_CONTENT]->(d:Description) WHERE d.order = 1 |
+               [(n)-[:HAS_CONTENT]->(d:Description) |
                  {props: properties(d), edges: [(d)-[r]-(o) | {type: type(r), out: startNode(r) = d, other: coalesce(o.slug, o.id), props: properties(r)}]}] AS descriptions`, { ids })).records.map(r => r.toObject())
     } finally { await s.close() }
   })()

@@ -1,7 +1,7 @@
 /**
  * Sanity → graph sync of organizations and districts (#300, part of #156). The same field-level form as the transport and
  * place syncs (scripts/lib/transport-sync.ts, place-sync.ts): a stamp per field on the node (`<field>_sha`, the hash of the
- * Sanity value last taken in), and a graph edit is never overwritten. docs/SANITY-SYNC.md («Organizations and districts»).
+ * Sanity value last taken in). docs/SANITY-SYNC.md («Organizations and districts»).
  *
  * The import reshaped both, so the compare is against what the import rule made (migration/src/linge/round_one.clj,
  * events.clj), not a raw copy:
@@ -12,16 +12,8 @@
  * The slug is made once, from the name, and not changed by the sync: a Sanity rename updates the display name and leaves
  * the address alone (events link by `sanityId`; a district Unit has no alias route, so its old address could not be kept).
  *
- * Per field, against its stamp (the verdicts of the place sync):
- *   unchanged  Sanity still holds what the stamp says: nothing
- *   clean      Sanity changed, the graph still holds the stamped value: apply
- *   already    Sanity changed (or there is no stamp yet) and the graph already holds the new value: the stamp moves
- *   conflict   Sanity changed and the graph value was edited: left alone, listed
- *   kept       no stamp, Sanity unchanged since the import, the graph differs: the graph edit stays, the stamp moves
- *   review     no stamp, Sanity changed since the import, the graph differs: no baseline to tell who edited, so left
- *              alone, listed (`--accept-review=<slug>,…` applies Sanity's)
- * With no stamp the baseline export (scripts/lib/baseline.ts) is the baseline where it is the version the graph was
- * imported from, as for places.
+ * Sanity is master until the cutover (#548): a graph value that differs is overwritten, whether Sanity changed or not
+ * (`clean`); where the two agree and the stamp is behind, only the stamp moves (`already`).
  */
 
 import { API, sha, type Doc } from './person-sync.ts'
@@ -60,7 +52,7 @@ export interface GraphOrg {
   stamps:          Partial<Record<`${OrgFieldName}_sha`, string | null>>
 }
 
-export type OrgVerdict = 'clean' | 'already' | 'conflict' | 'kept' | 'review'
+export type OrgVerdict = 'clean' | 'already'
 export interface FieldVerdict { field: OrgFieldName; verdict: OrgVerdict }
 
 /** The import's slug rule (round_one.clj `slugify`): lower case, æ ø å spelled out, anything else but a-z 0-9 a hyphen. */
@@ -97,27 +89,13 @@ export function graphValue(kind: OrgKind, g: GraphOrg, f: OrgFieldName): string 
   return `${g.sortPrefix ?? ''}|${g.canonicalName ?? ''}`
 }
 
-/** The fields of one node that need a decision or a stamp. A field Sanity has not changed is left out. */
-export function classifyOrg(kind: OrgKind, g: GraphOrg, s: Doc, baseline?: Doc): FieldVerdict[] {
+/** The fields of one node that need a write or a stamp. */
+export function classifyOrg(kind: OrgKind, g: GraphOrg, s: Doc): FieldVerdict[] {
   const out: FieldVerdict[] = []
-  const sanityUnchanged = s._updatedAt === g.sanityUpdatedAt
-  const base = baseline && baseline._updatedAt === g.sanityUpdatedAt ? baseline : undefined
   for (const field of kind.fields) {
-    const now = sanityValue(kind, s, field), graph = graphValue(kind, g, field)
-    const stamp = g.stamps[`${field}_sha`]
-    const push = (verdict: OrgVerdict) => out.push({ field, verdict })
-
-    if (stamp) {
-      if (sha(now) === stamp) continue
-      if (graph === now) push('already')
-      else if (sha(graph) === stamp) push('clean')
-      else push('conflict')
-      continue
-    }
-    if (graph === now) push('already')
-    else if (sanityUnchanged) push('kept')
-    else if (base) push(graph === sanityValue(kind, base, field) ? 'clean' : 'conflict')
-    else push('review')
+    const now = sanityValue(kind, s, field)
+    if (graphValue(kind, g, field) !== now) out.push({ field, verdict: 'clean' })
+    else if (g.stamps[`${field}_sha`] !== sha(now)) out.push({ field, verdict: 'already' })
   }
   return out
 }
@@ -139,26 +117,22 @@ export interface OrgRow {
   slug:   string
   props:  Record<string, string | null>
   stamps: Record<string, string>
-  /** null while a field is held for review: sanityUpdatedAt must not move past it. */
-  at:     string | null
+  at:     string
 }
 
 /** What to write for one node, from its verdicts. `held` collects what is left alone. */
 export function planOrg(kind: OrgKind, g: GraphOrg, s: Doc, verdicts: FieldVerdict[], held: string[]): OrgRow | null {
   const props: Record<string, string | null> = {}
   const taken: OrgFieldName[] = []
-  let reviewHeld = false
   for (const { field, verdict } of verdicts) {
-    if (verdict === 'conflict') { held.push(`${g.slug}: ${field} (conflict)`); continue }
-    if (verdict === 'review') { held.push(`${g.slug}: ${field} (review)`); reviewHeld = true; continue }
     // An empty name in Sanity would blank the page's title: never taken.
-    if (field === 'name' && !sanityName(s).trim()) { held.push(`${g.slug}: name (empty in Sanity)`); reviewHeld = true; continue }
+    if (field === 'name' && !sanityName(s).trim()) { held.push(`${g.slug}: name (empty in Sanity)`); continue }
     taken.push(field)
-    if (verdict === 'kept' || verdict === 'already') continue
+    if (verdict === 'already') continue
     Object.assign(props, propsFor(kind, s, field))
   }
   if (!taken.length) return null
-  return { id: g.sanityId, slug: g.slug, props, stamps: stampsFor(kind, s, taken), at: reviewHeld ? null : s._updatedAt }
+  return { id: g.sanityId, slug: g.slug, props, stamps: stampsFor(kind, s, taken), at: s._updatedAt }
 }
 
 /** The properties of a node new in Sanity: the import's rule with stamps. */
@@ -188,14 +162,11 @@ export const graphQuery = (kind: OrgKind) => `
 /** Every slug of the label, to keep a new node from taking one that is used. */
 export const slugsQuery = (kind: OrgKind) => `MATCH (n:\`${kind.label}\`) RETURN n.slug AS slug`
 
-/**
- * Apply one batch of properties and stamps. `at` is null while a field is held for review: sanityUpdatedAt is what tells a
- * stamp-less field that Sanity changed since the import, so it must not move past it.
- */
+/** Apply one batch of properties and stamps. */
 export const applyQuery = (kind: OrgKind) => `
   UNWIND $rows AS row
   MATCH (n:\`${kind.label}\` {sanityId: row.id})
-  SET n += row.props, n += row.stamps, n.sanityUpdatedAt = coalesce(row.at, n.sanityUpdatedAt)
+  SET n += row.props, n += row.stamps, n.sanityUpdatedAt = row.at
   RETURN count(n) AS n`
 
 export const createQuery = (kind: OrgKind) => `

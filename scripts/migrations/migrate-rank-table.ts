@@ -18,7 +18,6 @@
  *   chosen in the editor: a parsed or editor-set rank makes a soldier, the
  *   Menig default a civilian.
  *
- * Afterwards scripts/sync/sync-person.ts must calibrate at 100 % again.
  * Before writing, the affected people are saved to
  * data/sanity-delta/rank-table-before-<time>.json.
  *
@@ -30,7 +29,8 @@ import { resolve } from 'node:path'
 import neo4j from 'neo4j-driver'
 import { loadEnv } from '../lib/env.ts'
 import { RANKS, parsePerson, rankEdge, sanMigRef, slugify } from '../lib/person-rule.ts'
-import { FIELDS, fetchGraphPeople, fetchSanityPeople, loadApril, neo4jDriver, sha, str, type Doc } from '../lib/person-sync.ts'
+import { FIELDS, fetchGraphPeople, fetchSanityPeople, neo4jDriver, sha, str, type Doc } from '../lib/person-sync.ts'
+import { loadBaselineFile } from '../lib/baseline.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -50,7 +50,7 @@ async function main() {
     const missingOrgs = newRanks.filter(r => !orgs.has(r.org)).map(r => `${r.slug} → ${r.org}`)
     if (missingOrgs.length) throw new Error(`Organization missing: ${missingOrgs.join(', ')}`)
 
-    const april = loadApril()
+    const april = loadBaselineFile('data/sanity-baseline-2026-04/sanity-person.json')
     const [graph, sanity] = await Promise.all([
       fetchGraphPeople(),
       fetchSanityPeople().then(ds => new Map(ds.map(d => [d._id, d]))),
@@ -67,7 +67,7 @@ async function main() {
 
       const parsed = parsePerson(str(base.name))
       const edge = rankEdge(g.sanityId, parsed)
-      const newName = !g.adminEdited.includes('name') && g.canonicalName !== parsed.canonicalName ? parsed.canonicalName : null
+      const newName = g.canonicalName !== parsed.canonicalName ? parsed.canonicalName : null
       const migrationRank = !!g.knownRank?.sourceRef?.startsWith('sanity-migration:')
       const newRank = migrationRank && (g.knownRank!.rankSlug !== edge.rankSlug || g.knownRank!.sourceRef !== edge.sourceRef) ? edge : null
       const serviceClassRef = parsed.rank && !g.serviceClassSourceRef ? sanMigRef('person', g.sanityId, 'rank-parsed-from-name') : null
@@ -85,7 +85,7 @@ async function main() {
     const wantType = (rankRef: string | null | undefined) =>
       !rankRef ? null : rankRef.endsWith(':default:menig-soldier-baseline') ? 'civilian' : 'soldier'
     const types = [...graph.values()].flatMap(g => {
-      if (g.adminEdited.includes('type')) return []
+      if (g.typeSourceRef === 'admin-edit') return []
       const moved = people.find(p => p.sanityId === g.sanityId)
       const want = wantType(moved?.rankRef ?? g.knownRank?.sourceRef)
       return want && want !== g.type ? [{ sanityId: g.sanityId, slug: g.slug, from: g.type, to: want }] : []

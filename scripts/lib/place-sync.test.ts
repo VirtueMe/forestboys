@@ -35,27 +35,14 @@ describe('classifyPlace', () => {
     expect(classifyPlace(LOCATION, place({ stamps: stampsFor(LOCATION, s) }), s)).toEqual([])
   })
 
-  it('applies a Sanity change while the graph holds the stamped value, and holds it when the graph was edited', () => {
-    const before = doc({ coordinates: { lat: 59.746667, lng: 5.216667 } })
-    const stamps = stampsFor(LOCATION, before)
-    expect(verdict(classifyPlace(LOCATION, place({ lat: 59.746667, lng: 5.216667, stamps }), doc()), 'coordinates')).toBe('clean')
-    expect(verdict(classifyPlace(LOCATION, place({ lat: 60, lng: 5, stamps }), doc()), 'coordinates')).toBe('conflict')
+  it('writes Sanity\'s value when the graph differs, with or without a stamp', () => {
+    const stamps = stampsFor(LOCATION, doc())
+    expect(verdict(classifyPlace(LOCATION, place({ lat: 60, lng: 5, stamps }), doc()), 'coordinates')).toBe('clean')
+    expect(verdict(classifyPlace(LOCATION, place({ lat: 60, lng: 5 }), doc()), 'coordinates')).toBe('clean')
   })
 
-  it('without a stamp: already, kept when Sanity has not moved, review when it has and there is no baseline', () => {
+  it('only stamps a value the graph already holds', () => {
     expect(verdict(classifyPlace(LOCATION, place(), doc()), 'coordinates')).toBe('already')
-    const edited = place({ lat: 60, lng: 5 })
-    expect(verdict(classifyPlace(LOCATION, edited, doc({ _updatedAt: edited.sanityUpdatedAt })), 'coordinates')).toBe('kept')
-    expect(verdict(classifyPlace(LOCATION, edited, doc()), 'coordinates')).toBe('review')
-  })
-
-  it('takes the export the graph was imported from as the baseline: clean if the graph kept it, conflict if not', () => {
-    const g = place({ lat: 59.746667, lng: 5.216667 })
-    const base = doc({ _updatedAt: g.sanityUpdatedAt, coordinates: { lat: 59.746667, lng: 5.216667 } })
-    expect(verdict(classifyPlace(LOCATION, g, doc(), base), 'coordinates')).toBe('clean')
-    expect(verdict(classifyPlace(LOCATION, place({ lat: 61, lng: 5 }), doc(), base), 'coordinates')).toBe('conflict')
-    // An export of another version is no baseline.
-    expect(verdict(classifyPlace(LOCATION, g, doc(), { ...base, _updatedAt: '2026-04-20T00:00:00Z' }), 'coordinates')).toBe('review')
   })
 
   it('has type only for a station', () => {
@@ -85,12 +72,10 @@ describe('planPlace', () => {
     expect(plan.rows[0].props).toEqual({ canonicalName: 'Lamholmen' })
   })
 
-  it('holds conflicts and reviews, keeps sanityUpdatedAt while a review is held, and never takes an empty name', () => {
+  it('never takes an empty name', () => {
     const plan = empty()
-    planPlace(LOCATION, place(), doc({ title: '' }), [
-      { field: 'name', verdict: 'clean' }, { field: 'coordinates', verdict: 'review' }, { field: 'gallery', verdict: 'conflict' },
-    ], plan)
-    expect(plan.held).toEqual(['lamholmen: name (empty in Sanity)', 'lamholmen: coordinates (review)', 'lamholmen: gallery (conflict)'])
+    planPlace(LOCATION, place(), doc({ title: '' }), [{ field: 'name', verdict: 'clean' }], plan)
+    expect(plan.held).toEqual(['lamholmen: name (empty in Sanity)'])
     expect(plan.rows).toEqual([])
   })
 })

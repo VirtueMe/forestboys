@@ -3,7 +3,7 @@
  * and a node for a location new in Sanity. The rules are in scripts/lib/place-sync.ts, the run in place-sync-run.ts,
  * docs/SANITY-SYNC.md («Locations and stations»).
  *
- * Usage: node scripts/sync/sync-location.ts [--production] [--write] [--accept-review=<slug>,…]
+ * Usage: node scripts/sync/sync-location.ts [--production] [--write]
  */
 
 import { loadEnv } from '../lib/env.ts'

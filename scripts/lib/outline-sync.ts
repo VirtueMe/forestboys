@@ -10,14 +10,14 @@
  *
  * Where the graph keeps each field (the shape import-outlines.ts made):
  *   title    canonicalName                                  (the slug when Sanity has no title)
- *   people   (o)-[:MENTIONS]->(:Person {sanityId})          the people the graph has; added, none removed
+ *   people   (o)-[:MENTIONS]->(:Person {sanityId})          the people the graph has
  *   gallery  (o)-[:HAS_IMAGE {order}]->(:Source {id: 'img:sanity:<asset>'}), the Sanity-CDN images
  * The slug is made once and not changed by the sync. `sanityRev` is not moved either: the version of an outline is its
  * text's hash, and Sanity's `_rev` goes at the cutover (#159).
  *
- * Per field, against its stamp (`<field>_sha`, the hash of the Sanity value last taken in): the verdicts of the place
- * sync. Without a stamp the April export is the baseline (a graph still holding the export's value was not edited); a
- * node with nothing in the graph for the field takes Sanity's. `people` never conflicts: the missing mentions are added.
+ * Sanity is master until the cutover (#548): a graph value that differs is overwritten, whether Sanity changed or not
+ * (`clean`); where the two agree and the stamp (`<field>_sha`) is behind, only the stamp moves (`already`). A mention
+ * of a person Sanity no longer names is removed; a mention of a person Sanity does not hold (no `sanityId`) stays.
  */
 
 import { API, sha, type Doc } from './person-sync.ts'
@@ -43,7 +43,7 @@ export interface GraphOutline {
   stamps:     Partial<Record<`${OutlineFieldName}_sha`, string | null>>
 }
 
-export type OutlineVerdict = 'clean' | 'already' | 'conflict' | 'review'
+export type OutlineVerdict = 'clean' | 'already'
 export interface FieldVerdict { field: OutlineFieldName; verdict: OutlineVerdict }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
@@ -72,32 +72,13 @@ export function graphValue(g: GraphOutline, f: OutlineFieldName): string {
   }
 }
 
-/** The fields of one outline that need a decision or a stamp. A field Sanity has not changed since its stamp is left out. */
-export function classifyOutline(g: GraphOutline, s: Doc, known: ReadonlySet<string>, baseline?: Doc): FieldVerdict[] {
+/** The fields of one outline that need a write or a stamp. */
+export function classifyOutline(g: GraphOutline, s: Doc, known: ReadonlySet<string>): FieldVerdict[] {
   const out: FieldVerdict[] = []
   for (const field of OUTLINE_FIELDS) {
-    const now = sanityValue(s, field, known), graph = graphValue(g, field)
-    const stamp = g.stamps[`${field}_sha`]
-    const push = (verdict: OutlineVerdict) => out.push({ field, verdict })
-
-    if (field === 'people') {
-      if (stamp && sha(now) === stamp) continue
-      // Only added: a mention is clean when the graph lacks one Sanity names, otherwise the stamp just moves.
-      const have = new Set(g.mentions)
-      push(sanityPeople(s, known).every(id => have.has(id)) ? 'already' : 'clean')
-      continue
-    }
-    if (stamp) {
-      if (sha(now) === stamp) continue
-      if (graph === now) push('already')
-      else if (sha(graph) === stamp) push('clean')
-      else push('conflict')
-      continue
-    }
-    if (graph === now) push('already')
-    else if (graph === '') push('clean')
-    else if (baseline) push(graph === sanityValue(baseline, field, known) ? 'clean' : 'conflict')
-    else push('review')
+    const now = sanityValue(s, field, known)
+    if (graphValue(g, field) !== now) out.push({ field, verdict: 'clean' })
+    else if (g.stamps[`${field}_sha`] !== sha(now)) out.push({ field, verdict: 'already' })
   }
   return out
 }
@@ -117,12 +98,11 @@ export interface OutlineRow {
   gallery: ImageSource[] | null
 }
 
-/** What to write for one outline, from its verdicts. `held` collects what is left alone. */
-export function planOutline(g: GraphOutline, s: Doc, verdicts: FieldVerdict[], known: ReadonlySet<string>, held: string[]): OutlineRow | null {
+/** What to write for one outline, from its verdicts. */
+export function planOutline(g: GraphOutline, s: Doc, verdicts: FieldVerdict[], known: ReadonlySet<string>): OutlineRow | null {
   const row: OutlineRow = { id: g.sanityId, slug: g.slug, props: {}, stamps: {}, people: null, gallery: null }
   const taken: OutlineFieldName[] = []
   for (const { field, verdict } of verdicts) {
-    if (verdict === 'conflict' || verdict === 'review') { held.push(`${g.slug}: ${field} (${verdict})`); continue }
     taken.push(field)
     if (verdict === 'already') continue
     if (field === 'title') row.props.canonicalName = sanityTitle(s)
@@ -178,10 +158,15 @@ export const CREATE_QUERY = `
   CREATE (o)-[:HAS_CONTENT]->(:Description {id: row.descId, order: 1, content: row.content})
   RETURN count(o) AS n`
 
-/** Join the people Sanity names; none is removed. A person the graph does not have is skipped (it is not in `row.people`). */
+/** Make the mentions of Sanity's people Sanity's. A person the graph does not have is skipped (it is not in `row.people`). */
 export const MENTIONS_QUERY = `
   UNWIND $rows AS row
   MATCH (o:Outline {sanityId: row.id})
+  CALL (o, row) {
+    OPTIONAL MATCH (o)-[r:MENTIONS]->(old:Person)
+      WHERE old.sanityId IS NOT NULL AND NOT old.sanityId IN row.people
+    DELETE r
+  }
   CALL (o, row) {
     UNWIND row.people AS pid
     MATCH (p:Person {sanityId: pid})

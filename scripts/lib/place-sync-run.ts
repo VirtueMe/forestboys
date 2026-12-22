@@ -4,7 +4,7 @@
  *
  * A dry run unless --write. It prints what it would change and writes the plan to data/sanity-delta/<kind>-sync-plan.json;
  * before a write it saves the nodes it will change (properties and images) to data/sanity-delta/<kind>-before-<time>.json.
- * Graph edits are never overwritten; a slug Sanity renamed is renamed with the old one kept as an alias; a document new in
+ * Sanity is master (#548); a slug Sanity renamed is renamed with the old one kept as an alias; a document new in
  * Sanity gets a node; a node with no Sanity document is listed, not touched. It refuses to write while there are errors
  * (a slug taken or malformed, a document with no name).
  */
@@ -16,29 +16,18 @@ import { connectNeo4j } from './person-sync.ts'
 import {
   applyQuery, backupQuery, classifyPlace, createQuery, fetchSanityPlaces, galleryQuery, graphQuery, newPlaceProps,
   planPlace, renamePhaseQuery, sanityImages, sanitySlug, sanityValue, slugsQuery,
-  type FieldVerdict, type GraphPlace, type PlaceFieldName, type PlaceKind, type PlacePlan, type PlaceVerdict,
+  type GraphPlace, type PlaceFieldName, type PlaceKind, type PlacePlan, type PlaceVerdict,
 } from './place-sync.ts'
 import { renameAliases, dropShadowedAliases } from '../../functions/_lib/slug-alias-cypher.ts'
-import { loadBaselineFile } from './baseline.ts'
 import { tombstonedIds } from './tombstones.ts'
 
 const BATCH = 100
 const OUT = resolve(process.cwd(), 'data', 'sanity-delta')
 const SLUG_RE = /^[a-z0-9-]+$/
-/** The export the graph was imported from (local only; CI goes by the stamps). */
-const baselinePath = (kind: PlaceKind) => resolve(process.cwd(), 'data', 'sanity-baseline-2026-04', `sanity-${kind.key}.json`)
-
 const asInt = (v: unknown): number => (neo4j.isInt(v) ? v.toNumber() : (v as number))
-
-/** `--accept-review` for one place: its review fields applied as clean ones. */
-const accepted = (verdicts: FieldVerdict[], slug: string, accept: Set<string>): FieldVerdict[] =>
-  verdicts.map(v => v.verdict === 'review' && accept.has(slug) ? { ...v, verdict: 'clean' as const } : v)
 
 export async function runPlaceSync(kind: PlaceKind, argv: readonly string[]): Promise<void> {
   const write = argv.includes('--write')
-  const accept = new Set((argv.find(a => a.startsWith('--accept-review='))?.slice('--accept-review='.length) ?? '')
-    .split(',').map(x => x.trim()).filter(Boolean))
-
   const driver = await connectNeo4j()
   const read = driver.session({ defaultAccessMode: neo4j.session.READ })
   const errors: string[] = []
@@ -54,21 +43,16 @@ export async function runPlaceSync(kind: PlaceKind, argv: readonly string[]): Pr
       return [o.sanityId as string, { ...o, stamps } as GraphPlace]
     }))
     const sanity = new Map(docs.map(d => [d._id, d]))
-    const baseline = loadBaselineFile(baselinePath(kind))
-
-    // Changed in Sanity (or not stamped yet).
+    // Where the graph differs from Sanity, or the stamp is behind.
     const count: Partial<Record<PlaceFieldName, Record<PlaceVerdict, number>>> = {}
     const plan: PlacePlan = { rows: [], galleries: [], renames: [], held: [] }
-    const withReview = new Set<string>()
     for (const g of graph.values()) {
       const s = sanity.get(g.sanityId)
       if (!s) continue
-      const verdicts = classifyPlace(kind, g, s, baseline.get(g.sanityId))
-      for (const v of verdicts) (count[v.field] ??= { clean: 0, already: 0, conflict: 0, kept: 0, review: 0 })[v.verdict]++
-      if (verdicts.some(v => v.verdict === 'review')) withReview.add(g.slug)
-      planPlace(kind, g, s, accepted(verdicts, g.slug, accept), plan)
+      const verdicts = classifyPlace(kind, g, s)
+      for (const v of verdicts) (count[v.field] ??= { clean: 0, already: 0 })[v.verdict]++
+      planPlace(kind, g, s, verdicts, plan)
     }
-    for (const slug of accept) if (!withReview.has(slug)) errors.push(`--accept-review: ${slug} has no review fields`)
 
     // New in Sanity, and the slugs as they will be after the run: one page per slug.
     const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
@@ -88,7 +72,6 @@ export async function runPlaceSync(kind: PlaceKind, argv: readonly string[]): Pr
       owner.set(slug, d._id)
       if (!sanityValue(d, 'name')) errors.push(`no name: ${slug}`)
     }
-    for (const r of plan.renames) if (!SLUG_RE.test(r.to)) errors.push(`odd slug: ${r.from} → ${r.to}`)
     for (const d of created) if (sanitySlug(d) && !SLUG_RE.test(sanitySlug(d))) errors.push(`odd slug: new ${sanitySlug(d)}`)
     const deleted = [...graph.values()].filter(g => !sanity.has(g.sanityId))
 

@@ -48,27 +48,15 @@ describe('classifyOrg', () => {
     expect(verdict(v, 'color')).toBeUndefined()
   })
 
-  it('applies a Sanity change while the graph holds the stamped value, and holds it when the graph was edited', () => {
+  it('writes Sanity\'s value when the graph differs, with or without a stamp', () => {
     const stamps = stampsFor(ORGANIZATION, org())
-    const changed = org({ color: { hex: '#000000' } })
-    expect(verdict(classifyOrg(ORGANIZATION, node({ stamps }), changed), 'color')).toBe('clean')
-    expect(verdict(classifyOrg(ORGANIZATION, node({ stamps, color: '#ffffff' }), changed), 'color')).toBe('conflict')
+    expect(verdict(classifyOrg(ORGANIZATION, node({ stamps, color: '#ffffff' }), org()), 'color')).toBe('clean')
+    expect(verdict(classifyOrg(ORGANIZATION, node({ canonicalName: 'Annet' }), org()), 'name')).toBe('clean')
   })
 
   it('moves only the stamp when the graph already holds the new value', () => {
     const stamps = stampsFor(ORGANIZATION, org())
     expect(verdict(classifyOrg(ORGANIZATION, node({ stamps, color: '#000000' }), org({ color: { hex: '#000000' } })), 'color')).toBe('already')
-  })
-
-  it('without a stamp: already, kept, clean from the baseline, conflict, review', () => {
-    const s = org({ _updatedAt: '2026-10-04T00:00:00Z' })
-    expect(verdict(classifyOrg(ORGANIZATION, node(), s), 'name')).toBe('already')
-    const edited = node({ canonicalName: 'Catalina' })
-    expect(verdict(classifyOrg(ORGANIZATION, edited, org({ _updatedAt: edited.sanityUpdatedAt! })), 'name')).toBe('kept')
-    const base = org({ _updatedAt: edited.sanityUpdatedAt!, name: '09-Catalina' })
-    expect(verdict(classifyOrg(ORGANIZATION, edited, s, base), 'name')).toBe('clean')
-    expect(verdict(classifyOrg(ORGANIZATION, node({ canonicalName: 'Annet' }), s, base), 'name')).toBe('conflict')
-    expect(verdict(classifyOrg(ORGANIZATION, edited, s), 'name')).toBe('review')
   })
 
   it('compares a district by its trimmed name only', () => {
@@ -92,15 +80,6 @@ describe('planOrg', () => {
   it('removes a colour Sanity no longer has, and a sort prefix it no longer has', () => {
     expect(propsFor(ORGANIZATION, org({ color: undefined }), 'color')).toEqual({ color: null })
     expect(propsFor(ORGANIZATION, org({ name: 'Catalina trafikken' }), 'name').sortPrefix).toBeNull()
-  })
-
-  it('holds a conflict, and keeps sanityUpdatedAt back for a review', () => {
-    const h: string[] = []
-    const g = node()
-    const s = org({ name: '09-Annet' })
-    const row = planOrg(ORGANIZATION, g, s, [{ field: 'name', verdict: 'review' }, { field: 'color', verdict: 'conflict' }], h)
-    expect(row).toBeNull()
-    expect(h).toEqual(['catalina-trafikken: name (review)', 'catalina-trafikken: color (conflict)'])
   })
 
   it('never takes an empty name', () => {

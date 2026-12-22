@@ -7,7 +7,7 @@ directory.
 | Folder | What it is |
 |---|---|
 | `sync/` | The live Sanity → graph bridge (`docs/SANITY-SYNC.md`). CI runs `sync-person`, `sync-transport`, `sync-location`, `sync-station`, `sync-outline`, `sync-link`, `sync-org`, `sync-page`, `sync-event`, `sync-description`, `rebuild-sitemap` and `heartbeat` daily (`.github/workflows/sanity-sync.yml`). Also `reimport-events`, `import-missing-refs`, `import-person-descriptions`, and `import-outlines` (the only importer of `:Outline` nodes). |
-| `sanity/` | Read-only looks at Sanity and at how far the graph has drifted: `sanity-sync`, `sanity-person-fields`, `sanity-event-fields`, and `sanity-export` (writes the `data/sanity-*.json` the others read). |
+| `sanity/` | Read-only looks at Sanity and at how far the graph has drifted: `sanity-sync`, and `sanity-export` (writes the `data/sanity-*.json` the others read). |
 | `migrations/` | One-shot graph migrations. One that has run in production leaves the tree — git is the archive — so what is here is either still waiting for production or recent. |
 | `seed/` | Reference data the app needs (`seed-roles`). |
 | `e2e/` | The browser design checks (#139): `record-fixtures` records the pages of `e2e/pages.ts` from the local graph (a dry run unless `--write`; each page as a visitor, and, where it has one, in the edit mode an admin sees, #140), `replay-key` is how a recorded request is found again, and `flaky-summary` (plain `node`, run by CI) lists the tests that passed only on the retry in the job's summary (#149). |
