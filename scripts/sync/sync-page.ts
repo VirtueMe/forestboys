@@ -12,7 +12,7 @@ import { resolve } from 'node:path'
 import neo4j from 'neo4j-driver'
 import { loadEnv } from '../lib/env.ts'
 import { connectNeo4j } from '../lib/person-sync.ts'
-import { backupQuery, fetchSanityPages, graphQuery, planPages, wantedCards, writesFor, type GraphCard, type PageName } from '../lib/page-sync.ts'
+import { backupQuery, fetchSanityPages, graphQuery, planPages, toGraphCard, wantedCards, writesFor, type GraphCard, type PageName } from '../lib/page-sync.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -26,10 +26,7 @@ async function main() {
     const read = driver.session({ defaultAccessMode: neo4j.session.READ })
     let graph: GraphCard[], snapshot: Record<string, unknown>[]
     try {
-      graph = (await read.run(graphQuery, { slugs: Object.values(PAGES) })).records.map(r => {
-        const o = r.toObject()
-        return { ...o, order: neo4j.isInt(o.order) ? o.order.toNumber() : o.order } as GraphCard
-      })
+      graph = (await read.run(graphQuery, { slugs: Object.values(PAGES) })).records.map(r => toGraphCard(r.toObject(), PAGES))
       snapshot = (await read.run(backupQuery, { slugs: Object.values(PAGES) })).records.map(r => r.toObject())
     } finally { await read.close() }
 
