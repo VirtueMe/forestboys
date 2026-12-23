@@ -30,6 +30,17 @@
         </div>
 
         <div class="nav-group">
+          <div class="nav-group-label">Søk</div>
+          <ul class="nav-list">
+            <li>
+              <router-link to="/admin/search" class="nav-link nav-link-nested" active-class="active">
+                Søk i tekstene
+              </router-link>
+            </li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
           <div class="nav-group-label">Kilder</div>
           <ul class="nav-list">
             <li>
@@ -189,6 +200,7 @@ const crumb = computed(() => {
   if (route.path.startsWith('/admin/users'))     return 'Brukere'
   if (route.path.startsWith('/admin/deleted'))   return 'Slettede sider'
   if (route.path.startsWith('/admin/proposals')) return 'Forslag'
+  if (route.path.startsWith('/admin/search'))    return 'Søk'
   if (route.path.startsWith('/admin/review'))    return 'Gjennomgang'
   if (route.path.startsWith('/admin/quality/html')) return 'Datakvalitet · Oppbygning'
   if (route.path.startsWith('/admin/quality/activity')) return 'Datakvalitet · Aktivitet'
