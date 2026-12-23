@@ -88,6 +88,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/sync/sync-outline.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
 
+      # Who was at a location or station (#553): after the syncs that make the people and the places.
+      - name: Stay sync
+        if: ${{ !cancelled() }}
+        run: node scripts/sync/sync-stay.ts --production ${{ (github.event_name == 'schedule' || inputs.write) && '--write' || '' }}
+
       # Their links (#118; an outline's too, #301), after the nodes exist and before the events.
       - name: Link sync
         if: ${{ !cancelled() }}

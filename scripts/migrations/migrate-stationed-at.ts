@@ -17,6 +17,8 @@
  * the odd one in the person editor; the person page puts `training` links
  * under «Har deltatt på» (docs/PERSON-STATIONED-AT.md, #70).
  *
+ * The daily sync (scripts/sync/sync-stay.ts, #553) has since taken over carrying these links.
+ *
  * - People and places resolve by `sanityId`. Any unresolved reference is
  *   reported and the write is refused (bulk-op rule: zero errors).
  * - Duplicate refs within one place collapse to one edge.
