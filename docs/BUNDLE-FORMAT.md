@@ -135,6 +135,22 @@ had no op. The op, the package origin and the guard against bridge metadata
 are in ingest and apply (**#161**, `PROPOSALS.md`): a bundle the scripts write
 is ingested as it is.
 
+### What only a working copy holds (#539)
+
+A working copy (`src/utils/workingCopy.ts`) is applied by the same code, and holds more than a bundle may, since no
+review shows it. Ingest refuses all of this.
+
+| Op or field | What it is for |
+|---|---|
+| `add-edge` / `remove-edge` `edgeId` | A stay or a rank entry: a pair can have several, so the link is found by its `id`. An add with the id of a link that exists moves and changes it. |
+| `add-edge` / `remove-edge` `was` | The link's properties before, `null` when it was not there: the drift check, and what the page shows as published. |
+| `set-description` `citations`, `sourcedFromId` | The description's sources, replaced with the text. `expectedSourcesSha` is what they were. |
+| `remove-description` | A section taken away. |
+| `set-note` | The whole note on a relation (membership, attendance, incident, operation, stay, rank); no sections removes it. `expectedSha` is what it was. |
+
+The apply writes an entity's ops in one transaction. A rename follows in its own, and is checked before anything is
+written.
+
 ### Containers in a description (#308, #315)
 
 A description can hold a box (`infoBox`) or a table (`table › row › cell`), which hold blocks of their own

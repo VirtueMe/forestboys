@@ -32,6 +32,7 @@ const BUILDERS: Record<string, string> = {
   '_lib/entity-owned.ts':          'the statements that delete what an entity owns; run inside deleteEntity, trash and bundle apply',
   '_lib/entity-images.ts':         'photo statements; images.ts and the lifecycle callers run them with a change',
   '_lib/section-statements.ts':    'the section statements every sections endpoint passes to updateEntity as `extra`',
+  '_lib/working-ops.ts':           'statements for a working copy\'s links, notes and sources, run by the bundle apply, which logs',
   '_lib/event-crew-cypher.ts':     'crew statements, run as `extra` by their callers',
   '_lib/event-kind.ts':            'promote/demote statements, run by the event endpoints and bundle apply, which log',
   '_lib/slug-alias-cypher.ts':     'alias statements, run by slug-rename and the create paths, which log',

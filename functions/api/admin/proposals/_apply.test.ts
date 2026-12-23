@@ -29,8 +29,9 @@ function graph(rows: { descriptions?: Row[] }) {
 }
 // A sync-style derivedFrom by default: it stamps nothing, so a test about something else sees the statements as they are.
 const payload = (entityId: string, ops: unknown[]) => ({ entityId, ops, derivedFrom: { sanityId: 'abc', sanityRev: 'r1' }, source: 's', generatedAt: AT }) as Parameters<typeof applyEntityOps>[2]
-const statements = () => cypher.mock.calls.map(c => String(c[1]))
-const writes = () => cypher.mock.calls.filter(c => /SET d\.content|CREATE \(e\)-\[:HAS_CONTENT/.test(String(c[1])))
+/** The statements of the transactions, shaped like a `runCypher` call. */
+const inTx = () => tx.mock.calls.flatMap(c => c[1]).map(s => [env, s.statement, s.parameters] as const)
+const writes = () => inTx().filter(c => /SET d\.content|CREATE \(e\)-\[:HAS_CONTENT/.test(c[1]))
 
 beforeEach(() => { cypher.mockReset(); cypher.mockResolvedValue([] as never); tx.mockReset(); vi.mocked(judgeStored).mockClear() })
 
@@ -38,7 +39,7 @@ describe('set-description: applying it', () => {
   const op = { op: 'set-description', order: 1, expectedSha: 'x', content: NEW }
 
   it('replaces the content and keeps what was there: the whole text, its sha, when, by which bundle, and that it is a description', async () => {
-    graph({ descriptions: [{ descId: 'desc:Transport:mtb-683:1', content: OLD }] })
+    graph({ descriptions: [{ descId: 'desc:Transport:mtb-683:1', order: 1, content: OLD }] })
     const summary = await applyEntityOps(env, 'Transport:mtb-683', payload('Transport:mtb-683', [op]), 'bundle:package-a-example:t', AT, BY)
     const [, , params] = writes()[0]
     expect(String(writes()[0][1])).toContain('d.previousKind   = \'description\'')
@@ -57,11 +58,11 @@ describe('set-description: applying it', () => {
     expect(String(writes()[0][1])).toContain('CREATE (e)-[:HAS_CONTENT]->(:Description')
   })
 
-  it('looks for the description of that order only', async () => {
-    graph({ descriptions: [] })
+  it('leaves the descriptions of another order alone', async () => {
+    graph({ descriptions: [{ descId: 'desc:Transport:mtb-683:1', order: 1, content: OLD }] })
     await applyEntityOps(env, 'Transport:mtb-683', payload('Transport:mtb-683', [{ ...op, order: 3 }]), 'b', AT, BY)
-    expect(cypher.mock.calls[0][2]).toEqual({ slug: 'mtb-683', order: 3 })
-    expect(statements()[0]).toContain('Description {order: $order}')
+    expect(writes()).toHaveLength(1)
+    expect(writes()[0][2]).toEqual({ slug: 'mtb-683', id: 'desc:Transport:mtb-683:3', order: 3, content: NEW })
   })
 })
 
@@ -69,7 +70,7 @@ describe('modify-block says what its previousValue is', () => {
   it('previousKind «block»: the one block it replaced, not the whole text', async () => {
     graph({ descriptions: [{ descId: 'd1', content: '[{"_type":"block","_key":"k1","children":[]}]' }] })
     await applyEntityOps(env, 'Person:erik', payload('Person:erik', [{ op: 'modify-block', blockPath: 'section.biography.block.k1', expectedSha: '', newValue: { _type: 'block', _key: 'k1', children: [] } }]), 'b', AT, BY)
-    expect(statements().find(s => s.includes('SET d.content'))).toContain("d.previousKind   = 'block'")
+    expect(writes()[0][1]).toContain("d.previousKind   = 'block'")
   })
 })
 
@@ -312,7 +313,7 @@ describe('modify-block on a container', () => {
     expect(JSON.parse(String((params as Row).content))).toEqual([text('a'), table('Ny'), text('z')])
     expect((params as Row).previousValue).toBe(JSON.stringify(table('Gammel')))
     expect((params as Row).previousSha).toBe(await stableSha(table('Gammel')))
-    expect(statements().find(s => s.includes('SET d.content'))).toContain("d.previousKind   = 'block'")
+    expect(writes()[0][1]).toContain("d.previousKind   = 'block'")
   })
 
   it('finds no drift when the live container has the sha the proposal saw, however its JSON is written', async () => {

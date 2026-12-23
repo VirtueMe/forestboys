@@ -59,12 +59,29 @@ export interface BundleManifest extends BundleOriginFields {
 
 export interface InitialDescription { order: number; content: string }
 
+export type NoteName = 'membership' | 'attendance' | 'incident' | 'operation' | 'stay' | 'rank'
+
+/** The note on one of a person's relations, as a working copy holds it (working-ops.ts writes it). */
+export interface SetNoteOp {
+  op:       'set-note'
+  note:     NoteName
+  /** `Unit:<slug>` for a note about a page; the link's id for a stay or a rank. */
+  target:   string
+  /** The whole note; an empty list takes it away. */
+  sections: { order: number; content: string; citations?: { inline: boolean; sourceId: string }[]; sourcedFromId?: string | null }[]
+  /** The sha of the note it was made from, `''` when there was none. */
+  expectedSha: string
+}
+
 export type BundleOp =
   | { op: 'create-entity'; kind: string; slug: string; props: Record<string, unknown>; edges?: { type: string; to: string; props?: Record<string, unknown> }[]; descriptions?: InitialDescription[] }
   | { op: 'modify-block'; blockPath: string; expectedSha: string; newValue: Record<string, unknown> }
-  | { op: 'add-edge';     type: string; from: string; to: string; props?: Record<string, unknown> }
-  | { op: 'remove-edge';  type: string; from: string; to: string }
-  | { op: 'set-description'; order: number; expectedSha: string; content: string }
+  /** `edgeId` and `was` are a working copy's own (working-ops.ts): the link's id where a pair can have several, and its properties before, null when it was not there. */
+  | { op: 'add-edge';     type: string; from: string; to: string; props?: Record<string, unknown>; edgeId?: string; was?: Record<string, unknown> | null }
+  | { op: 'remove-edge';  type: string; from: string; to: string; edgeId?: string; was?: Record<string, unknown> | null }
+  | { op: 'set-description'; order: number; expectedSha: string; content: string; citations?: { inline: boolean; sourceId: string }[]; sourcedFromId?: string | null; expectedSourcesSha?: string }
+  | { op: 'remove-description'; order: number; expectedSha: string }
+  | SetNoteOp
   | { op: 'delete-entity' }
   | { op: 'obsolete-outline'; reason: string }
   | { op: 'set-props';        props: Record<string, { from: unknown; to: unknown }> }
@@ -191,6 +208,9 @@ function validateOp(eid: string, op: Record<string, unknown>, origin: BundleOrig
   // The origin of what a bundle creates is written by the apply step, whoever the bundle is from (#157).
   const owned = ownedPropIn(eid, op)
   if (owned) return owned
+  // What only a working copy holds (working-ops.ts) has no review to show it in.
+  const own = ['edgeId', 'was', 'citations', 'sourcedFromId', 'expectedSourcesSha'].find(k => k in op)
+  if (own) return `${eid} ${String(op.op)}: «${own}» is not for a bundle`
   switch (op.op) {
     case 'create-entity': {
       if (typeof op.kind !== 'string' || !ENTITY_KINDS.has(op.kind))    return `${eid} create-entity: kind invalid`
@@ -318,6 +338,8 @@ export function summarizeOp(op: BundleOp): string {
     case 'delete-entity':    return 'delete'
     case 'set-description':  return `description ${op.order}: ${op.expectedSha ? 'replaced' : 'new'}`
     case 'obsolete-outline': return 'archive'
+    case 'remove-description': return `description ${op.order}: removed`
+    case 'set-note':         return `${op.note} note ${op.target}`
     case 'set-props':        return Object.entries(op.props)
       .map(([k, { from, to }]) => `${k}: ${fmt(from)} → ${fmt(to)}`).join('; ')
     case 'set-kind':         return op.to === 'Incident'
