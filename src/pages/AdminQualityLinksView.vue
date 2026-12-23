@@ -16,6 +16,8 @@
         {{ rows.length }} lenker å se på · {{ checked }} lenker sjekket i {{ scanned }} beskrivelser
       </p>
 
+      <div v-if="removeError" class="status error" role="alert">{{ removeError }}</div>
+
       <div class="filters">
         <div class="chips" role="group" aria-label="Filtrer på type">
           <button
@@ -50,17 +52,30 @@
           <div class="row-link">
             Teksten <q>{{ r.text }}</q>
             <template v-if="r.verdict === 'empty'"> har ingen mål.</template>
-            <template v-else-if="r.targets">
-              har flere lenker:
-              <template v-for="(t, i) in r.targets" :key="i">
-                <code v-if="t">{{ t }}</code><em v-else>tom lenke</em>{{ i < r.targets.length - 1 ? ', ' : '.' }}
-              </template>
-            </template>
+            <template v-else-if="r.targets"> har flere lenker:</template>
             <template v-else> peker til <code>{{ r.stored.trim() }}</code></template>
           </div>
-          <div v-if="r.targets" class="row-hint">
-            Editoren viser bare én av dem. Fjern lenken helt i Sanity, og legg inn den riktige på nytt.
-          </div>
+          <template v-if="r.targets">
+            <ul class="targets">
+              <li v-for="(t, i) in r.targets" :key="i" class="target">
+                <code v-if="t">{{ t }}</code><em v-else>tom lenke</em>
+                <button
+                  v-if="removable(r)"
+                  type="button"
+                  class="chip"
+                  :disabled="removing"
+                  :aria-label="`Slett ${t ? `lenken ${t}` : 'den tomme lenken'} på «${r.text}»`"
+                  @click="remove(r, i)"
+                >
+                  Slett
+                </button>
+              </li>
+            </ul>
+            <div class="row-hint">
+              Frem til overgangen overskriver Sanity denne siden hver natt, så en sletting her blir borte igjen.
+              Rett i Sanity: fjern lenken helt, og legg inn den riktige på nytt.
+            </div>
+          </template>
           <div v-if="r.suggestion" class="row-hint">
             Skal trolig peke til
             <RouterLink :to="r.suggestion.path">{{ r.suggestion.slug }}</RouterLink>
@@ -94,6 +109,7 @@ interface Row {
   suggestion?: Hit
   candidates?: Hit[]
   targets?:    string[]
+  markKeys?:   string[]
   label:       string
   slug:        string | null
   name:        string
@@ -133,6 +149,30 @@ const counts = computed(() => {
 const kinds = computed(() => [...new Set(rows.value.map(r => r.label))].sort())
 const shown = computed(() => rows.value.filter(r =>
   (!verdict.value || r.verdict === verdict.value) && (!kind.value || r.label === kind.value)))
+
+const removing    = ref(false)
+const removeError = ref<string | null>(null)
+
+/** A card has no page of its own to log the edit on; it is mended in its editor. */
+const removable = (r: Row) => !!r.slug && r.label !== 'Card'
+
+async function remove(r: Row, i: number) {
+  removing.value    = true
+  removeError.value = null
+  try {
+    const res = await authFetch('/api/admin/quality/links', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ label: r.label, slug: r.slug, descId: r.descId, blockKey: r.blockKey, markKey: r.markKeys?.[i], markKeys: r.markKeys, target: r.targets?.[i] }),
+    })
+    if (!res.ok) removeError.value = (await res.json().catch(() => ({})) as { error?: string }).error ?? `HTTP ${res.status}`
+    await load()
+  } catch (e) {
+    removeError.value = (e as Error).message
+  } finally {
+    removing.value = false
+  }
+}
 
 async function load() {
   try {
@@ -243,6 +283,11 @@ a.row-title:hover { color: var(--focus); text-decoration-color: var(--focus); }
 .row-link code { font-size: 12px; padding: 1px 4px; background: var(--paper); border-radius: 3px; }
 .row-hint { font-size: 13px; color: var(--ink-soft); }
 .row-hint a { color: var(--focus); }
+
+.targets { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.target  { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.target .chip { flex: none; }
+.chip:disabled { opacity: 0.5; cursor: default; }
 
 @media (max-width: 600px) {
   .quality-links { padding: 16px; }

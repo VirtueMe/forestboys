@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildIndex, checkLinks, linkSlugs, linkTargets, problems, rewriteLink } from './linkCheck.ts'
+import { buildIndex, checkLinks, linkSlugs, linkTargets, problems, removeLink, rewriteLink } from './linkCheck.ts'
 
 const INDEX = buildIndex([
   { label: 'Operation', slug: 'sub004' },
@@ -158,6 +158,36 @@ describe('linkSlugs', () => {
     expect(linkSlugs(link(undefined))).toEqual([])
     expect(linkSlugs(link('/about'))).toEqual([])
     expect(linkSlugs('not json')).toEqual([])
+  })
+})
+
+describe('removeLink', () => {
+  const block = {
+    _type: 'block', _key: 'b1',
+    markDefs: [{ _type: 'link', _key: 'a', href: 'old' }, { _type: 'link', _key: 'b', href: 'new' }],
+    children: [{ _type: 'span', _key: 's', text: 'Side 4', marks: ['strong', 'a', 'b'] }],
+  }
+  const content = JSON.stringify([block])
+  const on = { blockKey: 'b1', markKey: 'a', target: 'old', markKeys: ['a', 'b'] }
+
+  it('takes away one link and leaves the words, the other link and the other marks', () => {
+    const [out] = JSON.parse(removeLink(content, on))
+    expect(out.markDefs).toEqual([{ _type: 'link', _key: 'b', href: 'new' }])
+    expect(out.children[0]).toMatchObject({ text: 'Side 4', marks: ['strong', 'b'] })
+  })
+
+  it('leaves the link on words that do not carry the other one', () => {
+    const wider = JSON.stringify([{ ...block, children: [...block.children, { _type: 'span', _key: 't', text: ' and more', marks: ['a'] }] }])
+    const [out] = JSON.parse(removeLink(wider, on))
+    expect(out.children.map((c: { marks: string[] }) => c.marks)).toEqual([['strong', 'b'], ['a']])
+    expect(out.markDefs).toHaveLength(2)
+  })
+
+  it('returns content it cannot change as it is, a link with another address now included', () => {
+    expect(removeLink(content, { ...on, target: 'something else' })).toBe(content)
+    expect(removeLink(content, { ...on, markKey: 'gone' })).toBe(content)
+    expect(removeLink(content, { ...on, blockKey: 'other' })).toBe(content)
+    expect(removeLink('not json', on)).toBe('not json')
   })
 })
 
