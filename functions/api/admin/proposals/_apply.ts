@@ -9,31 +9,23 @@
  *   - R2 conditional-write helpers (intent lock, manifest patch, index patch).
  *
  * v1 limitations (callouts where a follow-up is needed):
- *   - `modify-block` apply uses read-then-write across two Cypher calls
- *     because surgery on `Description.content` (a JSON-stringified PT array)
- *     in pure Cypher is awkward. Single-writer admin makes the race window
- *     small, but the spec calls for per-entity atomicity — a follow-up
- *     should fold the read+update into one APOC-assisted statement.
  *   - Links are written with `MATCH`, which does nothing, without failing,
  *     when an end is missing. The accept endpoints therefore ask first
  *     (`checkMissingEnds`) and refuse the entity; `applyEntityOps` alone
  *     does not.
- *   - Description-node lookup keys on the section slug being equal to the
- *     `Description.slug` property (or an `id` containing it). The exact
- *     mapping needs a quick spike against live data — see TODO in
- *     `applyModifyBlock`.
  */
 
-import { runCypher, runCypherTx, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { runCypher, runCypherTx, type CypherStatement, type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { changeStatement, type Actor, type Channel } from '~/_lib/entity-facade.ts'
 import { STATE_LABELS } from '~/_lib/entity-state.ts'
 import { DROP_STRAY_CREW } from '~/_lib/event-crew-cypher.ts'
 import { aliasTaken, aliasTakenMessage, routeOf } from '~/_lib/slug-alias.ts'
-import { renameSlug } from '~/_lib/slug-rename.ts'
+import { planRename, renameSlug } from '~/_lib/slug-rename.ts'
 import { contentSha, stableSha } from '~/_lib/stable-sha.ts'
 import { isEntityStateKind } from '../../../../src/utils/entityState.ts'
 import { originStamp, sourceIndexKey, type BundleOriginFields, type DerivedFrom } from '~/_lib/bundle-origin.ts'
 import { bundleCounts } from '../../../../src/utils/bundleStatus.ts'
+import type { SetNoteOp } from '~/_lib/bundle-validate.ts'
 import type { MissingLink } from '../../../../src/utils/refusalText.ts'
 import { ENTITY_ID_RE, keyProp, nodePattern, parseNodeRef } from '~/_lib/entity-ref.ts'
 import { PAGE_LABELS } from '~/_lib/page-id.ts'
@@ -41,6 +33,7 @@ import { deleteOwnedStatement } from '~/_lib/entity-owned.ts'
 import { DEMOTE_TO_INCIDENT, PROMOTE_TO_OPERATION } from '~/_lib/event-kind.ts'
 import { judgeStored, storedContents, type LinkProblem } from '~/_lib/link-guard.ts'
 import { setRecordStatusSafe } from '~/_lib/entity-records.ts'
+import { NOTE_KINDS, keyedEdgeStatement, noteSha, noteStatements, noteUpkeepStatements, readNote, readSources, sourceStatements, sourcesSha } from '~/_lib/working-ops.ts'
 
 export { ENTITY_ID_RE, deleteOwnedStatement }
 export const BLOCK_PATH_RE = /^section\.([a-z0-9-]+)\.block\.([A-Za-z0-9_-]+)$/
@@ -48,10 +41,13 @@ export const BLOCK_PATH_RE = /^section\.([a-z0-9-]+)\.block\.([A-Za-z0-9_-]+)$/
 export type BundleOp =
   | { op: 'create-entity'; kind: string; slug: string; props: Record<string, unknown>; edges?: { type: string; to: string; props?: Record<string, unknown> }[]; descriptions?: { order: number; content: string }[] }
   | { op: 'modify-block'; blockPath: string; expectedSha: string; newValue: PtNode }
-  | { op: 'add-edge';     type: string; from: string; to: string; props?: Record<string, unknown> }
-  | { op: 'remove-edge';  type: string; from: string; to: string }
+  /** `edgeId` and `was` are a working copy's own (working-ops.ts): the link's id where a pair can have several, and its properties before, null when it was not there. */
+  | { op: 'add-edge';     type: string; from: string; to: string; props?: Record<string, unknown>; edgeId?: string; was?: Record<string, unknown> | null }
+  | { op: 'remove-edge';  type: string; from: string; to: string; edgeId?: string; was?: Record<string, unknown> | null }
   /** The whole text of one Description of the entity, replaced (or created when `expectedSha` is empty): #161. */
-  | { op: 'set-description'; order: number; expectedSha: string; content: string }
+  | { op: 'set-description'; order: number; expectedSha: string; content: string; citations?: { inline: boolean; sourceId: string }[]; sourcedFromId?: string | null; expectedSourcesSha?: string }
+  | { op: 'remove-description'; order: number; expectedSha: string }
+  | SetNoteOp
   | { op: 'delete-entity' }
   | { op: 'obsolete-outline'; reason: string }
   /** Scalar properties on the payload's entity; `to: null` removes it. `from` is the value the proposal expects to replace. */
@@ -167,7 +163,7 @@ export async function checkEntityExists(env: Neo4jEnv, entityId: string, ops: Bu
  * review shows it the same way: `prop` is «description <order>», `expected` and `actual` are the shas.
  */
 export async function checkDescriptionDrift(env: Neo4jEnv, entityId: string, ops: BundleOp[]): Promise<DriftedProp[]> {
-  const setOps = ops.filter((o): o is Extract<BundleOp, { op: 'set-description' }> => o.op === 'set-description')
+  const setOps = ops.filter((o): o is Extract<BundleOp, { op: 'set-description' | 'remove-description' }> => o.op === 'set-description' || o.op === 'remove-description')
   if (!setOps.length) return []
   const idMatch = entityId.match(ENTITY_ID_RE)
   if (!idMatch) return []
@@ -183,6 +179,43 @@ export async function checkDescriptionDrift(env: Neo4jEnv, entityId: string, ops
     const live = rows.find(r => Number(r.order) === op.order)
     const actual = live?.content ? await contentSha(live.content) : ''
     if (actual !== op.expectedSha) drifted.push({ prop: `description ${op.order}`, expected: op.expectedSha, actual })
+  }
+  return drifted
+}
+
+/**
+ * What a working copy's ops were made from, against what is there now: a link's properties (`was`), a description's
+ * sources (`expectedSourcesSha`) and a note (`expectedSha`). A bundle has none of these.
+ */
+export async function checkWorkingDrift(env: Neo4jEnv, entityId: string, ops: BundleOp[]): Promise<DriftedProp[]> {
+  const idMatch = entityId.match(ENTITY_ID_RE)
+  if (!idMatch) return []
+  const [, kind, slug] = idMatch
+  const drifted: DriftedProp[] = []
+  for (const op of ops) {
+    if ((op.op === 'add-edge' || op.op === 'remove-edge') && op.was !== undefined) {
+      const from = parseNodeRef(op.from)
+      const to   = parseNodeRef(op.to)
+      if (!from || !to) continue
+      // A link with an id is found by it, wherever it leads now: an add may be moving it.
+      const [row] = await runCypher<{ props: Record<string, unknown> }>(env, op.edgeId
+        ? `MATCH ()-[r:\`${op.type}\` {id: $edgeId}]->() RETURN properties(r) AS props`
+        : `MATCH ${nodePattern('a', from.kind, 'fromKey')}-[r:\`${op.type}\`]->${nodePattern('b', to.kind, 'toKey')} RETURN properties(r) AS props`,
+        { edgeId: op.edgeId ?? null, fromKey: from.key, toKey: to.key })
+      const live = row?.props ?? null
+      const same = op.was === null || live === null
+        ? op.was === live
+        : Object.entries(op.was).every(([k, v]) => norm(live[k]) === norm(v))
+      if (!same) drifted.push({ prop: `${op.type} ${op.to}`, expected: op.was, actual: live })
+    }
+    if (op.op === 'set-description' && op.expectedSourcesSha !== undefined) {
+      const actual = await sourcesSha(await readSources(env, nodePattern('e', kind, 'slug'), { slug }, op.order))
+      if (actual !== op.expectedSourcesSha) drifted.push({ prop: `sources ${op.order}`, expected: op.expectedSourcesSha, actual })
+    }
+    if (op.op === 'set-note') {
+      const actual = await noteSha(await readNote(env, slug, op.note, op.target))
+      if (actual !== op.expectedSha) drifted.push({ prop: `${op.note} note ${op.target}`, expected: op.expectedSha, actual })
+    }
   }
   return drifted
 }
@@ -309,10 +342,8 @@ export async function checkMissingEnds(env: Neo4jEnv, entityId: string, ops: Bun
 }
 
 /**
- * Apply every op for one entity. Best-effort per-entity atomicity:
- * non-modify-block ops batch into one Cypher transaction; each
- * modify-block runs as its own read-then-write (see v1 limitation note
- * at top of file).
+ * Apply every op for one entity, in one transaction; a rename follows it, checked beforehand. The descriptions are read
+ * before the transaction, which is safe with a single writer.
  *
  * Returns a summary suitable for the history-log entry.
  */
@@ -339,7 +370,7 @@ export async function applyEntityOps(
   // What an outline or a package bundle creates is a draft until an admin publishes it (#372). A bundle derived from a
   // Sanity document is the sync's own, and the sync creates what Sanity has as published.
   const createdState = 'sanityId' in payload.derivedFrom ? 'published' : 'draft'
-  const txStatements: { statement: string; parameters?: Record<string, unknown> }[] = []
+  const txStatements: CypherStatement[] = []
   let rename: string | null = null
 
   for (const op of payload.ops) {
@@ -391,7 +422,10 @@ export async function applyEntityOps(
         const from = parseNodeRef(op.from)
         const to   = parseNodeRef(op.to)
         if (!from || !to) throw new Error(`add-edge: malformed from/to (${op.from}, ${op.to})`)
-        txStatements.push({
+        if (op.edgeId) {
+          txStatements.push(keyedEdgeStatement(nodePattern('a', from.kind, 'fromKey'), nodePattern('b', to.kind, 'toKey'), op.type,
+            { fromKey: from.key, toKey: to.key, edgeId: op.edgeId, props: op.props ?? {}, stamp }))
+        } else txStatements.push({
           statement:
             `MATCH ${nodePattern('a', from.kind, 'fromKey')}, ${nodePattern('b', to.kind, 'toKey')}
              MERGE (a)-[r:\`${op.type}\`]->(b)
@@ -409,9 +443,9 @@ export async function applyEntityOps(
         if (!from || !to) throw new Error(`remove-edge: malformed from/to (${op.from}, ${op.to})`)
         txStatements.push({
           statement:
-            `MATCH ${nodePattern('a', from.kind, 'fromKey')}-[r:\`${op.type}\`]->${nodePattern('b', to.kind, 'toKey')}
+            `MATCH ${nodePattern('a', from.kind, 'fromKey')}-[r:\`${op.type}\`${op.edgeId ? ' {id: $edgeId}' : ''}]->${nodePattern('b', to.kind, 'toKey')}
              DELETE r`,
-          parameters: { fromKey: from.key, toKey: to.key },
+          parameters: { fromKey: from.key, toKey: to.key, ...(op.edgeId ? { edgeId: op.edgeId } : {}) },
         })
         summary.appliedOps.push(`-${op.type} ${op.from} → ${op.to}`)
         break
@@ -453,9 +487,44 @@ export async function applyEntityOps(
       }
       case 'modify-block':
       case 'set-description':
+      case 'remove-description':
+      case 'set-note':
       case 'set-kind':
-        // Handled below — modify-block and set-description per op; set-kind last, as it relabels the entity.
+        // Handled below, after the entity and its links are there; set-kind last, as it relabels the entity.
         break
+    }
+  }
+
+  // Links with an id of their own: their notes follow them.
+  for (const type of new Set(payload.ops.flatMap(o => (o.op === 'add-edge' || o.op === 'remove-edge') && o.edgeId ? [o.type] : []))) {
+    const of = (op: string) => payload.ops.flatMap(o => o.op === op && (o.op === 'add-edge' || o.op === 'remove-edge') && o.type === type && o.edgeId ? [o.edgeId] : [])
+    txStatements.push(...noteUpkeepStatements(type, of('add-edge'), of('remove-edge')))
+  }
+
+  // Descriptions are read now and written with the rest, so that nothing is left half done. `contents` follows what the
+  // statements so far will have made, starting with what a create in this payload brings.
+  const contents = await descriptionsOf(env, kind, slug, payload.ops)
+  for (const op of payload.ops) {
+    if (op.op !== 'modify-block') continue
+    txStatements.push(modifyBlockStatement(contents, `${kind}:${slug}`, op, bundleId, acceptedAt, await stableShaOfBlock(contents, op)))
+    summary.appliedOps.push(`modify ${op.blockPath}`)
+  }
+  for (const op of payload.ops) {
+    if (op.op === 'set-description') {
+      txStatements.push(...await setDescriptionStatements(contents, kind, slug, op, bundleId, acceptedAt))
+      summary.appliedOps.push(`description ${op.order} on ${entityId}`)
+    }
+    if (op.op === 'remove-description') {
+      txStatements.push({
+        statement:  `MATCH ${nodePattern('e', kind, 'slug')}-[:HAS_CONTENT]->(d:Description {order: $order}) DETACH DELETE d`,
+        parameters: { slug, order: op.order },
+      })
+      summary.appliedOps.push(`remove description ${op.order} on ${entityId}`)
+    }
+    if (op.op === 'set-note') {
+      if (kind !== 'Person') throw new Error(`set-note: ${entityId} is not a Person`)
+      txStatements.push(...noteStatements(slug, op))
+      summary.appliedOps.push(`${op.note} note ${op.target}`)
     }
   }
 
@@ -475,7 +544,8 @@ export async function applyEntityOps(
     o.op === 'create-entity' ? [...Object.keys(o.props).filter(k => k !== 'slug' && k !== 'descriptions'), ...(o.descriptions?.length ? ['sections'] : []), ...(o.edges ?? []).map(e => `edge:${e.type}`)]
     : o.op === 'set-props' ? Object.keys(o.props).filter(k => k !== 'slug')
     : o.op === 'add-edge' || o.op === 'remove-edge' ? [`edge:${o.type}`]
-    : o.op === 'modify-block' || o.op === 'set-description' ? ['sections']
+    : o.op === 'modify-block' || o.op === 'set-description' || o.op === 'remove-description' ? ['sections']
+    : o.op === 'set-note' ? [`note:${NOTE_KINDS[o.note].noteEdge}`]
     : o.op === 'set-kind' ? ['kind']
     : o.op === 'obsolete-outline' ? ['archived']
     : []))]
@@ -483,30 +553,24 @@ export async function applyEntityOps(
   const action   = deleting ? 'deleted' : payload.ops.some(o => o.op === 'create-entity') ? 'created' : 'edited'
   const change   = changeStatement([kind], slug, { action, actor: by.actor, via: by.via, summary: names })
   const doesWrite = payload.ops.some(o => o.op !== 'set-props' || Object.keys(o.props).some(k => k !== 'slug'))
-  const logInTx = logged && txStatements.length > 0 && !payload.ops.some(o => o.op === 'set-kind')
-  if (logInTx) { if (deleting) txStatements.unshift(change); else txStatements.push(change) }
+  if (logged && doesWrite) { if (deleting) txStatements.unshift(change); else txStatements.push(change) }
 
-  // Run the batched non-modify-block ops as one transaction.
-  if (txStatements.length) {
-    await runCypherTx(env, txStatements)
+  // Relabel last — every statement above matches the entity by its current label.
+  if (setKind && setKind.to !== kind) {
+    txStatements.push({
+      statement:  setKind.to === 'Incident' ? DEMOTE_TO_INCIDENT : PROMOTE_TO_OPERATION,
+      parameters: { slugs: [slug] },
+    })
+    summary.appliedOps.push(`kind ${kind} → ${setKind.to}`)
   }
 
-  // Apply modify-block ops (read-modify-write).
-  for (const op of payload.ops) {
-    if (op.op !== 'modify-block') continue
-    await applyModifyBlock(env, kind, slug, op, bundleId, acceptedAt)
-    summary.appliedOps.push(`modify ${op.blockPath}`)
+  // The rename is a transaction of its own, so ask first whether it will go through: nothing is written if it will not.
+  if (rename) {
+    const plan = await planRename(env, { label: kind, from: slug, to: rename })
+    if ('error' in plan) throw new Error(`rename ${entityId} → ${rename}: ${plan.error}`)
   }
 
-  // Replace (or create) whole descriptions: read-then-write like modify-block, to stamp what was there.
-  for (const op of payload.ops) {
-    if (op.op !== 'set-description') continue
-    await applySetDescription(env, kind, slug, op, bundleId, acceptedAt)
-    summary.appliedOps.push(`description ${op.order} on ${entityId}`)
-  }
-
-  // What the one transaction above could not carry (blocks, descriptions, a relabel) is logged once they are written, before a rename moves the slug.
-  if (logged && !logInTx && doesWrite) await runCypherTx(env, [change])
+  if (txStatements.length) await runCypherTx(env, txStatements)
 
   // Rename after the rest, which all match the entity by its current slug (#96).
   if (rename) {
@@ -515,16 +579,43 @@ export async function applyEntityOps(
     summary.appliedOps.push(`rename ${entityId} → ${rename} (${r.descriptions} descriptions, ${r.links} links rewritten)`)
   }
 
-  // Relabel last — every op above matches the entity by its current label.
-  if (setKind && setKind.to !== kind) {
-    await runCypherTx(env, [{
-      statement:  setKind.to === 'Incident' ? DEMOTE_TO_INCIDENT : PROMOTE_TO_OPERATION,
-      parameters: { slugs: [slug] },
-    }])
-    summary.appliedOps.push(`kind ${kind} → ${setKind.to}`)
-  }
-
   return summary
+}
+
+interface Held { descId: string; order: number; content: string | null }
+
+/** The entity's descriptions as the ops will find them: the graph's, or the ones a create in the same payload brings. */
+async function descriptionsOf(env: Neo4jEnv, kind: string, slug: string, ops: BundleOp[]): Promise<Held[]> {
+  if (!ops.some(o => o.op === 'modify-block' || o.op === 'set-description')) return []
+  const create = ops.find((o): o is Extract<BundleOp, { op: 'create-entity' }> => o.op === 'create-entity')
+  if (create) return (create.descriptions ?? []).map(d => ({ descId: `desc:${create.kind}:${create.slug}:${d.order}`, order: d.order, content: d.content }))
+  const rows = await runCypher<Held>(
+    env,
+    `MATCH ${nodePattern('e', kind, 'slug')}-[:HAS_CONTENT]->(d:Description)
+     RETURN d.id AS descId, d.order AS order, d.content AS content`,
+    { slug },
+  )
+  return rows.map(r => ({ ...r, order: Number(r.order) }))
+}
+
+/** The description holding the block a `modify-block` names, or null. */
+function findBlock(contents: Held[], blockPath: string): { held: Held; blocks: PtNode[]; idx: number } | null {
+  const key = blockPath.match(BLOCK_PATH_RE)?.[2]
+  if (!key) return null
+  for (const held of contents) {
+    if (!held.content) continue
+    try {
+      const blocks = JSON.parse(held.content) as PtNode[]
+      const idx    = blocks.findIndex((b) => b?._key === key)
+      if (idx !== -1) return { held, blocks, idx }
+    } catch { /* skip malformed */ }
+  }
+  return null
+}
+
+async function stableShaOfBlock(contents: Held[], op: Extract<BundleOp, { op: 'modify-block' }>): Promise<string> {
+  const found = findBlock(contents, op.blockPath)
+  return found ? stableSha(found.blocks[found.idx]) : ''
 }
 
 /**
@@ -533,112 +624,88 @@ export async function applyEntityOps(
  * `previousValue` is the **whole content** (a JSON string of blocks) and `previousKind` says so, where a
  * modify-block keeps the one block it replaced (`previousKind: 'block'`).
  */
-async function applySetDescription(
-  env:        Neo4jEnv,
+async function setDescriptionStatements(
+  contents:   Held[],
   kind:       string,
   slug:       string,
   op:         Extract<BundleOp, { op: 'set-description' }>,
   bundleId:   string,
   acceptedAt: string,
-): Promise<void> {
-  const rows = await runCypher<{ descId: string; content: string | null }>(
-    env,
-    `MATCH ${nodePattern('e', kind, 'slug')}-[:HAS_CONTENT]->(d:Description {order: $order})
-     RETURN d.id AS descId, d.content AS content`,
-    { slug, order: op.order },
-  )
-  const there = rows[0]
+): Promise<CypherStatement[]> {
+  const there = contents.find(c => c.order === op.order)
+  const descId = there?.descId ?? `desc:${kind}:${slug}:${op.order}`
+  // Sources are written only when the op speaks of them: a bundle does not, and leaves them.
+  const sources = op.citations !== undefined || op.sourcedFromId !== undefined
+    ? sourceStatements('(d:Description {id: $descId})', { descId }, op.citations ?? [], op.sourcedFromId ?? null)
+    : []
   if (!there) {
-    await runCypher(
-      env,
-      `MATCH ${nodePattern('e', kind, 'slug')}
-       CREATE (e)-[:HAS_CONTENT]->(:Description { id: $id, order: $order, content: $content })`,
-      { slug, id: `desc:${kind}:${slug}:${op.order}`, order: op.order, content: op.content },
-    )
-    return
+    contents.push({ descId, order: op.order, content: op.content })
+    return [{
+      statement:
+        `MATCH ${nodePattern('e', kind, 'slug')}
+         CREATE (e)-[:HAS_CONTENT]->(:Description { id: $id, order: $order, content: $content })`,
+      parameters: { slug, id: descId, order: op.order, content: op.content },
+    }, ...sources]
   }
-  await runCypher(
-    env,
-    `MATCH (d:Description {id: $descId})
-     SET d.content        = $content,
-         d.previousValue  = $previousValue,
-         d.previousSha    = $previousSha,
-         d.previousAt     = $previousAt,
-         d.previousSource = $previousSource,
-         d.previousKind   = 'description'`,
-    {
-      descId:         there.descId,
+  const previous = there.content
+  there.content = op.content
+  // The same text with other sources keeps the value before it.
+  if (previous === op.content) return sources
+  return [{
+    statement:
+      `MATCH (d:Description {id: $descId})
+       SET d.content        = $content,
+           d.previousValue  = $previousValue,
+           d.previousSha    = $previousSha,
+           d.previousAt     = $previousAt,
+           d.previousSource = $previousSource,
+           d.previousKind   = 'description'`,
+    parameters: {
+      descId,
       content:        op.content,
-      previousValue:  there.content ?? '',
-      previousSha:    there.content ? await contentSha(there.content) : '',
+      previousValue:  previous ?? '',
+      previousSha:    previous ? await contentSha(previous) : '',
       previousAt:     acceptedAt,
       previousSource: `proposal:${bundleId}`,
     },
-  )
+  }, ...sources]
 }
 
-async function applyModifyBlock(
-  env:        Neo4jEnv,
-  kind:       string,
-  slug:       string,
-  op:         Extract<BundleOp, { op: 'modify-block' }>,
-  bundleId:   string,
-  acceptedAt: string,
-): Promise<void> {
-  const pMatch = op.blockPath.match(BLOCK_PATH_RE)
-  if (!pMatch) throw new Error(`modify-block: malformed blockPath ${op.blockPath}`)
-  const [, , key] = pMatch
+function modifyBlockStatement(
+  contents:    Held[],
+  entity:      string,
+  op:          Extract<BundleOp, { op: 'modify-block' }>,
+  bundleId:    string,
+  acceptedAt:  string,
+  previousSha: string,
+): CypherStatement {
+  const key = op.blockPath.match(BLOCK_PATH_RE)?.[2]
+  if (!key) throw new Error(`modify-block: malformed blockPath ${op.blockPath}`)
+  const target = findBlock(contents, op.blockPath)
+  if (!target) throw new Error(`modify-block: no Description on ${entity} contains a block with _key="${key}"`)
 
-  // Find the Description holding the block keyed by $key.
-  const rows = await runCypher<{ descId: string; content: string }>(
-    env,
-    `MATCH ${nodePattern('e', kind, 'slug')}-[:HAS_CONTENT]->(d:Description)
-     RETURN d.id AS descId, d.content AS content`,
-    { slug },
-  )
+  const previousJson = JSON.stringify(target.blocks[target.idx])
+  target.blocks[target.idx] = op.newValue
+  target.held.content = JSON.stringify(target.blocks)
 
-  let target: { descId: string; blocks: PtNode[]; idx: number } | null = null
-  for (const row of rows) {
-    if (!row.content) continue
-    try {
-      const blocks = JSON.parse(row.content) as PtNode[]
-      const idx    = blocks.findIndex((b) => b?._key === key)
-      if (idx !== -1) {
-        target = { descId: row.descId, blocks, idx }
-        break
-      }
-    } catch { /* skip malformed */ }
-  }
-  if (!target) {
-    throw new Error(`modify-block: no Description on ${kind}:${slug} contains a block with _key="${key}"`)
-  }
-
-  const oldBlock     = target.blocks[target.idx]
-  const newBlock     = op.newValue
-  const previousJson = JSON.stringify(oldBlock)
-  const previousSha  = await stableSha(oldBlock)
-
-  target.blocks[target.idx] = newBlock
-  const newContent = JSON.stringify(target.blocks)
-
-  await runCypher(
-    env,
-    `MATCH (d:Description {id: $descId})
-     SET d.content        = $content,
-         d.previousValue  = $previousValue,
-         d.previousSha    = $previousSha,
-         d.previousAt     = $previousAt,
-         d.previousSource = $previousSource,
-         d.previousKind   = 'block'`,
-    {
-      descId:         target.descId,
-      content:        newContent,
+  return {
+    statement:
+      `MATCH (d:Description {id: $descId})
+       SET d.content        = $content,
+           d.previousValue  = $previousValue,
+           d.previousSha    = $previousSha,
+           d.previousAt     = $previousAt,
+           d.previousSource = $previousSource,
+           d.previousKind   = 'block'`,
+    parameters: {
+      descId:         target.held.descId,
+      content:        target.held.content,
       previousValue:  previousJson,
       previousSha,
       previousAt:     acceptedAt,
       previousSource: `proposal:${bundleId}`,
     },
-  )
+  }
 }
 
 /* ────────────────────────── R2 helpers ────────────────────────── */

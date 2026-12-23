@@ -36,6 +36,9 @@ export interface Translated<T> {
   missing: string[]
 }
 
+// A stay's and a rank's note is about one link, named by its id; the others are about the page at the other end.
+const notedOnPage = (note: string): boolean => note !== 'stay' && note !== 'rank'
+
 type Look = (route: string, key: string) => { label: string; key: string } | 'keep' | 'missing'
 
 const toId = (ix: PageIndex): Look => (route, slug) => {
@@ -88,6 +91,11 @@ function translate(ops: readonly BundleOp[], look: Look): Translated<BundleOp[]>
         return gone.size ? [] : [out]
       }
       case 'set-description': return [{ ...op, content: content(op.content, look, missing) }]
+      case 'set-note': {
+        const target = notedOnPage(op.note) ? ref(op.target, look, missing, true) : op.target
+        return [{ ...op, target, sections: op.sections.map(s => ({ ...s, content: content(s.content, look, missing) })) }]
+      }
+      case 'remove-description':
       case 'set-props':
       case 'set-kind':        return [op]
       // An editor saves whole sections and never creates or deletes through a working copy.
@@ -118,6 +126,10 @@ export function referredKeys(ops: readonly BundleOp[], contents: readonly string
       for (const end of [op.from, op.to]) { const node = parseNodeRef(end); if (node && KIND_ROUTES[node.kind]) out.add(node.key) }
     }
     if (op.op === 'set-description') for (const t of linkTargets(op.content)) out.add(t.slug)
+    if (op.op === 'set-note') {
+      if (notedOnPage(op.note)) { const node = parseNodeRef(op.target); if (node) out.add(node.key) }
+      for (const s of op.sections) for (const t of linkTargets(s.content)) out.add(t.slug)
+    }
   }
   for (const c of contents) for (const t of linkTargets(c)) out.add(t.slug)
   return [...out]
