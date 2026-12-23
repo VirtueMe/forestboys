@@ -40,6 +40,8 @@ export interface LinkFinding {
   candidates?: SlugHit[]
   /** The stored targets of the words, for `double`, in the order the page reads them; '' is an empty one. */
   targets?:    string[]
+  /** The mark of each target, for `double`. */
+  markKeys?:   string[]
 }
 
 /** What an editor needs of a finding: which link, what is wrong, and what could replace it. */
@@ -137,7 +139,7 @@ function doubles(content: unknown): LinkFinding[] {
       const id = marks.join('|')
       const have = found.get(id)
       if (have) have.text += span.text
-      else found.set(id, { blockKey: block._key, markKey: marks[0], source: 'link', text: span.text, stored: targets.join(' | '), verdict: 'double', targets })
+      else found.set(id, { blockKey: block._key, markKey: marks[0], source: 'link', text: span.text, stored: targets.join(' | '), verdict: 'double', targets, markKeys: marks })
     }
     out.push(...found.values())
   })
@@ -184,6 +186,34 @@ export function checkLinks(content: unknown, index: SlugIndex): LinkFinding[] {
 
 /** The findings that need a person's attention. */
 export const problems = (findings: LinkFinding[]) => findings.filter(f => f.verdict !== 'ok')
+
+/** The link to take away: its mark and address, and the marks the words were reported with (`double`). */
+export interface LinkOnWords { blockKey: string; markKey: string; target: string; markKeys: readonly string[] }
+
+/**
+ * `content` without one link on the words that carry all of `markKeys` (#557). Other words that have the link keep it;
+ * its definition goes when no words use it. Content that is not JSON, or where the mark no longer has the address
+ * `target`, is returned as it is.
+ */
+export function removeLink(content: string, { blockKey, markKey, target, markKeys }: LinkOnWords): string {
+  let blocks: unknown
+  try { blocks = JSON.parse(content) } catch { return content }
+  if (!Array.isArray(blocks)) return content
+  const rewritten = mapBlocks(blocks, block => {
+    const def = block._key === blockKey ? (block.markDefs ?? []).find(d => d._key === markKey && d._type === 'link') : undefined
+    if (!def || (def.href ?? '').trim() !== target) return block
+    let changed = false
+    const children = (block.children ?? []).map(c => {
+      if (!c.marks?.includes(markKey) || !markKeys.every(k => c.marks!.includes(k))) return c
+      changed = true
+      return { ...c, marks: c.marks.filter(m => m !== markKey) }
+    })
+    if (!changed) return block
+    const used = children.some(c => c.marks?.includes(markKey))
+    return { ...block, markDefs: used ? block.markDefs : block.markDefs!.filter(d => d._key !== markKey), children }
+  })
+  return rewritten === blocks ? content : JSON.stringify(rewritten)
+}
 
 /**
  * `content` with the link that stored `from.stored` pointed at `to` instead.
