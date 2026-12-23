@@ -28,6 +28,13 @@ const patch = (body: unknown, slug = OUTLINE) =>
     params: { slug },
   } as never)
 
+const add = (body: unknown, slug = OUTLINE) =>
+  (people.onRequestPost as unknown as (c: never) => Promise<Response>)({
+    request: new Request('https://x.example/', { method: 'POST', body: JSON.stringify(body) }),
+    env: { SESSION_SECRET: 's', ...env },
+    params: { slug },
+  } as never)
+
 /** The outline's mentions: person slug (prefix cut) → the edge's properties. */
 async function mentions(): Promise<Record<string, Record<string, unknown>>> {
   const rows = await runCypher<{ slug: string; r: Record<string, unknown> }>(env,
@@ -85,6 +92,25 @@ describe.skipIf(!ENABLED)('outline people, against the local Neo4j', () => {
 
   it('is a 404 for an outline that does not exist', async () => {
     expect((await patch({ people: [`${P}a`] }, `${P}nothing`)).status).toBe(404)
+  })
+
+  it('POST only adds: the others stay, one already linked keeps its edge, and the count is of the new ones', async () => {
+    await patch({ people: [`${P}b`] })
+    const before = await mentions()
+    const res = await add({ add: [`${P}b`, `${P}c`, `${P}c`] })
+    expect(await res.json()).toEqual({ ok: true, added: 1 })
+    const m = await mentions()
+    expect(Object.keys(m).sort()).toEqual(['b', 'c'])
+    expect(m.b).toEqual(before.b)
+    expect(m.c).toMatchObject({ state: 'verified', sourceRef: 'admin-edit' })
+    expect(await (await add({ add: [`${P}b`] })).json()).toEqual({ ok: true, added: 0 })
+  })
+
+  it('POST names an unknown person and adds nobody', async () => {
+    const before = await mentions()
+    expect((await add({ add: [`${P}a`, `${P}ghost`] })).status).toBe(400)
+    expect(await mentions()).toEqual(before)
+    expect((await add({ add: [`${P}a`] }, `${P}nothing`)).status).toBe(404)
   })
 
   it('an empty list removes every mention, and a second save of the same list changes nothing', async () => {

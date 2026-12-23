@@ -55,7 +55,11 @@ person) for admins only.
 listed keeps their edge and whatever it carries, a new one gets `state: 'verified', sourceRef: 'admin-edit'`, the rest
 go. A slug that is no person is a 400 naming it; an outline that does not exist is a 404.
 
-The Sanity outline sync (`sync-outline.ts`, `docs/SANITY-SYNC.md`) only **adds** `MENTIONS`, and only for an outline whose
-people list Sanity has changed since the stamp (`people_sha`). So a removal made here stays until someone edits that
-outline's people in Sanity; the sync then adds back every person Sanity names that the graph lacks, a removed one
-included. While Sanity is the master of the list, take a person out in both places.
+`POST …/people` takes `{ add: [slug, …] }` and only links: nobody is removed, and someone already listed keeps their edge.
+The admin search (`/admin/search`, #556) uses it to link the people a text search found to a chosen outline. It answers
+`{ added }`, the number not linked before.
+
+Until cutover Sanity is the master of the list (#548, `docs/SANITY-SYNC.md`): on every run the outline sync adds the
+people Sanity names and removes those with a `sanityId` that it does not name. So a change made here to a Sanity
+outline is undone by the next run unless it is made in Sanity too. People without a `sanityId`, outlines that are not
+in Sanity and the outlines in `src/utils/outlineSyncExceptions.ts` are left alone.

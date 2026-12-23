@@ -23,14 +23,12 @@
 import { API, sha, type Doc } from './person-sync.ts'
 import { imageSources, type ImageSource } from './person-rule.ts'
 import { isSanityImage } from './sanity-image.ts'
+import { LEFT_ALONE } from '../../src/utils/outlineSyncExceptions.ts'
 
 export const OUTLINE_FIELDS = ['title', 'people', 'gallery'] as const
 export type OutlineFieldName = typeof OUTLINE_FIELDS[number]
 
-/** Sanity outlines the sync leaves alone, by id, with the reason: the bundles of the Linge members outline are made. */
-export const LEFT_ALONE: ReadonlyMap<string, string> = new Map([
-  ['917b8cb9-6a12-4a96-91eb-8444691d6797', 'Linge members: its bundles are made'],
-])
+export { LEFT_ALONE }
 
 export interface GraphOutline {
   sanityId:   string
