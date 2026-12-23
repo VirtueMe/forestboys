@@ -2,6 +2,7 @@
  * The start-up lists the app keeps in IndexedDB (useLocationCache): every place, station, person, transport and
  * event with the events it took part in. A draft is left out for a visitor, as a node and as an event of another
  * node, so the cache an editor writes holds drafts and a visitor's does not (the client keeps them apart by audience).
+ * `_id` is Sanity's id, or the page's own `id` for one made in the app: the app tells rows apart by it (#562).
  */
 
 import { defineQueries, visible, type QueryDef } from './define.ts'
@@ -22,7 +23,7 @@ function withEvents(match: string, node: string, edge: string, ret: string): Que
       WHERE ${visible('dist')}
       WITH ${node},
            collect(CASE WHEN i IS NOT NULL THEN
-             {_id: i.sanityId, slug: i.slug, title: coalesce(i.title, i.codeName), date: i.date,
+             {_id: coalesce(i.sanityId, i.id), slug: i.slug, title: coalesce(i.title, i.codeName), date: i.date,
               organization: org.canonicalName, district: dist.canonicalName, state: coalesce(i.state, 'published')}
            END) AS events
       ${ret}`,
@@ -31,23 +32,23 @@ function withEvents(match: string, node: string, edge: string, ret: string): Que
 
 export const sitecacheQueries = defineQueries('sitecache', {
   locations: withEvents('(l:Location)', 'l', '<-[:FROM|TO]-', `
-      RETURN l.sanityId AS _id, l.slug AS slug, l.canonicalName AS title,
+      RETURN coalesce(l.sanityId, l.id) AS _id, l.slug AS slug, l.canonicalName AS title,
              coalesce(l.state, 'published') AS state, l.lat AS lat, l.lng AS lng,
              [e IN events WHERE e IS NOT NULL] AS events`),
 
   stations: withEvents('(s:Station)', 's', '<-[:FROM_STATION|TO_STATION]-', `
-      RETURN s.sanityId AS _id, s.slug AS slug, s.canonicalName AS title,
+      RETURN coalesce(s.sanityId, s.id) AS _id, s.slug AS slug, s.canonicalName AS title,
              coalesce(s.state, 'published') AS state, s.type AS type, s.lat AS lat, s.lng AS lng,
              [(s)-[:HAS_NAME]->(n:Name) | n.value] AS names,
              [e IN events WHERE e IS NOT NULL] AS events`),
 
   people: withEvents('(p:Person)', 'p', '-[:INVOLVED_IN|PARTICIPATED_IN]->', `
-      RETURN p.sanityId AS _id, p.slug AS slug, p.canonicalName AS name,
+      RETURN coalesce(p.sanityId, p.id) AS _id, p.slug AS slug, p.canonicalName AS name,
              coalesce(p.state, 'published') AS state, p.secretName AS secretName, p.home AS home, p.birthYear AS birthYear,
              [e IN events WHERE e IS NOT NULL] AS events`),
 
   transport: withEvents('(t:Transport)', 't', '<-[:USED]-', `
-      RETURN t.sanityId AS _id, t.slug AS slug, t.canonicalName AS name,
+      RETURN coalesce(t.sanityId, t.id) AS _id, t.slug AS slug, t.canonicalName AS name,
              coalesce(t.state, 'published') AS state, t.type AS type, coalesce(t.unit, t.rawUnit) AS unit, t.regser AS regser, t.reserve AS reserve,
              [e IN events WHERE e IS NOT NULL] AS events`),
 
@@ -62,7 +63,7 @@ export const sitecacheQueries = defineQueries('sitecache', {
       WHERE ${visible('org')}
       OPTIONAL MATCH (i)-[:IN_DISTRICT]->(dist:Unit)
       WHERE ${visible('dist')}
-      RETURN i.sanityId AS _id, i.slug AS slug, coalesce(i.title, i.codeName) AS title, i.date AS date,
+      RETURN coalesce(i.sanityId, i.id) AS _id, i.slug AS slug, coalesce(i.title, i.codeName) AS title, i.date AS date,
              org.canonicalName AS organization, dist.canonicalName AS district,
              coalesce(i.state, 'published') AS state
       ORDER BY i.date`,
