@@ -32,6 +32,7 @@ import { ensureUser } from '../composables/useAuth.ts'
 const AdminLayout              = () => import('../pages/AdminLayout.vue')
 const AdminPagesView           = () => import('../pages/AdminPagesView.vue')
 const AdminSourcesView         = () => import('../pages/AdminSourcesView.vue')
+const AdminSearchView         = () => import('../pages/AdminSearchView.vue')
 const AdminRanksView           = () => import('../pages/AdminRanksView.vue')
 const AdminRolesView           = () => import('../pages/AdminRolesView.vue')
 const AdminChangelogView       = () => import('../pages/AdminChangelogView.vue')
@@ -86,6 +87,7 @@ const router = createRouter({
       children: [
         { path: 'pages',                redirect: '/admin/pages/home' },
         { path: 'pages/:slug',          component: AdminPagesView },
+        { path: 'search',               component: AdminSearchView },
         { path: 'sources',              component: AdminSourcesView },
         { path: 'ranks',                component: AdminRanksView },
         { path: 'roles',                component: AdminRolesView },
