@@ -60,7 +60,9 @@
       <template #default="{ page }">
         <template v-if="selected">
           <DetailView
+            :key="selected._id"
             :item="selected"
+            :kind="selectedKind"
             @back="goBack"
             @select-event="(ev) => router.push('/events/' + ev.slug)"
           />
@@ -213,6 +215,12 @@ const cardsPerPage = computed(() => {
 const pageCount = computed(() => {
   if (selected.value) return 1
   return Math.ceil(visibleItems.value.length / cardsPerPage.value) || 1
+})
+
+const selectedKind = computed(() => {
+  const item = selected.value
+  if (!item || !('lat' in item)) return undefined
+  return stations.value.some(s => s._id === item._id) ? 'station' : 'location'
 })
 
 const drawerTitle = computed(() => {

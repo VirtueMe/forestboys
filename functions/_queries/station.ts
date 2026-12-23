@@ -74,7 +74,7 @@ export const stationQueries = defineQueries('station', {
       RETURN src.url AS url, h.caption AS caption,
              coalesce(s.canonicalName, s.title) AS subjectName,
              s.slug AS subjectSlug
-      ORDER BY subjectName
+      ORDER BY coalesce(h.order, 0)
       LIMIT 200`,
   },
 })

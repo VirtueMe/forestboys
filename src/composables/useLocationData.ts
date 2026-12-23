@@ -37,7 +37,7 @@ export interface LocationExternalRef {
   type: string; domain: string | null; nbBacked: boolean
 }
 
-interface SectionRow {
+export interface SectionRow {
   order:     number | null
   content:   string | null
   citations: Array<{
@@ -57,7 +57,7 @@ interface SectionRow {
   } | null
 }
 
-function rowToSection(r: SectionRow): Section {
+export function rowToSection(r: SectionRow): Section {
   return {
     order:   r.order ?? 1,
     content: r.content ?? '[]',

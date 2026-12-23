@@ -15,7 +15,9 @@
     <div class="content">
       <h2 class="title">{{ displayTitle }}</h2>
       <p v-if="meta" class="meta">{{ meta }}</p>
-      <p v-if="description" class="description">{{ description }}</p>
+      <RouterLink v-if="pagePath" :to="pagePath" class="page-link">Åpne hele siden</RouterLink>
+      <DescriptionPreview v-if="sections.length" :sections="sections" />
+      <p v-if="failed.length" class="load-failed" role="status">Kunne ikke laste {{ failed.join(' og ') }}.</p>
     </div>
 
     <PhotoStrip v-if="gallery.length" :images="gallery" @open="openPhoto" />
@@ -63,24 +65,35 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { RouterLink } from 'vue-router'
+import { ref, computed, onActivated } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import type { IdbLocation, IdbStation, IdbPerson, IdbEvent, IdbGalleryImage } from '../types/idb.ts'
 import PhotoStrip from './PhotoStrip.vue'
 import ItemCard from './ItemCard.vue'
+import DescriptionPreview from './DescriptionPreview.vue'
+import { usePlaceExtras, type PlaceKind } from '../composables/usePlaceExtras.ts'
 
 type AnyItem = IdbLocation | IdbStation | IdbPerson
 
-const props = defineProps<{ item: AnyItem }>()
+const props = defineProps<{
+  item: AnyItem
+  /** Set for a place, which has a page of its own and more to load. The parent keys this view on the item. */
+  kind?: PlaceKind
+}>()
 const emit = defineEmits<{
   back: []
   'select-event': [event: IdbEvent]
 }>()
 
-// Diagnostic — check browser console when a detail opens
-console.log('[detail] item:', 'name' in props.item ? props.item.name : props.item.title)
-console.log('[detail] description raw:', props.item.description)
-console.log('[detail] events count:', props.item.events?.length ?? 0)
+const router = useRouter()
+const { sections, images, failed, load } = usePlaceExtras()
+const pagePath = computed(() => (props.kind ? `/${props.kind}/${props.item.slug}` : null))
+function loadExtras() {
+  if (props.kind) void load(props.kind, props.item.slug)
+}
+loadExtras()
+// The map is kept alive: coming back to it, the place may have been edited on its full page.
+onActivated(loadExtras)
 
 const PER_PAGE = 3
 const eventPage = ref(0)
@@ -89,10 +102,11 @@ const displayTitle = computed<string>(() =>
   'name' in props.item ? props.item.name : props.item.title,
 )
 
-const gallery = computed<IdbGalleryImage[]>(() => props.item.gallery ?? [])
+const gallery = computed<IdbGalleryImage[]>(() => images.value.map(i => ({ ...i, url: `${i.url}?w=400` })))
 
 const heroUrl = computed<string | null>(() => {
-  return gallery.value[0]?.url ?? null
+  const url = images.value[0]?.url
+  return url ? `${url}?w=900` : null
 })
 
 const accentColor = computed(() => {
@@ -111,8 +125,6 @@ const meta = computed(() => {
   return parts.join(' · ') || null
 })
 
-const description = computed<string | null>(() => props.item.description ?? null)
-
 const people = computed<{ _id: string; name: string; slug: string }[]>(
   () => ('people' in props.item ? props.item.people ?? [] : []),
 )
@@ -124,8 +136,9 @@ function eventsOnPage(page: number): IdbEvent[] {
   return events.value.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE)
 }
 
-function openPhoto(_photoIndex: number) {
-  // lightbox — future implementation
+// The drawer has no lightbox; the full page shows the photos large.
+function openPhoto() {
+  if (pagePath.value) void router.push(pagePath.value)
 }
 </script>
 
@@ -187,14 +200,25 @@ function openPhoto(_photoIndex: number) {
   color: var(--muted);
   margin: 0 0 var(--space-sm);
 }
-.description {
-  font-family: var(--font-serif);
-  font-size: var(--size-body);
-  color: var(--ink);
-  line-height: var(--leading-prose);
-  margin: 0;
-  white-space: pre-line;
+.load-failed {
+  font-family: var(--font-sans);
+  font-size: var(--size-label);
+  font-style: italic;
+  color: var(--muted);
+  margin: var(--space-sm) 0 0;
 }
+.page-link {
+  display: inline-block;
+  margin-bottom: var(--space-sm);
+  padding: var(--space-xs) 0;
+  font-family: var(--font-sans);
+  font-size: var(--size-label);
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 3px;
+}
+.page-link:hover { color: var(--faded-red); text-decoration-color: var(--faded-red); }
 
 /* People section */
 .people-section {

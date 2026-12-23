@@ -46,7 +46,7 @@ describe.skipIf(!ENABLED)('list, registry and start-up queries, against the loca
       CREATE (inc:Incident {slug: $inc, canonicalName: 'Inc', date: $date})
       CREATE (before:Operation {slug: $before, codeName: 'Before', date: '1998-12-31', state: 'draft'})
       CREATE (after:Operation {slug: $after, codeName: 'After', date: '1999-01-02', state: 'published'})
-      CREATE (loc:Location {slug: $loc, canonicalName: 'Loc', lat: 60, lng: 10, state: 'published'})
+      CREATE (loc:Location {slug: $loc, id: $loc + '-id', canonicalName: 'Loc', lat: 60, lng: 10, state: 'published'})
       CREATE (locDraft:Location {slug: $locDraft, canonicalName: 'Draft loc', lat: 61, lng: 11, state: 'draft'})
       CREATE (op)-[:FROM]->(loc), (opDraft)-[:FROM]->(loc), (op)-[:FROM]->(locDraft)
       CREATE (p:Person {slug: $person, canonicalName: 'Person', state: 'published'})
@@ -121,6 +121,11 @@ describe.skipIf(!ENABLED)('list, registry and start-up queries, against the loca
     const colors = (d: boolean) => ask('sitecache.orgColors', {}, d).then(r => r.map(x => x.name))
     expect(await colors(false)).not.toContain('Draft org')
     expect(await colors(true)).toContain('Draft org')
+  })
+
+  it('a place made in the app has its own id in the start-up list (#562)', async () => {
+    const rows = await ask('sitecache.locations', {}, false)
+    expect(rows.find(x => x.slug === s('loc'))!._id).toBe(s('loc') + '-id')
   })
 
   it('the day panel finds the events of a date, and the nearest dates with any, without drafts for a visitor', async () => {
