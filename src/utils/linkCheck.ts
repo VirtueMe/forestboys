@@ -13,6 +13,7 @@
  * - ambiguous  more than one page fits equally well
  * - broken     no page fits
  * - empty      the link has no target
+ * - double     the same words carry links to different targets (#554); an editor sees only one of them
  *
  * External and mail links are not checked and do not appear.
  */
@@ -21,7 +22,7 @@ import { mapBlocks, walkBlocks } from './blockTree.ts'
 import { resolveLinkTarget, type SanityBlock } from './portableText.ts'
 import { KIND_ROUTES, matchSlug, slugKey, type SlugHit, type SlugRow } from './slugResolver.ts'
 
-export type Verdict = 'ok' | 'fixable' | 'ambiguous' | 'broken' | 'empty'
+export type Verdict = 'ok' | 'fixable' | 'ambiguous' | 'broken' | 'empty' | 'double'
 
 export interface LinkFinding {
   blockKey:    string
@@ -37,10 +38,12 @@ export interface LinkFinding {
   suggestion?: SlugHit
   /** The pages that fit equally well, for `ambiguous`. */
   candidates?: SlugHit[]
+  /** The stored targets of the words, for `double`, in the order the page reads them; '' is an empty one. */
+  targets?:    string[]
 }
 
 /** What an editor needs of a finding: which link, what is wrong, and what could replace it. */
-export type LinkIssue = Pick<LinkFinding, 'source' | 'text' | 'stored' | 'verdict' | 'suggestion' | 'candidates'>
+export type LinkIssue = Pick<LinkFinding, 'source' | 'text' | 'stored' | 'verdict' | 'suggestion' | 'candidates' | 'targets'>
 
 /** The slugs that exist, looked up by the way a link might spell one. */
 export interface SlugIndex { rows(slug: string): SlugRow[] }
@@ -121,6 +124,26 @@ function* links(content: unknown): Generator<Link> {
   yield* found
 }
 
+/** The words that carry links to different targets, one finding for each set of marks (#554). */
+function doubles(content: unknown): LinkFinding[] {
+  const out: LinkFinding[] = []
+  walkBlocks(parse(content), block => {
+    const hrefs = new Map((block.markDefs ?? []).filter(d => d._type === 'link').map(d => [d._key, (d.href ?? '').trim()]))
+    const found = new Map<string, LinkFinding>()
+    for (const span of block.children ?? []) {
+      const marks = (span.marks ?? []).filter(m => hrefs.has(m))
+      const targets = marks.map(m => hrefs.get(m)!)
+      if (!span.text || new Set(targets).size < 2) continue
+      const id = marks.join('|')
+      const have = found.get(id)
+      if (have) have.text += span.text
+      else found.set(id, { blockKey: block._key, markKey: marks[0], source: 'link', text: span.text, stored: targets.join(' | '), verdict: 'double', targets })
+    }
+    out.push(...found.values())
+  })
+  return out
+}
+
 /** The slugs a caller has to look up before `checkLinks` can judge `content`. */
 export function linkSlugs(content: unknown): string[] {
   const out: string[] = []
@@ -135,14 +158,28 @@ export function linkTargets(content: unknown): { source: 'link' | 'person'; stor
   return out
 }
 
-/** Every internal link and person link in `content` (Portable Text, or its JSON string) with a verdict. */
+/**
+ * Every internal link and person link in `content` (Portable Text, or its JSON string) with a verdict. Words with two
+ * links are reported once, as `double`: a single link's `empty` or suggested fix would mislead there.
+ */
 export function checkLinks(content: unknown, index: SlugIndex): LinkFinding[] {
+  const twice = doubles(content)
+  const doubled = new Set<string>()
+  walkBlocks(parse(content), block => {
+    for (const d of twice.filter(d => d.blockKey === block._key)) {
+      for (const span of block.children ?? []) {
+        if (span.marks?.includes(d.markKey)) for (const m of span.marks) doubled.add(`${block._key}|${m}`)
+      }
+    }
+  })
   const out: LinkFinding[] = []
   for (const { target, ...l } of links(content)) {
-    if (target === 'empty') out.push({ ...l, verdict: 'empty' })
-    else if (target) out.push({ ...l, ...verdictFor(target.route, target.slug, index) })
+    if (target === null) continue
+    const found: LinkFinding = target === 'empty' ? { ...l, verdict: 'empty' } : { ...l, ...verdictFor(target.route, target.slug, index) }
+    if (doubled.has(`${l.blockKey}|${l.markKey}`) && (found.verdict === 'empty' || found.verdict === 'fixable')) continue
+    out.push(found)
   }
-  return out
+  return [...out, ...twice]
 }
 
 /** The findings that need a person's attention. */

@@ -50,7 +50,16 @@
           <div class="row-link">
             Teksten <q>{{ r.text }}</q>
             <template v-if="r.verdict === 'empty'"> har ingen mål.</template>
+            <template v-else-if="r.targets">
+              har flere lenker:
+              <template v-for="(t, i) in r.targets" :key="i">
+                <code v-if="t">{{ t }}</code><em v-else>tom lenke</em>{{ i < r.targets.length - 1 ? ', ' : '.' }}
+              </template>
+            </template>
             <template v-else> peker til <code>{{ r.stored.trim() }}</code></template>
+          </div>
+          <div v-if="r.targets" class="row-hint">
+            Editoren viser bare én av dem. Fjern lenken helt i Sanity, og legg inn den riktige på nytt.
           </div>
           <div v-if="r.suggestion" class="row-hint">
             Skal trolig peke til
@@ -73,7 +82,7 @@
 import { computed, ref } from 'vue'
 import { authFetch } from '@/composables/useAuth.ts'
 
-type Verdict = 'fixable' | 'ambiguous' | 'broken' | 'empty'
+type Verdict = 'fixable' | 'ambiguous' | 'broken' | 'empty' | 'double'
 
 interface Hit { path: string; label: string; slug: string }
 interface Row {
@@ -84,6 +93,7 @@ interface Row {
   verdict:     Verdict
   suggestion?: Hit
   candidates?: Hit[]
+  targets?:    string[]
   label:       string
   slug:        string | null
   name:        string
@@ -95,6 +105,7 @@ const VERDICTS: { key: Verdict; label: string }[] = [
   { key: 'broken',    label: 'Finnes ikke' },
   { key: 'empty',     label: 'Mangler mål' },
   { key: 'ambiguous', label: 'Flere treff' },
+  { key: 'double',    label: 'To lenker' },
   { key: 'fixable',   label: 'Kan rettes' },
 ]
 const VERDICT_LABEL: Record<Verdict, string> = Object.fromEntries(VERDICTS.map(v => [v.key, v.label])) as Record<Verdict, string>

@@ -108,6 +108,37 @@ describe('checkLinks', () => {
     expect(checkLinks(blocks, INDEX)).toEqual([])
   })
 
+  describe('words that carry two links', () => {
+    const doubled = (a: string | undefined, b: string | undefined, spans = [['a', 'b']]) => [{
+      _type: 'block', _key: 'b1',
+      markDefs: [{ _type: 'link', _key: 'a', href: a }, { _type: 'link', _key: 'b', href: b }],
+      children: spans.map((marks, i) => ({ _type: 'span', _key: `s${i}`, text: 'Side 4', marks })),
+    }]
+    const found = (blocks: unknown) => checkLinks(blocks, INDEX).map(f => [f.verdict, f.targets])
+
+    it('is one finding with both targets, in the order of the marks', () => {
+      expect(found(doubled('https://example.org/1', 'https://example.org/2')))
+        .toEqual([['double', ['https://example.org/1', 'https://example.org/2']]])
+    })
+
+    it('replaces the empty finding of an empty link under a working one', () => {
+      expect(found(doubled(undefined, 'https://example.org/4'))).toEqual([['double', ['', 'https://example.org/4']]])
+    })
+
+    it('replaces the suggested fix, which may name the wrong one of the two', () => {
+      expect(found(doubled('SUB004', 'https://example.org/4'))).toEqual([['double', ['SUB004', 'https://example.org/4']]])
+    })
+
+    it('still says that one of them leads nowhere', () => {
+      expect(found(doubled('gone', 'https://example.org/4')).map(f => f[0])).toEqual(['broken', 'double'])
+    })
+
+    it('is nothing when both say the same, or are on different words', () => {
+      expect(found(doubled('https://example.org/4', 'https://example.org/4'))).toEqual([])
+      expect(found(doubled('https://example.org/1', 'https://example.org/2', [['a'], ['b']]))).toEqual([])
+    })
+  })
+
   it('problems() keeps everything that is not ok', () => {
     const both = [...link('sub004'), { ...link('gone')[0], _key: 'b2' }]
     expect(checkLinks(both, INDEX)).toHaveLength(2)

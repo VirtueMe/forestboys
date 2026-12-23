@@ -21,8 +21,8 @@ import { KIND_ROUTES, slugKey, zeroVariants, type SlugRow } from '../../src/util
 
 export type LinkProblem = LinkIssue
 
-const toProblem = ({ source, text, stored, verdict, suggestion, candidates }: LinkFinding): LinkProblem =>
-  ({ source, text, stored, verdict, ...(suggestion && { suggestion }), ...(candidates && { candidates }) })
+const toProblem = ({ source, text, stored, verdict, suggestion, candidates, targets }: LinkFinding): LinkProblem =>
+  ({ source, text, stored, verdict, ...(suggestion && { suggestion }), ...(candidates && { candidates }), ...(targets && { targets }) })
 
 const REFUSED = new Set<LinkFinding['verdict']>(['broken', 'empty', 'ambiguous'])
 const identity = (l: { source: string; stored: string }) => `${l.source}|${l.stored.trim()}`
