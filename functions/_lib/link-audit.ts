@@ -48,7 +48,7 @@ export function ownerPath(d: Pick<DescriptionRow, 'label' | 'slug' | 'pageSlug' 
   return d.slug && KIND_ROUTES[d.label] ? KIND_ROUTES[d.label] + encodeURIComponent(d.slug) : null
 }
 
-const VERDICT_ORDER = { broken: 0, empty: 1, ambiguous: 2, fixable: 3, ok: 4 } as const
+const VERDICT_ORDER = { broken: 0, empty: 1, ambiguous: 2, double: 3, fixable: 4, ok: 5 } as const
 
 export function auditDescriptions(slugs: SlugRow[], descriptions: DescriptionRow[]): Audit {
   const index = buildIndex(slugs)

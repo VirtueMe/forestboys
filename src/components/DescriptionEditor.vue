@@ -21,6 +21,7 @@
         <span>
           «{{ l.text }}»
           <template v-if="l.verdict === 'empty'">har ingen mål.</template>
+          <template v-else-if="l.targets">har flere lenker: <code>{{ l.targets.map(t => t || '(tom)').join(', ') }}</code>.</template>
           <template v-else>peker til <code>{{ l.stored.trim() }}</code>.</template>
         </span>
         <button
