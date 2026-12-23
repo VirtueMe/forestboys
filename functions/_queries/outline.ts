@@ -11,7 +11,8 @@ export const outlineQueries = defineQueries('outline', {
       WHERE ${visible('o')}
       RETURN o.slug AS slug,
              coalesce(o.canonicalName, o.title) AS canonicalName,
-             o.sanityRev AS sanityRev`,
+             o.sanityRev AS sanityRev,
+             o.sanityId AS sanityId`,
   },
 
   sections: sectionsOf('Outline', 'slug'),
