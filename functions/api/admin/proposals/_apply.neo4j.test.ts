@@ -233,7 +233,7 @@ describe.skipIf(!ENABLED)('apply, against the local Neo4j', () => {
     expect(Number(orphans[0].n)).toBe(0)
   })
 
-  it('a slug in set-props renames the page: alias, links and description ids follow; a Unit just gets the property (#96)', async () => {
+  it('a slug in set-props renames the page: alias, links and description ids follow; a Unit, which has a page too, the same (#96)', async () => {
     const q = (cypher: string, params: Record<string, unknown> = {}) => runCypher<{ n: number }>(env, cypher, params)
     const link = (href: string) => JSON.stringify([{ _type: 'block', _key: 'b', markDefs: [{ _key: 'l', _type: 'link', href }], children: [{ _type: 'span', _key: 's', text: 'her', marks: ['l'] }] }])
     await apply(`Operation:${P}ren-a`, [{ op: 'create-entity', kind: 'Operation', slug: `${P}ren-a`, props: { canonicalName: 'A' }, descriptions: [{ order: 1, content: BLOCKS('Tekst.') }] }], SYNC)
@@ -249,11 +249,11 @@ describe.skipIf(!ENABLED)('apply, against the local Neo4j', () => {
     expect(Number((await q(`MATCH (d:Description {id: $id}) RETURN count(d) AS n`, { id: `desc:Operation:${P}ren-b:1` }))[0].n)).toBe(1)
     expect(Number((await q(`MATCH (:Person {slug: $p})-[:HAS_CONTENT]->(d:Description) WHERE d.content CONTAINS $h RETURN count(d) AS n`, { p: `${P}ren-p`, h: `/events/${P}ren-b` }))[0].n)).toBe(1)
 
-    // A Unit has no address of its own: the property is set as before, with no alias.
+    // A Unit has a page as well: its old address is kept.
     await apply(`Unit:${P}ren-u`, [{ op: 'create-entity', kind: 'Unit', slug: `${P}ren-u`, props: {} }], SYNC)
     await apply(`Unit:${P}ren-u`, [{ op: 'set-props', props: { slug: { from: `${P}ren-u`, to: `${P}ren-v` } } }], SYNC)
     expect(await props('Unit', 'slug', `${P}ren-v`)).not.toBeNull()
-    expect(Number((await q(`MATCH (a:SlugAlias) WHERE a.slug = $s RETURN count(a) AS n`, { s: `${P}ren-u` }))[0].n)).toBe(0)
+    expect(Number((await q(`MATCH (a:SlugAlias) WHERE a.slug = $s RETURN count(a) AS n`, { s: `${P}ren-u` }))[0].n)).toBe(1)
   })
 
   it('a new page cannot take an old address, and deleting a page takes its old addresses with it (#96)', async () => {
