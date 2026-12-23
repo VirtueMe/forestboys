@@ -69,10 +69,15 @@ describe.skipIf(!ENABLED)('person, unit and organization queries, against the lo
       MATCH (a1:CrewAssignment {role: 'skipper'})-[:ABOARD]->(boat), (a2:CrewAssignment {id: $boat + '-a2', role: 'cook'})-[:ABOARD]->(boat)
       CREATE (a1)-[:ON_EVENT]->(op), (a2)-[:ON_EVENT]->(op)
       CREATE (eq:EquipmentType {slug: $eq, canonicalName: 'Eq', state: 'draft'})
+      WITH DISTINCT 1 AS one
+      MATCH (mentioned:Person {slug: $person})
+      CREATE (:Outline {slug: $outline, canonicalName: 'Outline'})-[:MENTIONS]->(mentioned)
+      CREATE (:Outline {slug: $outlineDraft, title: 'Draft outline', state: 'draft'})-[:MENTIONS]->(mentioned)
     `, {
       op: s('op'), opDraft: s('op-draft'), loc: s('loc'), locDraft: s('loc-draft'), boat: s('boat'), eq: s('eq'),
       org: s('org'), orgDraft: s('org-draft'), unit: s('unit'), subDraft: s('sub-draft'), sub: s('sub'),
       person: s('person'), personDraft: s('person-draft'), img: s('img'), imgDraft: s('img-draft'),
+      outline: s('outline'), outlineDraft: s('outline-draft'),
     })
   })
 
@@ -80,7 +85,7 @@ describe.skipIf(!ENABLED)('person, unit and organization queries, against the lo
 
   it('every query of the three areas runs', async () => {
     const names = [...QUERIES.keys()].filter(n => /^(person|unit|organization|event|transport|equipment)\./.test(n))
-    expect(names.length).toBe(22 + 1 + 14 + 6 + 4 + 5)   // + event.head, incidentAt{Location,Station}, {operation,incident}People (#381)
+    expect(names.length).toBe(23 + 1 + 14 + 6 + 4 + 5)   // + event.head, incidentAt{Location,Station}, {operation,incident}People (#381)
     for (const name of names) {
       const q = QUERIES.get(name)!
       const params = Object.fromEntries(Object.keys(q.params).map(k => [k, s('none')]))
@@ -114,6 +119,12 @@ describe.skipIf(!ENABLED)('person, unit and organization queries, against the lo
     const gallery = (d: boolean) => ask('person.gallery', { slug: s('person') }, d).then(r => [...new Set(r.map(x => x.url))].sort())
     expect(await gallery(false)).toEqual(['https://example.test/a.jpg'])
     expect(await gallery(true)).toEqual(['https://example.test/a.jpg', 'https://example.test/b.jpg'])
+  })
+
+  it('a person lists the outlines that mention them, a draft one to an editor only (#552)', async () => {
+    const outlines = (d: boolean) => ask('person.outlines', { slug: s('person') }, d).then(r => r.map(x => x.slug))
+    expect(await outlines(false)).toEqual([s('outline')])
+    expect(await outlines(true)).toEqual([s('outline-draft'), s('outline')])
   })
 
   it('the organization gallery shows a draft sub-unit\'s image to an editor only', async () => {

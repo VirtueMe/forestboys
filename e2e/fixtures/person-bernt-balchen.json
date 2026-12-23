@@ -119,6 +119,13 @@
    ]
   },
   {
+   "name": "person.outlines",
+   "params": {
+    "slug": "bernt-balchen"
+   },
+   "rows": []
+  },
+  {
    "name": "person.rankOptions",
    "params": {},
    "rows": [

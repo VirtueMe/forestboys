@@ -93,6 +93,7 @@ export function usePersonData() {
   const heroImage     = ref<{ url: string; caption: string | null } | null>(null)
   const galleryImages = ref<SlideImage[]>([])
   const externalRefs  = ref<ExternalRef[]>([])
+  const outlines      = ref<{ slug: string; title: string }[]>([])
   const knownRank     = ref<KnownRank | null>(null)
   const rankHistory   = ref<RelationEntry[]>([])
   const allRanks      = ref<RankOption[]>([])
@@ -123,6 +124,7 @@ export function usePersonData() {
     heroImage.value     = null
     galleryImages.value = []
     externalRefs.value  = []
+    outlines.value      = []
     knownRank.value     = null
     rankHistory.value   = []
     allRanks.value      = []
@@ -152,7 +154,7 @@ export function usePersonData() {
     }
 
     // IDB cache gives us optional rich extras (description, locations, stations,
-    // movie, outlines) when a person was in the Sanity dump. Neo4j is the
+    // movie) when a person was in the Sanity dump. Neo4j is the
     // source of existence — a person found in Neo4j but missing from IDB just
     // renders with fewer sections.
     await init()
@@ -163,7 +165,7 @@ export function usePersonData() {
       personS, heroS, galleryS, refS,
       memberS, memberTS, attendS, attendTS,
       incidS, incidTS, operS, operTS,
-      rankS, allRankS, sectionS, stayS, stayTS, historyS,
+      rankS, allRankS, sectionS, stayS, stayTS, historyS, outlineS,
     ] = await Promise.allSettled([
       readQuery<Neo4jPerson>('person.bySlug', { slug }),
       // Hero priority: 1) HAS_IMAGE.isHero=true, 2) Source.kind='portrait',
@@ -188,6 +190,7 @@ export function usePersonData() {
       PersonStaysStrategy.fetchEntries(slug),
       PersonStaysStrategy.fetchTargets(),
       RankHistoryStrategy.fetchEntries(slug),
+      readQuery<{ slug: string; title: string }>('person.outlines', { slug }),
     ])
     const personRows = core(personS)
     const failed: string[] = []
@@ -205,6 +208,7 @@ export function usePersonData() {
         subjectType: r.subjectType as SlideImage['subjectType'],
       }))
     externalRefs.value      = part(PART.links, refS, [])
+    outlines.value          = part('annen informasjon', outlineS, [])
     membershipEntries.value = part('medlemskap', memberS, [])
     membershipTargets.value = part('medlemskap', memberTS, [])
     attendanceEntries.value = part('har deltatt på', attendS, [])
@@ -230,6 +234,7 @@ export function usePersonData() {
     heroImage,
     galleryImages,
     externalRefs,
+    outlines,
     knownRank,
     rankHistory,
     allRanks,

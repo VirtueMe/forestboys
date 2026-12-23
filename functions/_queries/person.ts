@@ -99,6 +99,17 @@ export const personQueries = defineQueries('person', {
       ORDER BY nbBacked DESC, s.type, coalesce(s.title, s.url)`,
   },
 
+  // The outlines that mention the person (#552). A draft outline is not listed to a visitor.
+  outlines: {
+    access: 'public',
+    params: { slug: 'string' },
+    cypher: `
+      MATCH (o:Outline)-[:MENTIONS]->(p:Person {slug: $slug})
+      WHERE ${visible('o')} AND ${visible('p')}
+      RETURN o.slug AS slug, coalesce(o.canonicalName, o.title) AS title
+      ORDER BY title`,
+  },
+
   knownRanks: {
     access: 'public',
     params: { slug: 'string' },

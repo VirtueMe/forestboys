@@ -79,7 +79,6 @@ export interface IdbPerson {
   events?: IdbEvent[]
   locations?: { _id: string; title: string; slug: string }[]
   stations?: { _id: string; title: string; slug: string }[]
-  outlines?: { _id: string; title: string; slug: string }[]
   gallery?: IdbGalleryImage[]
   movie?: string
   links?: IdbLink[]
