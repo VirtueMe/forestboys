@@ -116,6 +116,8 @@ what a person did at a place is per link (Ruben trained at Invergordon, a
 base), so Jan corrects the odd one in the person editor. Links whose role is
 flagged `attended` (docs/ROLES.md R18) are shown under «Har deltatt på».
 
+Links Jan adds or removes after the import are carried by the daily sync (`SANITY-SYNC.md`, *Who was at a place*).
+
 **R15 — Mark them as unreviewed.** Migrated edges get `state:
 'candidate'` (the schema's claim-state convention), so Jan can review
 roles and add dates; edited edges become `verified`.

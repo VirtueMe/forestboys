@@ -41,7 +41,7 @@ outlines were split into Operations and Persons), so the sync compares against w
   Sources.
 
 What Sanity does not hold has nothing to be overwritten from and stays: entities and fields with no Sanity source
-(Roles, stays, rank history, notes, crew roles, entities made in the app), photos uploaded in the app, a hero mark or
+(Roles, the role, dates, sources and note of a stay Sanity lists, rank history, notes, crew roles, entities made in the app), photos uploaded in the app, a hero mark or
 scope on a photo, mentions of people Sanity does not have, and `state` (published or draft).
 
 ---
@@ -322,8 +322,7 @@ sync, so a new place has its node when an event links it.
 | `type` (stations) | `type` (+ `type_state`, `type_sourceRef`), tidied: the import kept `"Airfield "` |
 | `slug` | `slug`; a rename keeps the old slug as a `SlugAlias` on `/map/` or `/station/` (#96) and the description id follows |
 
-Not synced here: `links` (their own sync, below), a station's `people` → `STATIONED_AT` (a mapping, see
-below), a location's `movie` (17 of them; it stays in Sanity), and the description
+Not synced here: `links` (their own sync, below), `people` (*Who was at a place*, below), a location's `movie` (17 of them; it stays in Sanity), and the description
 (its own sync above).
 
 Stamps and verdicts are the transports' (`name_sha`, `coordinates_sha`, `type_sha`, `gallery_sha`, `slug_sha`), and
@@ -336,6 +335,25 @@ properties, stamps and gallery. Nodes with no Sanity document are listed, never
 deleted. Before writing, the nodes it will change are saved to
 `data/sanity-delta/<kind>-before-<time>.json`; `SyncState {type: 'location'}` or
 `{type: 'station'}` records the run.
+
+### Who was at a place (#553)
+
+`location.people[]` and `station.people[]` → `(:Person)-[:STATIONED_AT]->(place)` (`PERSON-STATIONED-AT.md`). One sync
+carries both: `node scripts/sync/sync-stay.ts [--production] [--write]` (rules in `scripts/lib/stay-sync.ts`). A dry run
+unless `--write`; the daily job runs it after the person, location and station syncs.
+
+Sanity says only that a person was there, so the sync compares (person, place) pairs:
+
+| Pair | What happens |
+|---|---|
+| listed, not linked | one stay is made as the first import made it: `candidate`, undated, default role (R14) |
+| linked, not listed | every stay of the pair goes, with its note |
+| both | left alone |
+
+Role, dates, sources, notes and further periods exist only in the graph, so they stay on a listed pair. A pair is only
+removed when the person and the place both have a Sanity document: links of people and places made in the app, or
+deleted in Sanity and not yet accepted (`--accept-delete`), stay. A listed person or place the graph lacks is reported.
+Removed stays and their notes are saved first to `data/sanity-delta/stays-before-<time>.json`.
 
 ### Links of transports, locations and stations (#118)
 
@@ -480,9 +498,6 @@ proposes a new one; until then the old one stands. Known cases:
 - Outlines absorbed into Operations / Persons: the nodes we made from outlines before the bundle pipeline are
   converted into bundles Jan accepts (#158, `BUNDLE-FORMAT.md`, *Earlier absorptions*); after that no node is a
   reshaping nobody reviewed, and what an absorption makes is a bundle (`PROPOSALS.md`)
-- `location.people[]` / `station.people[]` → STATIONED_AT edges
-  (`PERSON-STATIONED-AT.md`) — held until this exists, and the first
-  mapping to build
 
 This is the "living bundle": the mapping is not archived after it is
 applied, it stays attached to its source until cutover.
