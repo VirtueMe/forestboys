@@ -97,6 +97,7 @@ const {
   heroImage, galleryImages, externalRefs,
   knownRank, rankHistory, allRanks, savedSections,
   incidentEntries,
+  outlines,
   relationsData,
   loadPerson, resetPerson,
 } = inject(PersonDataKey, () => usePersonData(), true)
@@ -170,7 +171,7 @@ const previewSections = computed<Section[]>(() =>
 
 // Merged view: Neo4j is authoritative for existence and core identity;
 // IDB cache layers on rich extras (description, locations, stations, movie,
-// outlines, events, gallery, thumbnailUrl) for persons that were in the
+// events, gallery, thumbnailUrl) for persons that were in the
 // Sanity dump. If a person isn't in IDB (the former "auto-" case), those
 // extras are simply absent and the corresponding sections render empty.
 const person = computed(() => {
@@ -200,8 +201,6 @@ const personTitle = computed(() => {
   return person.value.name
 })
 
-
-const outlines = computed(() => person.value?.outlines ?? [])
 
 const heroUrl = computed<string | null>(() => {
   const url = heroImage.value?.url

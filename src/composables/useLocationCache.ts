@@ -113,7 +113,7 @@ function isValidCoord(lat: unknown, lng: unknown): boolean {
 //   - outlines: empty array (the Sanity "outline" concept is now split into
 //     Article/Operation/EquipmentType/Source — see Registre's Informasjon
 //     category for the new home)
-//   - person.locations / person.stations / person.outlines: empty arrays
+//   - person.locations / person.stations: empty arrays
 //     (these were Sanity reverse-refs; equivalent graph edges TBD)
 
 interface IncidentRow {
