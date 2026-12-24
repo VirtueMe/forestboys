@@ -24,17 +24,25 @@
 
     <!-- People section -->
     <div v-if="people.length" class="people-section">
-      <span class="section-label">Tilknyttede personer</span>
+      <span class="section-label">Tilknyttede personer ({{ people.length }})</span>
       <div class="people-list">
         <RouterLink
-          v-for="p in people"
-          :key="p._id"
+          v-for="p in shownPeople"
+          :key="p.slug"
           :to="`/person/${p.slug}`"
           class="person-chip"
         >
           {{ p.name }}
         </RouterLink>
       </div>
+      <button
+        v-if="people.length > PEOPLE_SHOWN"
+        class="people-toggle"
+        :aria-expanded="allPeople"
+        @click="allPeople = !allPeople"
+      >
+        {{ allPeople ? 'Vis færre' : `Vis alle ${people.length}` }}
+      </button>
     </div>
 
     <!-- Events section -->
@@ -86,7 +94,7 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
-const { sections, images, failed, load } = usePlaceExtras()
+const { sections, images, people, failed, load } = usePlaceExtras()
 const pagePath = computed(() => (props.kind ? `/${props.kind}/${props.item.slug}` : null))
 function loadExtras() {
   if (props.kind) void load(props.kind, props.item.slug)
@@ -125,9 +133,10 @@ const meta = computed(() => {
   return parts.join(' · ') || null
 })
 
-const people = computed<{ _id: string; name: string; slug: string }[]>(
-  () => ('people' in props.item ? props.item.people ?? [] : []),
-)
+// A large station has many people: the first ones, so the events below stay within reach.
+const PEOPLE_SHOWN = 12
+const allPeople = ref(false)
+const shownPeople = computed(() => (allPeople.value ? people.value : people.value.slice(0, PEOPLE_SHOWN)))
 
 const events = computed<IdbEvent[]>(() => props.item.events ?? [])
 const eventPages = computed(() => Math.ceil(events.value.length / PER_PAGE) || 1)
@@ -257,6 +266,21 @@ function openPhoto() {
   text-decoration: none;
 }
 .person-chip:hover { background: var(--ink); color: var(--paper); }
+
+.people-toggle {
+  background: none;
+  border: none;
+  margin-top: var(--space-sm);
+  padding: var(--space-xs) 0;
+  font-family: var(--font-sans);
+  font-size: var(--size-label);
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.people-toggle:hover { color: var(--faded-red); text-decoration-color: var(--faded-red); }
 
 /* Events section */
 .events-section {
