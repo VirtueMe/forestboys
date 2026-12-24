@@ -64,6 +64,8 @@ export async function replayPage(page: Page, target: PageTarget, options: Replay
     await page.route(/\/api\/admin\/[^/]+\/[^/]+\/proposals$/, route => route.fulfill({ json: { openBundles: [], generationPending: false } }))
     // The photo editor of every edit pane lists the entity's own photos when the page opens (#414): none.
     await page.route(/\/api\/admin\/[^/]+\/[^/]+\/images$/, route => route.fulfill({ json: { images: [] } }))
+    // A person's saved, unpublished edits (#539): none.
+    await page.route(/\/api\/admin\/person\/[^/]+\/working$/, route => route.fulfill({ json: { etag: null, pending: false, editors: [], stamps: {}, props: {}, sections: null } }))
     await page.route('**/api/proposals/events**', route => route.fulfill({ contentType: 'text/event-stream', body: 'retry: 3600000\n\n' }))
   } else {
     // A visitor who is not logged in: the public view of the page.

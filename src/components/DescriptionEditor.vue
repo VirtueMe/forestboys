@@ -100,9 +100,12 @@ const props = withDefaults(defineProps<{
    *  a section heading (a role's, in a popover). The level they are checked against is the same
    *  here and in the endpoints, so it is not a prop. */
   checkHeadings?: boolean
+  /** How the save is sent; a page with a working copy sends the version it has seen with it. */
+  send?: typeof authFetch
 }>(), {
   label: 'Beskrivelse',
   checkHeadings: true,
+  send: undefined,
 })
 
 const emit = defineEmits<{ saved: [sections: Section[]] }>()
@@ -245,7 +248,7 @@ async function save() {
           sourcedFromId: s.sourcedFrom?.id ?? null,
         })),
     }
-    const res = await authFetch(props.endpoint, {
+    const res = await (props.send ?? authFetch)(props.endpoint, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify(payload),

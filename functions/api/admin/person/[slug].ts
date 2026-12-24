@@ -1,22 +1,25 @@
 /**
- * PATCH /api/admin/person/:slug — update Grunnleggende (basic) fields on a Person.
+ * PATCH /api/admin/person/:slug — save Grunnleggende (basic) fields to the Person's working copy (#539). Nothing is
+ * written to the graph until it is published. Header `X-Working-Etag`: the copy the page was looking at.
  *
  * Body: { canonicalName?, secretName?, birthYear?, home?, type? }
  * Accepts any subset of the keys. null clears a nullable field.
  *
- * A claim field whose value changes is marked `<field>_sourceRef: 'admin-edit'`
- * and `<field>_state: 'verified'` (`unknown` when cleared), like the known
- * rank. Until cutover the Sanity sync overwrites what Sanity holds (#548).
+ * Returns the person as it would be published, and the new `etag`.
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, createEntity, updateEntity } from '~/_lib/entity-facade.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, createEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
+import { findPerson, saveProps } from '~/_lib/person-working.ts'
+import { failed, seenEtag } from '~/_lib/working-request.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string
+  WORKING:        R2Bucket
 }
 
 interface UpdateBody {
@@ -27,20 +30,7 @@ interface UpdateBody {
   type?:          unknown
 }
 
-interface PersonRow {
-  slug:          string
-  canonicalName: string
-  secretName:    string | null
-  birthYear:     number | null
-  home:          string | null
-  type:          string | null
-}
-
 const PERSON_TYPES = new Set(['civilian', 'soldier'])
-
-/** Fields carrying claim provenance. `type` too: the sync and the rank editor derive it
- *  from the rank, and a type chosen here must win (`type_sourceRef: 'admin-edit'`). */
-const CLAIM_FIELDS = ['canonicalName', 'secretName', 'birthYear', 'home', 'type'] as const
 
 /**
  * POST /api/admin/person/new — create a new Person with all scalar fields
@@ -111,7 +101,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   const body = await request.json<UpdateBody>().catch(() => null)
   if (!body) return json({ error: 'Invalid JSON' }, 400)
 
-  const props: Record<string, unknown> = {}
+  const props: Record<string, string | number | null> = {}
 
   if ('canonicalName' in body) {
     if (typeof body.canonicalName !== 'string' || !body.canonicalName.trim()) {
@@ -142,16 +132,18 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   if (!Object.keys(props).length) return json({ error: 'No fields to update' }, 400)
 
   try {
-    const res = await updateEntity(env, { labels: ['Person'], slug, props, claims: CLAIM_FIELDS, actor: actorOf(guard), via: 'editor' })
-    if (res === 'missing') return json({ error: 'Person not found' }, 404)
+    const person = await findPerson(env, slug)
+    if (!person) return json({ error: 'Person not found' }, 404)
+    const out = await saveProps(env.WORKING, person, seenEtag(request), actorOf(guard), props)
+    if ('error' in out) return failed(out)
 
-    const [row] = await runCypher<PersonRow>(env, `
-      MATCH (p:Person {slug: $slug})
-      RETURN p.slug AS slug, p.canonicalName AS canonicalName,
-             p.secretName AS secretName, p.birthYear AS birthYear,
-             p.home AS home, p.type AS type
-    `, { slug }, 'Read')
-    return json({ ok: true, ...row })
+    const set = out.copy.ops.find(o => o.op === 'set-props')
+    const saved = set?.op === 'set-props' ? set.props : {}
+    const value = (name: string) => name in saved ? saved[name].to : person.props[name] ?? null
+    return json({
+      ok: true, slug, etag: out.etag,
+      canonicalName: value('canonicalName'), secretName: value('secretName'), birthYear: value('birthYear'), home: value('home'), type: value('type'),
+    })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
   }

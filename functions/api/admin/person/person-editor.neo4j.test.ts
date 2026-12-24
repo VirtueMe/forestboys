@@ -5,9 +5,13 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { memoryR2 } from '~/_lib/memory-r2.ts'
 
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 'zz-test-user', name: 'Test Editor', role: 'admin' })) }))
+vi.mock('~/_lib/require-editor.ts', () => ({ requireEditor: vi.fn(() => Promise.resolve({ id: 'zz-test-user', name: 'Test Editor', role: 'admin' })) }))
 const person     = await import('./[slug].ts')
+const working    = await import('./[slug]/working.ts')
+const publish    = await import('./[slug]/publish.ts')
 const sections   = await import('./[slug]/sections.ts')
 const rank       = await import('./[slug]/rank.ts')
 const ranks      = await import('./[slug]/ranks.ts')
@@ -24,11 +28,12 @@ const env = {
 const P = `zz-test-${Math.random().toString(36).slice(2, 8)}-`
 const q = <T = Record<string, unknown>>(c: string, p: Record<string, unknown> = {}) => runCypher<T>(env, c, p)
 
+const WORKING = memoryR2()
 type Handler = (c: never) => Promise<Response>
-const call = async (handler: unknown, method: string, params: Record<string, string>, body: unknown) => {
+const call = async (handler: unknown, method: string, params: Record<string, string>, body: unknown, etag?: string | null) => {
   const res = await (handler as Handler)({
-    request: new Request('https://x.example/', { method, body: JSON.stringify(body) }),
-    env: { SESSION_SECRET: 's', ...env }, params, waitUntil: () => {},
+    request: new Request('https://x.example/', { method, body: method === 'GET' ? undefined : JSON.stringify(body), headers: etag ? { 'X-Working-Etag': etag } : {} }),
+    env: { SESSION_SECRET: 's', WORKING, ...env }, params, waitUntil: () => {},
   } as never)
   return { status: res.status, body: await res.json<Record<string, unknown>>() }
 }
@@ -60,26 +65,66 @@ describe.skipIf(!ENABLED)('the person editor writes through the entity facade, a
     expect(log[0]).toMatchObject({ action: 'created', via: 'editor', actor: 'zz-test-user', actorName: 'Test Editor' })
   })
 
-  it('a basic-fields save returns the person, logs what changed, and logs nothing when nothing changed', async () => {
-    const res = await call(person.onRequestPatch, 'PATCH', { slug }, { canonicalName: 'Berit', home: 'Bergen' })
-    expect(res.body).toMatchObject({ ok: true, slug, canonicalName: 'Berit', home: 'Bergen' })
-    expect((await changes(slug)).pop()).toMatchObject({ action: 'edited', summary: ['home'] })
-    await call(person.onRequestPatch, 'PATCH', { slug }, { canonicalName: 'Berit', home: 'Bergen' })
-    expect(await changes(slug)).toHaveLength(2)
+  const view = async (of = slug) => (await call(working.onRequestGet, 'GET', { slug: of }, null)).body
+  const etag = async () => (await view()).etag as string | null
+  const save = async (props: Record<string, unknown>) => call(person.onRequestPatch, 'PATCH', { slug }, props, await etag())
+  const saveText = async (texts: string[]) => call(sections.onRequestPatch, 'PATCH', { slug },
+    { sections: texts.map((content, i) => ({ order: i + 1, content })) }, await etag())
+  const inGraph = () => q<{ home: string | null; ref: string | null; state: string; texts: string[] }>(`
+    MATCH (p:Person {slug: $s}) OPTIONAL MATCH (p)-[:HAS_CONTENT]->(d:Description)
+    RETURN p.home AS home, p.home_sourceRef AS ref, p.state AS state, collect(d.content) AS texts`, { s: slug }).then(r => r[0])
+  const BLOCKS = (text: string) => JSON.stringify([{ _type: 'block', _key: 'k', children: [{ _type: 'span', _key: 's', text }] }])
+
+  it('a save goes to the working copy and leaves the graph as it was', async () => {
+    const before = await inGraph()
+    const logged = (await changes(slug)).length
+    expect((await save({ home: 'Bergen' })).body).toMatchObject({ ok: true, slug, canonicalName: 'Berit', home: 'Bergen' })
+    expect((await saveText([BLOCKS('utkast')])).body).toMatchObject({ ok: true, count: 1 })
+    expect(await inGraph()).toEqual(before)
+    expect(await changes(slug)).toHaveLength(logged)
+
+    const seen = await view()
+    expect(seen).toMatchObject({ pending: true, props: { home: { from: 'Oslo', to: 'Bergen' } } })
+    expect((seen.sections as { content: string }[])[0].content).toContain('utkast')
+    expect(Object.keys(seen.stamps as object).sort()).toEqual(['prop:home', 'section:1'])
     expect((await call(person.onRequestPatch, 'PATCH', { slug: `${P}nobody` }, { home: 'x' })).status).toBe(404)
   })
 
-  it('sections: replaced in one transaction, one edit logged, a missing person is a 404 that writes nothing', async () => {
-    const body = (n: number) => ({ sections: Array.from({ length: n }, (_, i) => ({ order: i + 1, content: '[]' })) })
-    expect((await call(sections.onRequestPatch, 'PATCH', { slug }, body(2))).body).toMatchObject({ ok: true, count: 2 })
-    expect((await call(sections.onRequestPatch, 'PATCH', { slug }, body(1))).body).toMatchObject({ ok: true, count: 1 })
-    const [d] = await q<{ n: number }>(`MATCH (:Person {slug: $s})-[:HAS_CONTENT]->(d:Description) RETURN count(d) AS n`, { s: slug })
-    expect(Number(d.n)).toBe(1)
-    expect((await changes(slug)).slice(-2).map(c => c.summary)).toEqual([['sections'], ['sections']])
-    const gone = `${P}nobody`
-    expect((await call(sections.onRequestPatch, 'PATCH', { slug: gone }, body(1))).status).toBe(404)
-    const [stray] = await q<{ n: number }>(`MATCH (d:Description {id: $id}) RETURN count(d) AS n`, { id: `desc:person:${gone}:1` })
-    expect(Number(stray.n)).toBe(0)
+  it('a save made from an older copy is refused and changes nothing', async () => {
+    const res = await call(person.onRequestPatch, 'PATCH', { slug }, { home: 'Stale' }, '0')
+    expect(res.status).toBe(409)
+    expect(res.body).toMatchObject({ code: 'conflict' })
+    expect((await view()).props).toMatchObject({ home: { to: 'Bergen' } })
+  })
+
+  it('publish gives the graph the copy, marks the claim, and publishes a draft', async () => {
+    expect((await call(publish.onRequestPost, 'POST', { slug }, {}, '0')).status).toBe(409)
+    const res = await call(publish.onRequestPost, 'POST', { slug }, {}, await etag())
+    expect(res.body).toMatchObject({ ok: true, slug })
+    const after = await inGraph()
+    expect(after).toMatchObject({ home: 'Bergen', ref: 'admin-edit', state: 'published' })
+    expect(after.texts).toEqual([BLOCKS('utkast')])
+    expect(await view()).toMatchObject({ pending: false, sections: null })
+  })
+
+  it('a value set back to the published one leaves nothing to publish', async () => {
+    await save({ home: 'Voss' })
+    await save({ home: 'Bergen' })
+    expect(await view()).toMatchObject({ pending: false, props: {} })
+    expect((await call(publish.onRequestPost, 'POST', { slug }, {}, await etag())).status).toBe(409)
+  })
+
+  it('a graph changed underneath is reported and not overwritten; discard leaves it so', async () => {
+    await save({ home: 'Voss' })
+    await q(`MATCH (p:Person {slug: $s}) SET p.home = 'Sync'`, { s: slug })
+    const res = await call(publish.onRequestPost, 'POST', { slug }, {}, await etag())
+    expect(res.status).toBe(409)
+    expect(res.body).toMatchObject({ code: 'drift', drifted: [{ prop: 'home', expected: 'Bergen', actual: 'Sync' }] })
+    expect((await inGraph()).home).toBe('Sync')
+
+    expect((await call(working.onRequestDelete, 'DELETE', { slug }, {}, await etag())).body).toMatchObject({ ok: true })
+    expect(await view()).toMatchObject({ pending: false })
+    expect((await inGraph()).home).toBe('Sync')
   })
 
   it('the notes: written, replaced and cleared, each logged as an edit of the person', async () => {

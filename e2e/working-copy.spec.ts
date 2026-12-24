@@ -1,0 +1,104 @@
+import { expect, test, type Page } from '@playwright/test'
+import { replayPage } from './helpers/replay.ts'
+import { PAGES } from './pages.ts'
+
+// A person's saves go to a working copy (#539) that is published or discarded (#540). On the recorded person page,
+// answered as an admin, with the working-copy endpoints stubbed: what is sent with each call, and what the page says.
+const person = PAGES.find(p => p.kind === 'person')!
+const API = `/api/admin/person/${person.slug}`
+const EDITOR = { id: 'u', name: 'Kari Redaktør', at: '2026-12-23T10:00:00.000Z' }
+
+interface Copy {
+  etag: string | null
+  secretName: string | null
+  /** Every write the page sent: method, path and the version it was made from. */
+  calls: [string, string, string | null][]
+  /** The next save finds that someone else has saved. */
+  conflict: boolean
+}
+
+async function open(page: Page, secretName: string | null = null): Promise<Copy> {
+  const copy: Copy = { etag: secretName ? 'e1' : null, secretName, calls: [], conflict: false }
+  // The recording first: routes registered later win, and these are the ones that count here.
+  await replayPage(page, person, { as: 'admin' })
+  await page.route(new RegExp(`${API}(/working|/publish|/sections)?$`), async route => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    const method = request.method()
+    if (method === 'GET' && path === `${API}/working`) {
+      const pending = copy.secretName !== null
+      return route.fulfill({ json: {
+        etag: copy.etag, pending, editors: pending ? [EDITOR] : [], stamps: {}, sections: null,
+        props: pending ? { secretName: { from: null, to: copy.secretName } } : {},
+      } })
+    }
+    if (method === 'GET') return route.fallback()
+    copy.calls.push([method, path, request.headers()['x-working-etag'] ?? null])
+    if (method === 'PATCH' && copy.conflict) {
+      copy.conflict = false
+      copy.etag = 'other'
+      return route.fulfill({ status: 409, json: { code: 'conflict', etag: 'other', error: 'Kari Redaktør har lagret i mellomtiden.' } })
+    }
+    if (method === 'PATCH') {
+      copy.secretName = (request.postDataJSON() as { secretName: string }).secretName
+      copy.etag = 'e2'
+      return route.fulfill({ json: { ok: true, etag: 'e2', secretName: copy.secretName } })
+    }
+    copy.secretName = null
+    copy.etag = 'e3'
+    return route.fulfill({ json: { ok: true, etag: 'e3', slug: person.slug } })
+  })
+  await page.goto(person.path)
+  await page.getByRole('button', { name: 'Rediger', exact: true }).click()
+  await expect(page.locator('#edit-secretName')).toBeVisible()
+  return copy
+}
+
+const bar     = (page: Page) => page.getByTestId('working-bar')
+const field   = (page: Page) => page.locator('#edit-secretName')
+const saveAll = (page: Page) => page.getByTestId('save-row').getByRole('button', { name: /Lagre/ }).last()
+
+test.describe('a person with a working copy', () => {
+  test('nothing saved: no bar', async ({ page }) => {
+    await open(page)
+    await expect(field(page)).toBeVisible()
+    await expect(bar(page)).toHaveCount(0)
+  })
+
+  test('saved edits are shown, with who saved them', async ({ page }) => {
+    await open(page, 'Lagret dekknavn')
+    await expect(field(page)).toHaveValue('Lagret dekknavn')
+    await expect(bar(page)).toContainText('Kari Redaktør')
+  })
+
+  test('a save shows the bar, and publishing sends the version the page has', async ({ page }) => {
+    const copy = await open(page)
+    await field(page).fill('Nytt dekknavn')
+    await saveAll(page).click()
+    await expect(bar(page)).toBeVisible()
+    await bar(page).getByTestId('publish-changes-btn').click()
+    await expect(bar(page)).toHaveCount(0)
+    expect(copy.calls).toEqual([['PATCH', API, null], ['POST', `${API}/publish`, 'e2']])
+  })
+
+  test('discard asks first', async ({ page }) => {
+    const copy = await open(page, 'Lagret dekknavn')
+    await bar(page).getByTestId('discard-btn').click()
+    expect(copy.calls).toEqual([])
+    await bar(page).getByTestId('discard-confirm-btn').click()
+    await expect(bar(page)).toHaveCount(0)
+    await expect(field(page)).not.toHaveValue('Lagret dekknavn')
+    expect(copy.calls).toEqual([['DELETE', `${API}/working`, 'e1']])
+  })
+
+  test('a refused save keeps what was typed, and the next one is made on the newer copy', async ({ page }) => {
+    const copy = await open(page)
+    copy.conflict = true
+    await field(page).fill('Mitt dekknavn')
+    await saveAll(page).click()
+    await expect(page.getByText('har lagret i mellomtiden').first()).toBeVisible()
+    await expect(field(page)).toHaveValue('Mitt dekknavn')
+    await saveAll(page).click()
+    await expect.poll(() => copy.calls.at(-1)).toEqual(['PATCH', API, 'other'])
+  })
+})

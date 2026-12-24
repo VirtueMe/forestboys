@@ -124,6 +124,8 @@ const props = defineProps<{
   slug:        string
   saved:       Saved
   createMode?: boolean
+  /** How an edit is sent: with the version of the working copy the page has seen (useWorkingCopy). */
+  send?:       typeof authFetch
 }>()
 
 const emit = defineEmits<{
@@ -269,7 +271,7 @@ async function save() {
     }
     if (!Object.keys(body).length) { saving.value = false; return }
 
-    const res = await authFetch(`/api/admin/person/${encodeURIComponent(props.slug)}`, {
+    const res = await (props.send ?? authFetch)(`/api/admin/person/${encodeURIComponent(props.slug)}`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify(body),
