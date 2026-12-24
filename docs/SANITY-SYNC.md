@@ -441,8 +441,7 @@ it is. `import-outlines.ts` is the one script that would overwrite it (`MERGE` o
 is a one-shot import. `scripts/lib/outline-sync.neo4j.test.ts` and
 `functions/api/admin/outline/[slug]/index.neo4j.test.ts` hold this.
 
-`N.O.R.I.C.(1) (LINGE) Medlemmer` is left alone by all three: its bundles were made by the
-earlier import, so there is nothing to change there. Gallery and links are in the graph but
+Gallery and links are in the graph but
 the outline page does not show them yet.
 
 ### Site pages and partners (#535)

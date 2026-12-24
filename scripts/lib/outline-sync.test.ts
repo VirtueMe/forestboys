@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sha, type Doc } from './person-sync.ts'
 import {
-  LEFT_ALONE, classifyOutline, newOutlineProps, planOutline, sanityPeople, sanityTitle, sanityValue, stampsFor, type GraphOutline,
+  classifyOutline, newOutlineProps, planOutline, sanityPeople, sanityTitle, sanityValue, stampsFor, type GraphOutline,
 } from './outline-sync.ts'
 
 const IMG = 'image-53ef960aa94abfc891b4186f911d3bc5493c336f-1014x1024-png'
@@ -67,9 +67,5 @@ describe('a new outline', () => {
   it('gets the import\'s node with its stamps', () => {
     const p = newOutlineProps(doc(), KNOWN)
     expect(p).toMatchObject({ slug: 'olga', canonicalName: 'Olga', sanityId: 'o1', sanityRev: 'rev1', title_sha: sha('Olga'), people_sha: sha('p1\np2'), gallery_sha: sha(IMG) })
-  })
-
-  it('leaves the Linge members outline alone', () => {
-    expect(LEFT_ALONE.has('917b8cb9-6a12-4a96-91eb-8444691d6797')).toBe(true)
   })
 })

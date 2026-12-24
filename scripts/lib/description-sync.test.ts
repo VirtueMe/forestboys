@@ -147,10 +147,6 @@ describe('outlines (#301)', () => {
     expect(sanityValue(doc([ref]), outline)).toBe(stableJson(importedBlocks(doc([ref]), outline)))
     expect(stableJson(importedBlocks(doc([ref]), outline))).not.toBe(stableJson(importedBlocks(doc([ref]))))
   })
-
-  it('leaves the Linge members outline alone', () => {
-    expect(outline.skip?.has('917b8cb9-6a12-4a96-91eb-8444691d6797')).toBe(true)
-  })
 })
 
 // Containers (#308, #314): a description an editor gave a box or a table is not empty, and a sync never takes it for empty.

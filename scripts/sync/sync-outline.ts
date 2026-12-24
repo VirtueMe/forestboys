@@ -7,7 +7,7 @@
  * changed is `stale` (functions/_lib/outline-version.ts) and the admin's «request a bundle» makes the new one.
  *
  * Sanity is master: a title, mention or gallery that differs in the graph is overwritten (#548). Nodes with no Sanity
- * document are removed (#571). The Linge members outline is left alone (LEFT_ALONE).
+ * document are removed (#571).
  *
  * Before writing, the nodes it will change are saved to data/sanity-delta/outline-before-<time>.json.
  *
@@ -21,7 +21,7 @@ import { loadEnv } from '../lib/env.ts'
 import { connectNeo4j } from '../lib/person-sync.ts'
 import { preformattedFromSanity } from '../lib/preformatted-blocks.ts'
 import {
-  APPLY_QUERY, BACKUP_QUERY, CREATE_QUERY, GALLERY_QUERY, GRAPH_QUERY, LEFT_ALONE, MENTIONS_QUERY, PEOPLE_QUERY, SLUGS_QUERY,
+  APPLY_QUERY, BACKUP_QUERY, CREATE_QUERY, GALLERY_QUERY, GRAPH_QUERY, MENTIONS_QUERY, PEOPLE_QUERY, SLUGS_QUERY,
   classifyOutline, fetchSanityOutlines, newOutlineProps, planOutline, sanityImages, sanityPeople, sanitySlug, sanityTitle,
   type GraphOutline, type OutlineFieldName, type OutlineRow, type OutlineVerdict,
 } from '../lib/outline-sync.ts'
@@ -52,12 +52,10 @@ async function main() {
 
     // Where the graph differs from Sanity, or the stamp is behind.
     const count: Partial<Record<OutlineFieldName, Record<OutlineVerdict, number>>> = {}
-    const skipped: string[] = []
     const rows: OutlineRow[] = []
     for (const g of graph.values()) {
       const s = sanity.get(g.sanityId)
       if (!s) continue
-      if (LEFT_ALONE.has(g.sanityId)) { skipped.push(`${g.slug} (${LEFT_ALONE.get(g.sanityId)})`); continue }
       const verdicts = classifyOutline(g, s, known)
       for (const v of verdicts) (count[v.field] ??= { clean: 0, already: 0 })[v.verdict]++
       const row = planOutline(g, s, verdicts, known)
@@ -67,7 +65,7 @@ async function main() {
     const deleted = [...graph.values()].filter(g => !sanity.has(g.sanityId))
     // New in Sanity.
     const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
-    const created = docs.filter(d => !graph.has(d._id) && !LEFT_ALONE.has(d._id) && !dead.has(d._id))
+    const created = docs.filter(d => !graph.has(d._id) && !dead.has(d._id))
     const used = new Set(taken)
     for (const g of deleted) used.delete(g.slug)   // their slugs are free
     for (const d of created) {
@@ -87,7 +85,6 @@ async function main() {
     for (const [f, v] of Object.entries(count)) console.log(`  ${f.padEnd(8)} ${Object.entries(v).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(' · ')}`)
     console.log(`New in Sanity: ${created.length}`)
     for (const d of created) console.log(`  + ${sanitySlug(d)} — «${sanityTitle(d)}» (${sanityPeople(d, known).length} mentions, ${sanityImages(d).length} images)`)
-    for (const k of skipped) console.log(`Skipped: ${k}`)
     const unknown = docs.reduce((n, d) => n + missingPeople(d), 0)
     if (unknown) console.log(`People Sanity names that the graph does not have: ${unknown} (skipped; they join when the person is in the graph)`)
     console.log(`Deleted in Sanity, to remove: ${deleted.length}${deleted.length ? `: ${deleted.map(g => g.slug).join(', ')}` : ''}`)
@@ -95,7 +92,7 @@ async function main() {
 
     mkdirSync(OUT, { recursive: true })
     writeFileSync(resolve(OUT, 'outline-sync-plan.json'), JSON.stringify({
-      generatedAt: new Date().toISOString(), counts: count, errors, skipped,
+      generatedAt: new Date().toISOString(), counts: count, errors,
       rows: rows.map(r => ({ slug: r.slug, props: r.props, people: r.people?.length ?? null, gallery: r.gallery?.length ?? null })),
       created: created.map(d => ({ slug: sanitySlug(d), title: sanityTitle(d) })), removed: deleted.map(g => g.slug),
     }, null, 2) + '\n')

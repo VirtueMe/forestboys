@@ -23,12 +23,9 @@
 import { API, sha, type Doc } from './person-sync.ts'
 import { imageSources, type ImageSource } from './person-rule.ts'
 import { isSanityImage } from './sanity-image.ts'
-import { LEFT_ALONE } from '../../src/utils/outlineSyncExceptions.ts'
 
 export const OUTLINE_FIELDS = ['title', 'people', 'gallery'] as const
 export type OutlineFieldName = typeof OUTLINE_FIELDS[number]
-
-export { LEFT_ALONE }
 
 export interface GraphOutline {
   sanityId:   string

@@ -38,8 +38,6 @@ export interface DescriptionKind {
   idKey?:     string
   /** Take Sanity's blocks as they are, without making AIR 27 references links (outlines were imported so, and their text is hashed). */
   plainBlocks?: true
-  /** Sanity documents the sync leaves alone, by id, with the reason. */
-  skip?:      ReadonlyMap<string, string>
 }
 
 export const KINDS: Record<string, DescriptionKind> = {
@@ -47,8 +45,7 @@ export const KINDS: Record<string, DescriptionKind> = {
   station:   { key: 'station',   label: 'Station',   sanityType: 'station' },
   location:  { key: 'location',  label: 'Location',  sanityType: 'location' },
   // The bundles of the "N.O.R.I.C.(1) (LINGE) Medlemmer" outline were made by the earlier import: nothing to change there (#301).
-  outline:   { key: 'outline',   label: 'Outline',   sanityType: 'outline', idKey: 'Outline', plainBlocks: true,
-               skip: new Map([['917b8cb9-6a12-4a96-91eb-8444691d6797', 'Linge members: its bundles are made']]) },
+  outline:   { key: 'outline',   label: 'Outline',   sanityType: 'outline', idKey: 'Outline', plainBlocks: true },
 }
 
 /**

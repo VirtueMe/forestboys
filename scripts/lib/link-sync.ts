@@ -17,8 +17,6 @@ export interface LinkKind {
   label:      'Transport' | 'Location' | 'Station' | 'Outline'
   /** The Sanity document type. */
   sanityType: string
-  /** Sanity documents the sync leaves alone, by id, with the reason. */
-  skip?:      ReadonlyMap<string, string>
 }
 
 export const LINK_KINDS: Record<string, LinkKind> = {
@@ -26,8 +24,7 @@ export const LINK_KINDS: Record<string, LinkKind> = {
   location:  { key: 'location',  label: 'Location',  sanityType: 'location' },
   station:   { key: 'station',   label: 'Station',   sanityType: 'station' },
   // The bundles of the "N.O.R.I.C.(1) (LINGE) Medlemmer" outline were made by the earlier import: nothing to change there (#301).
-  outline:   { key: 'outline',   label: 'Outline',   sanityType: 'outline',
-               skip: new Map([['917b8cb9-6a12-4a96-91eb-8444691d6797', 'Linge members: its bundles are made']]) },
+  outline:   { key: 'outline',   label: 'Outline',   sanityType: 'outline' },
 }
 
 export interface GraphLinks {
