@@ -10,7 +10,7 @@
       @created="onScalarCreated"
     />
 
-    <PageSlugEditor v-if="!createMode" kind="person" :slug="person.slug" />
+    <PageSlugEditor v-if="!createMode" kind="person" :slug="person.slug" :send="send" :pending="pendingSlug" />
 
     <DescriptionEditor
       ref="descEditor"
@@ -93,6 +93,8 @@ defineProps<{
   savedSections:        Section[]
   /** Saves to the working copy, with the version the page has seen (useWorkingCopy). */
   send:                 Send
+  /** The address saved and not yet published. */
+  pendingSlug?:         string | null
   data:                 PersonRelationsData
   pendingExpandEvent?:  string | null
   /** When true, `person.slug === 'new'`. Ranks + Relations are hidden;

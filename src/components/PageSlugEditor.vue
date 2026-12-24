@@ -5,23 +5,27 @@
       :id="`edit-${kind}-slug`"
       ref="slugField"
       v-model="draft"
-      :saved="slug"
+      :saved="current"
       :query="`slug.${kind}`"
       taken-message="Slug finnes allerede."
     />
     <div v-if="dirty" class="slug-actions">
       <button type="button" class="slug-save" :disabled="busy || !slugField?.usable" @click="ask">
-        {{ busy ? 'Vent…' : 'Endre adressen' }}
+        {{ busy ? 'Vent…' : 'Lagre' }}
       </button>
       <button type="button" class="slug-revert" :disabled="busy" @click="revert">Angre</button>
     </div>
     <p v-if="error" class="slug-error">{{ error }}</p>
+    <template v-if="pending">
+      <p class="slug-note">Adressen endres ikke før du publiserer.</p>
+      <ChangeMarks at="field" target="slug" />
+    </template>
     <RenameConfirm
       v-model="open"
       :plan="plan"
       :route="PREFIX[kind]"
       confirm-label="Endre adressen"
-      :warning="registry ? undefined : 'Siden lastes på nytt: ulagrede endringer i de andre feltene går tapt.'"
+      :warning="warning"
       :busy="busy"
       @confirm="rename"
     />
@@ -39,6 +43,8 @@ import { useRoute, useRouter } from 'vue-router'
 import SlugField from '@/components/SlugField.vue'
 import RenameConfirm from '@/components/RenameConfirm.vue'
 import { authFetch } from '@/composables/useAuth.ts'
+import ChangeMarks from '@/components/ChangeMarks.vue'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 import { useSaveRegistry } from '@/composables/useSaveRegistry.ts'
 import type { RenamePreview } from '@/utils/renameSummary.ts'
 
@@ -50,26 +56,39 @@ const PREFIX: Record<Kind, string> = {
   transport: '/transport/', location: '/location/', equipment: '/equipment/', outline: '/outlines/',
 }
 
-const props = defineProps<{ kind: Kind; slug: string }>()
+const props = defineProps<{
+  kind: Kind
+  slug: string
+  /** How the page saves, when its changes wait to be published (#539): the rename then does too. */
+  send?: Send
+  /** The address saved and not yet published. */
+  pending?: string | null
+}>()
+/** The address as the editor last saved it. */
+const current = computed(() => props.pending ?? props.slug)
+const warning = computed(() => {
+  if (props.send) return 'Adressen endres når du publiserer.'
+  return registry ? undefined : 'Siden lastes på nytt: ulagrede endringer i de andre feltene går tapt.'
+})
 
 const route    = useRoute()
 const router   = useRouter()
 const registry = useSaveRegistry()
 
 const slugField = ref<InstanceType<typeof SlugField> | null>(null)
-const draft = ref(props.slug)
+const draft = ref(current.value)
 const busy  = ref(false)
 const error = ref<string | null>(null)
 const open  = ref(false)
 const plan  = ref<RenamePreview | null>(null)
 
-watch(() => props.slug, (s) => { draft.value = s; error.value = null })
+watch(current, (s) => { draft.value = s; error.value = null })
 watch(draft, () => { error.value = null })
 
-const dirty = computed(() => draft.value !== props.slug)
+const dirty = computed(() => draft.value !== current.value)
 
 function revert() {
-  draft.value = props.slug
+  draft.value = current.value
   slugField.value?.lock()
 }
 
@@ -86,7 +105,7 @@ async function post<T>(action: 'rename-preview' | 'rename'): Promise<T | null> {
   busy.value  = true
   error.value = null
   try {
-    const res = await authFetch(`/api/admin/${props.kind}/${encodeURIComponent(props.slug)}/${action}`, {
+    const res = await (props.send ?? authFetch)(`/api/admin/${props.kind}/${encodeURIComponent(props.slug)}/${action}`, {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify({ slug: draft.value.trim() }),
@@ -114,9 +133,9 @@ async function ask() {
 async function rename() {
   open.value = false
   if (unsaved()) return
-  const done = await post<{ slug: string }>('rename')
-  // The same route with the new slug, so /location/ stays /location/.
-  if (done) await router.replace({ params: { ...route.params, slug: done.slug }, query: route.query, hash: route.hash })
+  const done = await post<{ slug: string; saved?: boolean }>('rename')
+  // Saved for later, the page stays where it is. Else: the same route with the new slug, so /location/ stays /location/.
+  if (done && !done.saved) await router.replace({ params: { ...route.params, slug: done.slug }, query: route.query, hash: route.hash })
 }
 </script>
 
@@ -151,6 +170,12 @@ async function rename() {
   color: var(--ink-soft);
   text-decoration: underline;
   cursor: pointer;
+}
+.slug-note {
+  font-family: var(--font-sans);
+  font-size: var(--size-label);
+  color: var(--ink-soft);
+  margin: var(--space-sm) 0 0;
 }
 .slug-error {
   font-family: var(--font-sans);

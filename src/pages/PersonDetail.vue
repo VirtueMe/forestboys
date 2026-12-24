@@ -42,6 +42,7 @@
         :rank-options="allRanks"
         :saved-sections="savedSections"
         :send="working.send"
+        :pending-slug="working.state.newSlug"
         :data="relationsData"
         :pending-expand-event="pendingExpandEvent"
         :create-mode="isCreate"
