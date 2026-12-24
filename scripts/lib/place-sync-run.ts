@@ -5,7 +5,7 @@
  * A dry run unless --write. It prints what it would change and writes the plan to data/sanity-delta/<kind>-sync-plan.json;
  * before a write it saves the nodes it will change (properties and images) to data/sanity-delta/<kind>-before-<time>.json.
  * Sanity is master (#548); a slug Sanity renamed is renamed with the old one kept as an alias; a document new in
- * Sanity gets a node; a node with no Sanity document is listed, not touched. It refuses to write while there are errors
+ * Sanity gets a node; a node whose Sanity document is gone is removed (#571). It refuses to write while there are errors
  * (a slug taken or malformed, a document with no name).
  */
 
@@ -20,6 +20,7 @@ import {
 } from './place-sync.ts'
 import { renameAliases, dropShadowedAliases } from '../../functions/_lib/slug-alias-cypher.ts'
 import { tombstonedIds } from './tombstones.ts'
+import { removeDeleted } from './removed-sync.ts'
 
 const BATCH = 100
 const OUT = resolve(process.cwd(), 'data', 'sanity-delta')
@@ -57,10 +58,13 @@ export async function runPlaceSync(kind: PlaceKind, argv: readonly string[]): Pr
     // New in Sanity, and the slugs as they will be after the run: one page per slug.
     const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
     const created = docs.filter(d => !graph.has(d._id) && !dead.has(d._id))
+    const deleted = [...graph.values()].filter(g => !sanity.has(g.sanityId))
+    const gone = new Set(deleted.map(g => g.sanityId))   // their slugs are free
     const owner = new Map<string, string>()   // slug → sanityId (or the slug itself for a node not from Sanity)
     const renamed = new Map(plan.renames.map(r => [r.id, r.to]))
     for (const r of slugRows.records) {
       const id = (r.get('sanityId') as string | null) ?? `graph:${r.get('slug') as string}`
+      if (gone.has(id)) continue
       const slug = renamed.get(id) ?? (r.get('slug') as string)
       if (owner.has(slug) && owner.get(slug) !== id) errors.push(`slug used twice after the run: ${slug}`)
       owner.set(slug, id)
@@ -73,7 +77,6 @@ export async function runPlaceSync(kind: PlaceKind, argv: readonly string[]): Pr
       if (!sanityValue(d, 'name')) errors.push(`no name: ${slug}`)
     }
     for (const d of created) if (sanitySlug(d) && !SLUG_RE.test(sanitySlug(d))) errors.push(`odd slug: new ${sanitySlug(d)}`)
-    const deleted = [...graph.values()].filter(g => !sanity.has(g.sanityId))
 
     // ── Report ──
     const stampOnly = plan.rows.filter(r => !Object.keys(r.props).length).length
@@ -83,7 +86,7 @@ export async function runPlaceSync(kind: PlaceKind, argv: readonly string[]): Pr
     for (const r of plan.renames) console.log(`  slug ${r.from} → ${r.to}`)
     console.log(`New in Sanity: ${created.length}`)
     for (const d of created) console.log(`  + ${sanitySlug(d)} — ${sanityValue(d, 'name')}`)
-    console.log(`No Sanity document for ${deleted.length} node(s)${deleted.length ? `: ${deleted.slice(0, 5).map(g => g.slug).join(', ')}` : ''}`)
+    console.log(`Deleted in Sanity, to remove: ${deleted.length}${deleted.length ? `: ${deleted.map(g => g.slug).join(', ')}` : ''}`)
     console.log(`Left alone: ${plan.held.length} field(s)`)
     for (const h of plan.held.slice(0, 30)) console.log(`  ${h}`)
     if (plan.held.length > 30) console.log(`  … and ${plan.held.length - 30} more`)
@@ -96,12 +99,14 @@ export async function runPlaceSync(kind: PlaceKind, argv: readonly string[]): Pr
       galleries: plan.galleries.map(g => ({ id: g.id, images: g.images.map(i => i.assetRef) })),
       renames: plan.renames,
       created: created.map(d => ({ slug: sanitySlug(d), name: sanityValue(d, 'name') })),
-      noSanityDocument: deleted.map(g => g.slug),
+      removed: deleted.map(g => g.slug),
     }, null, 2) + '\n')
 
     if (!write) { console.log('\n(dry run — pass --write to apply)'); return }
     if (errors.length) { console.error('\nRefusing to write: there are errors.'); process.exitCode = 1; return }
-    if (!plan.rows.length && !created.length) { console.log('\nNothing to write.'); return }
+    if (!plan.rows.length && !created.length && !deleted.length) { console.log('\nNothing to write.'); return }
+
+    await removeDeleted(driver, { name: kind.key, label: kind.label, ids: [...gone], inSanity: docs.length })
 
     // ── Backup ──
     const ids = [...new Set([...plan.rows.map(r => r.id), ...plan.galleries.map(g => g.id), ...plan.renames.map(r => r.id)])]

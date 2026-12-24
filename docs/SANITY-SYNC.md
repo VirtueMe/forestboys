@@ -73,13 +73,14 @@ narrows which documents to look at.
 3. New documents: run the type's import rule, apply directly (the rule
    may send doubtful cases to review — e.g. an event that could be an
    Incident or an Operation).
-4. Deleted documents: listed with what deleting them would do, applied
-   only when named (`--accept-delete=<slug>,…` for people,
-   `scripts/lib/person-deletions.ts`). Most are Jan merging a duplicate:
-   where the deleted person was, the Sanity event now names the survivor,
-   so the event edge moves there. Other edges the import made go with the
-   person; anything entered in the graph (stays, rank history, notes,
-   editor-marked links, mentions in other descriptions) blocks it.
+4. Deleted documents: the node is removed (#571), for people, events, locations, stations, transports,
+   outlines, organizations and districts (`scripts/lib/removed-sync.ts`). Its texts, notes and names go with
+   it, and links entered in the graph (stays, rank history, mentions) are no reason to keep it. Where Jan
+   merged a duplicate, the event sync puts the survivor on the events. A node with no `sanityId` (made in the
+   app) is never removed, and an empty answer from Sanity removes nothing.
+   A run that would remove more than half of a kind (and more than 10) stops without writing, unless
+   `--allow-mass-delete` is passed. The removed nodes are saved first to
+   `data/sanity-delta/<name>-removed-<time>.json`.
 
 An empty name or title in Sanity is never applied, nor an empty or malformed slug: it is listed, and the rest of the run
 goes on.
@@ -216,7 +217,7 @@ bundles.
   takes their crew assignment with them. A person or transport made in the app (no `sanityId`) stays. Links to targets the graph doesn't have yet are left out of the comparison.
   People and transports are compared in Sanity's order; photos of events and people in order and with their captions.
 - An empty title, or an empty or malformed slug, is listed and not taken. A renamed event keeps its old slug as an alias.
-- New events are created as Operations; deleted ones need `--accept-delete=<slug>,…` and are blocked by graph additions.
+- New events are created as Operations; deleted ones are removed (#571).
 - **A description split into sections** (#259, the ANCC minutes) is compared as the sections joined together. While
   that is Sanity's text the split stays; otherwise the sections are replaced by Sanity's one.
 - Backs up touched events first.
@@ -331,8 +332,8 @@ the gallery is handled the same way.
 A rename is written in two phases (to a placeholder, then the new slug), so a chain
 never holds a slug twice; a slug that would be used twice after the run, or is
 malformed, is an error and nothing is written. New locations get the import's
-properties, stamps and gallery. Nodes with no Sanity document are listed, never
-deleted. Before writing, the nodes it will change are saved to
+properties, stamps and gallery. A node whose Sanity document is gone is removed
+(#571). Before writing, the nodes it will change are saved to
 `data/sanity-delta/<kind>-before-<time>.json`; `SyncState {type: 'location'}` or
 `{type: 'station'}` records the run.
 
@@ -351,8 +352,8 @@ Sanity says only that a person was there, so the sync compares (person, place) p
 | both | left alone |
 
 Role, dates, sources, notes and further periods exist only in the graph, so they stay on a listed pair. A pair is only
-removed when the person and the place both have a Sanity document: links of people and places made in the app, or
-deleted in Sanity and not yet accepted (`--accept-delete`), stay. A listed person or place the graph lacks is reported.
+removed when the person and the place both have a Sanity document: links of people and places made in the app stay.
+One deleted in Sanity is removed, with its links, by its own sync (#571). A listed person or place the graph lacks is reported.
 Removed stays and their notes are saved first to `data/sanity-delta/stays-before-<time>.json`.
 
 ### Links of transports, locations and stations (#118)
@@ -521,5 +522,5 @@ Until then an edit made in the graph to something Sanity holds lasts until the n
 ## Open questions
 
 1. **Per-type cutover?** Can Jan stop editing one type in Sanity (e.g. people) before the others?
-2. **An entity deleted in the app** (in the trash, #519) is not made again, and one deleted in Sanity is removed only
-   when named (`--accept-delete`). Should Sanity decide these too?
+2. **An entity deleted in the app** (in the trash, #519) is not made again, though Sanity still has it. Should Sanity
+   decide this too?

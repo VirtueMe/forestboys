@@ -7,7 +7,7 @@
  * changed is `stale` (functions/_lib/outline-version.ts) and the admin's «request a bundle» makes the new one.
  *
  * Sanity is master: a title, mention or gallery that differs in the graph is overwritten (#548). Nodes with no Sanity
- * document are listed, not touched. The Linge members outline is left alone (LEFT_ALONE).
+ * document are removed (#571). The Linge members outline is left alone (LEFT_ALONE).
  *
  * Before writing, the nodes it will change are saved to data/sanity-delta/outline-before-<time>.json.
  *
@@ -26,6 +26,7 @@ import {
   type GraphOutline, type OutlineFieldName, type OutlineRow, type OutlineVerdict,
 } from '../lib/outline-sync.ts'
 import { tombstonedIds } from '../lib/tombstones.ts'
+import { removeDeleted } from '../lib/removed-sync.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -63,10 +64,12 @@ async function main() {
       if (row) rows.push(row)
     }
 
+    const deleted = [...graph.values()].filter(g => !sanity.has(g.sanityId))
     // New in Sanity.
     const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
     const created = docs.filter(d => !graph.has(d._id) && !LEFT_ALONE.has(d._id) && !dead.has(d._id))
     const used = new Set(taken)
+    for (const g of deleted) used.delete(g.slug)   // their slugs are free
     for (const d of created) {
       const slug = sanitySlug(d)
       if (!slug) errors.push(`no slug: ${d._id}`)
@@ -74,7 +77,6 @@ async function main() {
       else if (used.has(slug)) errors.push(`slug taken: ${slug} (new ${d._id})`)
       used.add(slug)
     }
-    const deleted = [...graph.values()].filter(g => !sanity.has(g.sanityId))
     const missingPeople = (d: typeof docs[number]) =>
       new Set(((d.people as { _ref?: string }[] | undefined) ?? []).map(r => r?._ref ?? '').filter(Boolean)).size - sanityPeople(d, known).length
 
@@ -88,19 +90,21 @@ async function main() {
     for (const k of skipped) console.log(`Skipped: ${k}`)
     const unknown = docs.reduce((n, d) => n + missingPeople(d), 0)
     if (unknown) console.log(`People Sanity names that the graph does not have: ${unknown} (skipped; they join when the person is in the graph)`)
-    console.log(`No Sanity document for ${deleted.length} node(s)${deleted.length ? `: ${deleted.map(g => g.slug).join(', ')}` : ''}`)
+    console.log(`Deleted in Sanity, to remove: ${deleted.length}${deleted.length ? `: ${deleted.map(g => g.slug).join(', ')}` : ''}`)
     if (errors.length) console.log(`\nErrors (${errors.length}):\n  ${errors.join('\n  ')}`)
 
     mkdirSync(OUT, { recursive: true })
     writeFileSync(resolve(OUT, 'outline-sync-plan.json'), JSON.stringify({
       generatedAt: new Date().toISOString(), counts: count, errors, skipped,
       rows: rows.map(r => ({ slug: r.slug, props: r.props, people: r.people?.length ?? null, gallery: r.gallery?.length ?? null })),
-      created: created.map(d => ({ slug: sanitySlug(d), title: sanityTitle(d) })), noSanityDocument: deleted.map(g => g.slug),
+      created: created.map(d => ({ slug: sanitySlug(d), title: sanityTitle(d) })), removed: deleted.map(g => g.slug),
     }, null, 2) + '\n')
 
     if (!write) { console.log('\n(dry run — pass --write to apply)'); return }
     if (errors.length) { console.error('\nRefusing to write: there are errors.'); process.exitCode = 1; return }
-    if (!rows.length && !created.length) { console.log('\nNothing to write.'); return }
+    if (!rows.length && !created.length && !deleted.length) { console.log('\nNothing to write.'); return }
+
+    await removeDeleted(driver, { name: 'outline', label: 'Outline', ids: deleted.map(g => g.sanityId), inSanity: docs.length })
 
     // ── Backup ──
     const snap = (await read.run(BACKUP_QUERY, { ids: rows.map(r => r.id) })).records.map(r => r.toObject())

@@ -236,7 +236,7 @@ export async function fetchGraphPeople(): Promise<Map<string, GraphPerson>> {
   }
 }
 
-/** Every Person slug after the sync must be unique: the graph's slugs, then the renames and new people, minus the accepted deletions (applied first). */
+/** Every Person slug after the sync must be unique: the graph's slugs, then the renames and new people, minus the people removed (first). */
 export function slugCollisions(
   graph: Iterable<{ id: string; slug: string }>,
   renames: { id: string; to: string }[],
