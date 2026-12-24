@@ -45,12 +45,10 @@ async function syncKind(kind: LinkKind, driver: ReturnType<typeof neo4jDriver>):
   const count: Record<LinkVerdict, number> = { unchanged: 0, clean: 0, already: 0 }
   const rows: { id: string; links: unknown[]; prune: boolean; stamps: Record<string, string> }[] = []
   const changes: string[] = []
-  const skipped: string[] = []
   let noNode = 0
   for (const d of docs) {
     const g = graph.get(d._id)
     if (!g) { noNode++; continue }
-    if (kind.skip?.has(d._id)) { skipped.push(`${g.slug} (${kind.skip.get(d._id)})`); continue }
     const v = classifyLinks(g, d)
     count[v]++
     if (v === 'unchanged') continue
@@ -66,7 +64,6 @@ async function syncKind(kind: LinkKind, driver: ReturnType<typeof neo4jDriver>):
   console.log(`\n${kind.label}: ${docs.length} in Sanity, ${graph.size} in the graph`)
   console.log(`  clean ${count.clean} · already ${count.already} · unchanged ${count.unchanged}`)
   console.log(`  no node for ${noNode} Sanity document(s)`)
-  for (const k of skipped) console.log(`  skipped: ${k}`)
   console.log(`  To write: ${changes.length} node(s) with link changes, ${rows.length - changes.length} stamp only`)
   for (const c of changes.slice(0, 40)) console.log(`    ${c}`)
   if (changes.length > 40) console.log(`    … and ${changes.length - 40} more`)

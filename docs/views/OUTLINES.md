@@ -61,5 +61,5 @@ The admin search (`/admin/search`, #556) uses it to link the people a text searc
 
 Until cutover Sanity is the master of the list (#548, `docs/SANITY-SYNC.md`): on every run the outline sync adds the
 people Sanity names and removes those with a `sanityId` that it does not name. So a change made here to a Sanity
-outline is undone by the next run unless it is made in Sanity too. People without a `sanityId`, outlines that are not
-in Sanity and the outlines in `src/utils/outlineSyncExceptions.ts` are left alone.
+outline is undone by the next run unless it is made in Sanity too. People without a `sanityId` and outlines that are not
+in Sanity are left alone.

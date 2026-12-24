@@ -43,12 +43,10 @@ async function syncKind(kind: DescriptionKind, driver: ReturnType<typeof neo4jDr
   await read.close()
   const count: Record<DescriptionVerdict, number> = { unchanged: 0, new: 0, clean: 0, already: 0 }
   const upsert: Record<string, unknown>[] = [], remove: Record<string, unknown>[] = [], stampOnly: Record<string, unknown>[] = []
-  const skipped: string[] = []
   let noNode = 0
   for (const d of docs) {
     const g = graph.get(d._id)
     if (!g) { noNode++; continue }
-    if (kind.skip?.has(d._id)) { skipped.push(`${g.slug} (${kind.skip.get(d._id)})`); continue }
     const v = classifyDescription(g, d, kind)
     count[v]++
     if (v === 'new' || v === 'clean') {
@@ -62,7 +60,6 @@ async function syncKind(kind: DescriptionKind, driver: ReturnType<typeof neo4jDr
   console.log(`\n${kind.label}: ${docs.length} in Sanity, ${graph.size} in the graph`)
   console.log(`  new ${count.new} · clean ${count.clean} · already ${count.already} · unchanged ${count.unchanged}`)
   console.log(`  no node for ${noNode} Sanity document(s)`)
-  for (const k of skipped) console.log(`  skipped: ${k}`)
   mkdirSync(OUT, { recursive: true })
   writeFileSync(resolve(OUT, `description-sync-${kind.key}-plan.json`), JSON.stringify({
     generatedAt: new Date().toISOString(), counts: count, noNode,

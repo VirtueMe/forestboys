@@ -94,7 +94,6 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { authFetch } from '@/composables/useAuth.ts'
 import { readQuery } from '@/composables/useNeo4j.ts'
-import { LEFT_ALONE } from '@/utils/outlineSyncExceptions.ts'
 
 type Kind = 'person' | 'transport' | 'event' | 'outline'
 interface Hit { kind: Kind; slug: string; name: string; path: string; snippet: { before: string; match: string; after: string } }
@@ -208,11 +207,11 @@ async function loadTarget() {
   try {
     const [mentions, outline] = await Promise.all([
       readQuery<{ targetSlug: string }>('relation.outlineMentions', { slug }),
-      readQuery<{ sanityRev: string | null; sanityId: string | null }>('outline.bySlug', { slug }),
+      readQuery<{ sanityRev: string | null }>('outline.bySlug', { slug }),
     ])
     if (slug !== target.value) return
     linked.value = new Set(mentions.map(m => m.targetSlug))
-    syncRemoves.value = !!outline[0]?.sanityRev && !LEFT_ALONE.has(outline[0].sanityId ?? '')
+    syncRemoves.value = !!outline[0]?.sanityRev
   } catch (e) {
     if (slug === target.value) targetError.value = (e as Error).message
   }
