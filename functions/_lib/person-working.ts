@@ -187,6 +187,32 @@ export async function discardCopy(bucket: R2Bucket, person: Person, etag: string
   return written ? { etag: written } : moved(await loadCopy(bucket, person))
 }
 
+// A link that was added or taken off takes its note's change with it.
+const NOTE_OF: Record<string, string> = {
+  MEMBER_OF: 'membership', ATTENDED: 'attendance', PARTICIPATED_IN: 'operation', INVOLVED_IN: 'incident', STATIONED_AT: 'stay', HELD_RANK: 'rank',
+}
+
+/** Take one change out of the copy, by the key the page was given; `rank` is the known rank, both its links. */
+export function undoChange(bucket: R2Bucket, person: Person, etag: string | null, actor: Actor, key: string) {
+  return savePersonOps(bucket, person, etag, actor, (copy) => {
+    const goes = new Set([key])
+    for (const op of copy.ops) {
+      if ((op.op !== 'add-edge' && op.op !== 'remove-edge') || changeKey(op) !== key) continue
+      if (op.op === 'remove-edge' || op.was === null) goes.add(`note:${NOTE_OF[op.type]}:${op.edgeId ?? op.to}`)
+    }
+    const ops = copy.ops.flatMap((op): BundleOp[] => {
+      if (op.op === 'set-props') {
+        const props = Object.fromEntries(Object.entries(op.props).filter(([name]) => !goes.has(`prop:${name}`)))
+        return Object.keys(props).length ? [{ op: 'set-props', props }] : []
+      }
+      if (key === 'rank' && (op.op === 'add-edge' || op.op === 'remove-edge') && op.type === 'RANK') return []
+      return goes.has(changeKey(op)) ? [] : [op]
+    })
+    const name = goes.has('prop:canonicalName') ? displayName(person, person.props.canonicalName) : undefined
+    return Promise.resolve({ ops, name })
+  })
+}
+
 const emptied = (c: WorkingCopy): WorkingCopy => ({ schemaVersion: 1, kind: c.kind, id: c.id, name: c.name, ops: [], editors: [] })
 
 /** The ops as they are applied: with the provenance a claim gets, and a draft published by its first publish. */

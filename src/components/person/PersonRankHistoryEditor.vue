@@ -2,6 +2,7 @@
   <RelationListEditor
     :parent-slug="slug"
     :send="send"
+    changes-at="ranks"
     :entries="entries"
     :targets="targets"
     :strategy="RankHistoryStrategy"

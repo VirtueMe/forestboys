@@ -14,10 +14,12 @@
         </label>
       </div>
     </div>
+    <ChangeMarks at="field" target="type" />
     <div class="edit-row">
       <label class="edit-label" for="edit-canonicalName">Navn</label>
       <input id="edit-canonicalName" v-model="draft.canonicalName" class="edit-input" type="text" required />
     </div>
+    <ChangeMarks at="field" target="canonicalName" />
 
     <div v-if="createMode" class="edit-row">
       <label class="edit-label" for="edit-slug">Slug</label>
@@ -49,6 +51,7 @@
       <label class="edit-label" for="edit-secretName">Dekknavn</label>
       <input id="edit-secretName" v-model="draft.secretName" class="edit-input" type="text" />
     </div>
+    <ChangeMarks at="field" target="secretName" />
     <div class="edit-row">
       <label class="edit-label" for="edit-birthYear">Fødselsår</label>
       <input
@@ -60,10 +63,12 @@
         placeholder="åååå"
       />
     </div>
+    <ChangeMarks at="field" target="birthYear" />
     <div class="edit-row">
       <label class="edit-label" for="edit-home">Hjemsted</label>
       <input id="edit-home" v-model="draft.home" class="edit-input" type="text" />
     </div>
+    <ChangeMarks at="field" target="home" />
   </section>
 
   <footer v-if="createMode || (dirty && !inRow)" class="edit-save-bar">
@@ -87,6 +92,7 @@
  * unsaved values in the preview tab while still in edit mode.
  */
 import { ref, computed, watch } from 'vue'
+import ChangeMarks from '@/components/ChangeMarks.vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import { useSaveSection, throwingSave } from '@/composables/useSaveRegistry.ts'
 import { readQuery } from '@/composables/useNeo4j.ts'

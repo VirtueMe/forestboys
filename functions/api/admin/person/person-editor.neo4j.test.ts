@@ -196,6 +196,37 @@ describe.skipIf(!ENABLED)('the person editor writes through the entity facade, a
       .toEqual([{ type: 'soldier', from: '1944' }])
   })
 
+  it('every change is named with its published value and who made it, and is undone on its own', async () => {
+    type Seen = { key: string; at: string; target?: string; action: string; published: string | null; by: { name: string } | null }
+    const changed = async () => (await view()).changes as Seen[]
+    const undo = async (key: string) => {
+      const res = await (working.onRequestDelete as unknown as Handler)({
+        request: new Request(`https://x.example/?change=${encodeURIComponent(key)}`, { method: 'DELETE', headers: { 'X-Working-Etag': (await etag())! } }),
+        env: { SESSION_SECRET: 's', WORKING, ...env }, params: { slug },
+      } as never)
+      return res.status
+    }
+
+    await save({ home: 'Voss', secretName: 'Ulv' })
+    await send(memberships.onRequestPatch, { slug }, { memberships: [{ unitSlug: unit, role: null }] })
+    await send(membership.onRequestPatch, { slug, unitSlug: unit }, note(1))
+    await send(rank.onRequestPatch, { slug }, { rankSlug: `${P}rank` })   // the published rank: no change
+    const before = await changed()
+    expect(before.map(c => `${c.at} ${c.target} ${c.action}`).sort()).toEqual([
+      'field home change', 'field secretName change', `memberships ${unit} add`, `memberships ${unit} add`,
+    ])
+    expect(before.find(c => c.target === 'secretName')).toMatchObject({ published: null, by: { name: 'Test Editor' } })
+    expect(before.every(c => c.by)).toBe(true)
+
+    expect(await undo(before.find(c => c.target === 'home')!.key)).toBe(200)
+    expect((await changed()).map(c => c.target)).toEqual([unit, unit, 'secretName'])
+    // A new link takes its note with it.
+    expect(await undo(before.find(c => c.key.startsWith('edge:'))!.key)).toBe(200)
+    expect((await changed()).map(c => c.target)).toEqual(['secretName'])
+    expect(await undo(before.find(c => c.target === 'secretName')!.key)).toBe(200)
+    expect(await view()).toMatchObject({ pending: false, changes: [] })
+  })
+
   it('a note on a page that is not there is a 404, as is a person who is not', async () => {
     expect((await send(membership.onRequestPatch, { slug, unitSlug: `${P}no-unit` }, note(1))).status).toBe(404)
     expect((await call(operation.onRequestPatch, 'PATCH', { slug: `${P}nobody`, operationSlug: `${P}op` }, { sections: [] }, null, `${P}nobody`)).status).toBe(404)

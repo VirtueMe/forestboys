@@ -75,6 +75,7 @@
                 {{ expandedIndex === i ? '▾' : '▸' }}
               </button>
             </div>
+            <ChangeMarks v-if="changesAt && e.targetSlug" :at="changesAt" :target="noteKey(e)" :removed="false" />
             <div v-if="expandedIndex === i" class="membership-body">
               <div :class="showRole ? 'membership-edit-top' : 'attendance-edit-top'">
                 <div class="unit-picker">
@@ -177,6 +178,7 @@
         </ul>
       </div>
     </template>
+    <ChangeMarks v-if="changesAt" :at="changesAt" :removed="true" />
     <div class="edit-add">
       <button type="button" class="edit-btn-outline" @click="addEntry">{{ addLabel }}</button>
     </div>
@@ -203,6 +205,8 @@
 // Parent owns the `entries` array (reactive). Editor mutates in place.
 /* eslint-disable vue/no-mutating-props */
 import type { Send } from '@/composables/useWorkingCopy.ts'
+import ChangeMarks from '@/components/ChangeMarks.vue'
+import type { RelationList } from '@/utils/relationChanges.ts'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, useTemplateRef, watch, toRef } from 'vue'
 import SectionsEditor, { type Section } from '@/components/SectionsEditor.vue'
 import { useSaveSection, throwingSave } from '@/composables/useSaveRegistry.ts'
@@ -254,6 +258,8 @@ const props = withDefaults(defineProps<{
   reorderable?:     boolean
   /** How the page saves, when not straight to the graph: the person page's working copy (#539). */
   send?:            Send
+  /** Which of the working copy's changes are this list's. */
+  changesAt?:       RelationList
   /** A list longer than this is a scroll view of its first rows, with a toggle for the whole list (#393). 0 = never. */
   visibleRows?:     number
 }>(), {
@@ -262,6 +268,7 @@ const props = withDefaults(defineProps<{
   eventDates:      false,
   reorderable:     false,
   send:            undefined,
+  changesAt:       undefined,
   visibleRows:     10,
   showPassed:      false,
   showDescription: true,

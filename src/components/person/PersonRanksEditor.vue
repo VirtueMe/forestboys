@@ -10,6 +10,7 @@
       </select>
       <span v-if="known?.state === 'candidate'" class="known-rank-state">fra Sanity, ikke gjennomgått</span>
     </div>
+    <ChangeMarks at="rank" named />
     <p v-if="mismatch" class="known-rank-hint">
       Historikken slutter på {{ mismatch.targetName }}, grad er {{ draftName }}.
       <button type="button" class="edit-link" @click="draftSlug = mismatch.targetSlug">Bruk {{ mismatch.targetName }}</button>
@@ -41,6 +42,7 @@
  * automatically — a history can be incomplete.
  */
 import { computed, ref, watch } from 'vue'
+import ChangeMarks from '@/components/ChangeMarks.vue'
 import PersonRankHistoryEditor from './PersonRankHistoryEditor.vue'
 import { latestOpen } from '@/components/relation/rankStrategies.ts'
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'

@@ -21,19 +21,21 @@ async function open(page: Page, secretName: string | null = null): Promise<Copy>
   const copy: Copy = { etag: secretName ? 'e1' : null, secretName, calls: [], conflict: false }
   // The recording first: routes registered later win, and these are the ones that count here.
   await replayPage(page, person, { as: 'admin' })
-  await page.route(new RegExp(`${API}(/working|/publish|/sections)?$`), async route => {
+  await page.route(new RegExp(`${API}(/working|/publish|/sections)?(\\?.*)?$`), async route => {
     const request = route.request()
     const path = new URL(request.url()).pathname
     const method = request.method()
     if (method === 'GET' && path === `${API}/working`) {
       const pending = copy.secretName !== null
       return route.fulfill({ json: {
-        etag: copy.etag, pending, editors: pending ? [EDITOR] : [], stamps: {}, sections: null,
+        etag: copy.etag, pending, editors: pending ? [EDITOR] : [], stamps: {}, sections: null, links: [], notes: [], knownRank: null,
+        changes: pending ? [{ key: 'prop:secretName', at: 'field', target: 'secretName', action: 'change', label: 'Dekknavn', published: 'Elg', by: EDITOR }] : [],
         props: pending ? { secretName: { from: null, to: copy.secretName } } : {},
       } })
     }
     if (method === 'GET') return route.fallback()
-    copy.calls.push([method, path, request.headers()['x-working-etag'] ?? null])
+    const change = new URL(request.url()).searchParams.get('change')
+    copy.calls.push([method, change ? `${path}?change=${change}` : path, request.headers()['x-working-etag'] ?? null])
     if (method === 'PATCH' && copy.conflict) {
       copy.conflict = false
       copy.etag = 'other'
@@ -100,5 +102,17 @@ test.describe('a person with a working copy', () => {
     await expect(field(page)).toHaveValue('Mitt dekknavn')
     await saveAll(page).click()
     await expect.poll(() => copy.calls.at(-1)).toEqual(['PATCH', API, 'other'])
+  })
+
+  test('a changed field is marked with the published value, and undone on its own', async ({ page }) => {
+    const copy = await open(page, 'Ulv')
+    const mark = page.getByTestId('change-mark')
+    await expect(mark).toContainText('Kari Redaktør')
+    await mark.getByText('Publisert').click()
+    await expect(mark).toContainText('Elg')
+
+    await mark.getByRole('button', { name: 'Angre endringen av Dekknavn' }).click()
+    await expect(mark).toHaveCount(0)
+    expect(copy.calls).toEqual([['DELETE', `${API}/working?change=prop:secretName`, 'e1']])
   })
 })

@@ -30,3 +30,19 @@ export interface NoteChange<Section = unknown> {
   key:      string
   sections: Section[]
 }
+
+/** One thing that differs from the published version, as the page marks it. */
+export interface Change {
+  /** What undoing it sends back. */
+  key:       string
+  /** Where on the page it is marked. */
+  at:        'field' | 'description' | 'rank' | RelationList
+  /** The field's name, or the row: the link's id where the list has them, else the target's slug. */
+  target?:   string
+  action:    'add' | 'change' | 'remove'
+  /** What it is about, in words: a page's name, a section. */
+  label:     string
+  /** The published value, as text; null when there was none. */
+  published: string | null
+  by:        { name: string; at: string } | null
+}
