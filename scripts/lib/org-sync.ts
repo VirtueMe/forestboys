@@ -34,14 +34,6 @@ export interface OrgKind {
 export const ORGANIZATION: OrgKind = { key: 'organization', label: 'Organization', where: 'true',               fields: ['name', 'color'] }
 export const DISTRICT:     OrgKind = { key: 'district',     label: 'Unit',         where: `n.type = 'district'`, fields: ['name'] }
 
-/**
- * Sanity documents the sync does not bring in. The Sanity organization «NOR.I.C.1 Kompani Linge» was made a Unit by the
- * import; the graph no longer pursues that, and what becomes of it is Jan's to decide from the outline proposals.
- */
-export const LEFT_TO_JAN: ReadonlyMap<string, string> = new Map([
-  ['bc2e9f77-64f5-470e-b743-2b6fbe0663f7', 'Kompani Linge: Jan decides from the outline proposals'],
-])
-
 export interface GraphOrg {
   sanityId:        string
   sanityUpdatedAt: string | null
