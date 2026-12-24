@@ -62,8 +62,8 @@ jobs:
   #
   # The job always runs and reports, so the ruleset is met; the `changes` step decides whether the expensive
   # steps follow (#173). It skips them only when every file the PR changed is on the safe list in
-  # scripts/e2e/e2e-needed.ts; a push to main, and any other file, runs the whole job. A skipped run says so in the
-  # job's summary: a green check is then not a test result.
+  # scripts/e2e/e2e-needed.ts; any other file runs the whole job. A push to main runs none of the steps (#576).
+  # A skipped run says so in the job's summary: a green check is then not a test result.
   e2e:
     name: End-to-end (Playwright)
     runs-on: ubuntu-latest
