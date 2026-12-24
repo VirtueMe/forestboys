@@ -39,10 +39,12 @@ import { refsNeededFirst } from '../../../../../src/utils/acceptOrder.ts'
 import { actorOf, recordEvent } from '~/_lib/bundle-events.ts'
 import { refreshRow } from '~/_lib/bundle-index.ts'
 import { setRecordStatusSafe } from '~/_lib/entity-records.ts'
+import { WAITING_COPY, hasWaitingCopy } from '~/_lib/person-working.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string
   PROPOSALS:      R2Bucket
+  WORKING?:       R2Bucket
 }
 
 const BUNDLE_ID_RE = /^bundle:[a-z0-9-]+:[0-9TZ:.-]+$/
@@ -91,6 +93,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
     const payload = payloads.get(entityId)
     if (!payload) {
       results.push({ entityId, status: 'failed', reason: 'payload missing' })
+      continue
+    }
+
+    if (await hasWaitingCopy(env, env.WORKING, entityId)) {
+      results.push({ entityId, status: 'failed', reason: WAITING_COPY })
       continue
     }
 

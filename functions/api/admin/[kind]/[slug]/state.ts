@@ -15,8 +15,11 @@ import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { isEntityState, STATE_KIND_NAMES } from '~/_lib/entity-state.ts'
 
+import { hasWaitingCopy } from '~/_lib/person-working.ts'
+
 interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string
+  WORKING?:       R2Bucket
 }
 
 const SLUG_RE = /^[a-z0-9-]+$/
@@ -35,6 +38,10 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env, params, w
   if (!body || !isEntityState(body.state)) return json({ error: "state must be 'draft' or 'published'" }, 400)
 
   try {
+    // Publishing the page alone would leave the saved edits behind (#540): they are published first.
+    if (body.state === 'published' && kind === 'person' && await hasWaitingCopy(env, env.WORKING, `Person:${slug}`)) {
+      return json({ error: 'Publiser endringene først.' }, 409)
+    }
     // A change of state is an edit of its own in the log (#198): who unpublished this?
     const res = await updateEntity(env, { labels, slug, props: { state: body.state }, actor: actorOf(guard), via: 'editor' })
     if (res === 'missing') return json({ error: 'Not found' }, 404)

@@ -1,0 +1,299 @@
+/**
+ * A Person's working copy (#539, #540): what the editors save goes here and not to the graph, publish gives it to the graph
+ * through the bundle apply, and discard drops it. The format is src/utils/workingCopy.ts.
+ *
+ * Every write says which copy it was made from, by ETag (`null`: there was none), and is refused when that is no longer so.
+ */
+
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { runCypher, type Neo4jEnv } from './neo4j.ts'
+import { readWorkingCopy, writeWorkingCopy } from './working-copies.ts'
+import { loadPageIndex, publishableOps } from './working-refs.ts'
+import { sourcesSha } from './working-ops.ts'
+import { contentSha } from './stable-sha.ts'
+import type { BundleOp } from './bundle-validate.ts'
+import type { Actor } from './entity-facade.ts'
+import { hasChanges, withEditor, type Editor, type WorkingCopy } from '../../src/utils/workingCopy.ts'
+import { contentToIds, referredKeys, toIds, toSlugs } from '../../src/utils/workingRefs.ts'
+import {
+  applyEntityOps, checkDescriptionDrift, checkMissingEnds, checkOpLinks, checkPropDrift, checkWorkingDrift,
+  type BundleOp as ApplyOp,
+} from '../api/admin/proposals/_apply.ts'
+
+/** A publish that has not finished in this long is taken to have died. */
+const PUBLISH_MS = 2 * 60 * 1000
+
+/** Claim fields: a published change to one is marked as the editor's own, as a direct save marked it. */
+export const PERSON_CLAIMS = ['canonicalName', 'secretName', 'birthYear', 'home', 'type']
+
+type Scalar = string | number | boolean | null
+export interface SectionSave {
+  order:          number
+  content:        string
+  citations?:     { inline: boolean; sourceId: string }[]
+  sourcedFromId?: string | null
+}
+
+export interface WorkingFailure { error: string; status: number; [detail: string]: unknown }
+
+export interface Person { id: string; slug: string; props: Record<string, unknown> }
+interface Stored { copy: WorkingCopy; etag: string | null }
+
+export async function findPerson(env: Neo4jEnv, slug: string): Promise<Person | null> {
+  const [row] = await runCypher<{ props: Record<string, unknown> }>(env, `MATCH (p:Person {slug: $slug}) RETURN properties(p) AS props`, { slug }, 'Read')
+  return typeof row?.props.id === 'string' ? { id: row.props.id, slug, props: row.props } : null
+}
+
+export async function personSections(env: Neo4jEnv, slug: string): Promise<Required<SectionSave>[]> {
+  const rows = await runCypher<Required<SectionSave>>(env, `
+    MATCH (:Person {slug: $slug})-[:HAS_CONTENT]->(d:Description)
+    OPTIONAL MATCH (d)-[c:CITES]->(cs:Source)
+    WITH d, [x IN collect({inline: coalesce(c.inline, false), sourceId: cs.id}) WHERE x.sourceId IS NOT NULL] AS citations
+    OPTIONAL MATCH (d)-[:SOURCED_FROM]->(f:Source)
+    RETURN d.order AS order, coalesce(d.content, '[]') AS content, citations, f.id AS sourcedFromId
+    ORDER BY order`, { slug }, 'Read')
+  return rows.map(r => ({ ...r, order: Number(r.order) }))
+}
+
+/** The copy as it is, with the ETag to write the next one on. */
+export async function loadCopy(bucket: R2Bucket, person: Person): Promise<Stored> {
+  const stored = await readWorkingCopy(bucket, 'person', person.id)
+  return stored ?? {
+    etag: null,
+    copy: { schemaVersion: 1, kind: 'person', id: person.id, name: displayName(person, person.props.canonicalName), ops: [], editors: [] },
+  }
+}
+
+const displayName = (person: Person, name: unknown): string => typeof name === 'string' ? name : person.slug
+
+const publishing = (c: WorkingCopy) => !!c.publishing && Date.now() - Date.parse(c.publishing) < PUBLISH_MS
+
+const moved = (stored: Stored): WorkingFailure => {
+  const who = stored.copy.editors.at(-1)?.name
+  return {
+    code: 'conflict', status: 409, etag: stored.etag, editors: stored.copy.editors,
+    error: publishing(stored.copy)
+      ? 'Endringene publiseres akkurat nå. Prøv igjen om litt.'
+      : `${who ?? 'Noen andre'} har lagret i mellomtiden. Det du har skrevet står her ennå. Lagre en gang til for å lagre over.`,
+  }
+}
+
+export const changeKey = (op: BundleOp): string =>
+  op.op === 'set-description' || op.op === 'remove-description' ? `section:${op.order}` : op.op
+
+/**
+ * Write what `change` makes of the copy. The stamps follow what it changed: a change that is new or different is the
+ * saver's, one that is as before keeps whoever made it, one that is gone takes its stamp with it.
+ */
+async function save(
+  bucket: R2Bucket, person: Person, etag: string | null, actor: Actor,
+  change: (copy: WorkingCopy) => Promise<{ ops: BundleOp[]; name?: string }>,
+): Promise<{ etag: string; copy: WorkingCopy } | WorkingFailure> {
+  const stored = await loadCopy(bucket, person)
+  if (stored.etag !== etag || publishing(stored.copy)) return moved(stored)
+  const before = stored.copy
+  const next = await change(before)
+
+  const who: Editor = { id: actor.id, name: actor.name ?? actor.id, at: new Date().toISOString() }
+  const was = new Map(entries(before.ops))
+  const stamps: Record<string, Editor> = {}
+  let touched = false
+  for (const [key, value] of entries(next.ops)) {
+    const same = was.get(key) === value
+    stamps[key] = (same && before.stamps?.[key]) || who
+    if (!same) touched = true
+  }
+  if (!touched && entries(next.ops).length === was.size) return { etag: etag ?? '', copy: before }
+
+  const copy: WorkingCopy = {
+    schemaVersion: 1, kind: 'person', id: person.id,
+    name: next.name ?? before.name, ops: next.ops, stamps,
+    editors: next.ops.length ? withEditor(before.editors, who) : [],
+  }
+  const written = await writeWorkingCopy(bucket, copy, etag)
+  return written ? { etag: written, copy } : moved(await loadCopy(bucket, person))
+}
+
+/** One entry per change: per property for `set-props`, per section for a description. */
+function entries(ops: readonly BundleOp[]): [string, string][] {
+  return ops.flatMap((op): [string, string][] => op.op === 'set-props'
+    ? Object.entries(op.props).map(([name, c]) => [`prop:${name}`, JSON.stringify(c.to)])
+    : [[changeKey(op), JSON.stringify(op)]])
+}
+
+const same = (a: unknown, b: unknown) => (a ?? null) === (b ?? null)
+
+/** Save basic fields. One set back to what is published is no change. */
+export function saveProps(bucket: R2Bucket, person: Person, etag: string | null, actor: Actor, props: Record<string, Scalar>) {
+  return save(bucket, person, etag, actor, (copy) => {
+    const held = copy.ops.find((o): o is Extract<BundleOp, { op: 'set-props' }> => o.op === 'set-props')?.props ?? {}
+    const merged = { ...held }
+    for (const [name, to] of Object.entries(props)) {
+      const published = person.props[name] ?? null
+      // `from` stays what it was at the first save: it is what publish checks the graph against.
+      if (same(to, published)) delete merged[name]
+      else merged[name] = { from: held[name] ? held[name].from : published, to }
+    }
+    const rest = copy.ops.filter(o => o.op !== 'set-props')
+    const name = displayName(person, merged.canonicalName?.to ?? person.props.canonicalName)
+    const ops: BundleOp[] = Object.keys(merged).length ? [{ op: 'set-props', props: merged }, ...rest] : rest
+    return Promise.resolve({ ops, name })
+  })
+}
+
+/** Save the description: the whole list of sections, as the editor holds it. */
+export function saveSections(env: Neo4jEnv, bucket: R2Bucket, person: Person, etag: string | null, actor: Actor, sections: SectionSave[]) {
+  return save(bucket, person, etag, actor, async (copy) => {
+    const live = await personSections(env, person.slug)
+    const draft: BundleOp[] = sections.map(s => ({ op: 'set-description', order: s.order, content: s.content, expectedSha: '' }))
+    const ix = await loadPageIndex(env, referredKeys(draft, live.map(s => s.content)))
+    const held = new Map(copy.ops.flatMap(o => o.op === 'set-description' || o.op === 'remove-description' ? [[o.order, o] as const] : []))
+
+    const ops: BundleOp[] = copy.ops.filter(o => o.op !== 'set-description' && o.op !== 'remove-description')
+    const sent = new Map(sections.map(s => [s.order, s]))
+    for (const order of [...new Set([...live.map(s => s.order), ...sent.keys()])].sort((a, b) => a - b)) {
+      const published = live.find(s => s.order === order)
+      const next = sent.get(order)
+      const before = held.get(order)
+      const publishedContent = published ? contentToIds(published.content, ix) : null
+      const expectedSha = before ? before.expectedSha : publishedContent === null ? '' : await contentSha(publishedContent)
+      if (!next) {
+        if (published) ops.push({ op: 'remove-description', order, expectedSha })
+        continue
+      }
+      const content = contentToIds(next.content, ix)
+      const sources = { citations: next.citations ?? [], sourcedFromId: next.sourcedFromId ?? null }
+      const sourcesNow = await sourcesSha(published ?? {})
+      if (content === publishedContent && await sourcesSha(sources) === sourcesNow) continue
+      const expectedSourcesSha = before?.op === 'set-description' ? before.expectedSourcesSha : sourcesNow
+      ops.push({ op: 'set-description', order, content, expectedSha, expectedSourcesSha, ...sources })
+    }
+    // Only edge ends can be missing on a save, and there are none here.
+    return { ops: toIds(ops, ix).value }
+  })
+}
+
+/** Take every change out of the copy. The graph is as it was. */
+export async function discardCopy(bucket: R2Bucket, person: Person, etag: string | null): Promise<{ etag: string | null } | WorkingFailure> {
+  const stored = await loadCopy(bucket, person)
+  if (stored.etag !== etag || publishing(stored.copy)) return moved(stored)
+  if (!hasChanges(stored.copy)) return { etag }
+  const written = await writeWorkingCopy(bucket, emptied(stored.copy), etag)
+  return written ? { etag: written } : moved(await loadCopy(bucket, person))
+}
+
+const emptied = (c: WorkingCopy): WorkingCopy => ({ schemaVersion: 1, kind: c.kind, id: c.id, name: c.name, ops: [], editors: [] })
+
+/** The ops as they are applied: with the provenance a claim gets, and a draft published by its first publish. */
+function forApply(ops: BundleOp[], person: Person): ApplyOp[] {
+  const extra: Record<string, { from: unknown; to: unknown }> = {}
+  const set = ops.find((o): o is Extract<BundleOp, { op: 'set-props' }> => o.op === 'set-props')
+  const mark = (name: string, to: unknown) => { extra[name] = { from: person.props[name] ?? null, to } }
+  for (const [name, { to }] of Object.entries(set?.props ?? {})) {
+    if (!PERSON_CLAIMS.includes(name)) continue
+    mark(`${name}_sourceRef`, 'admin-edit')
+    mark(`${name}_state`, to === null ? 'unknown' : 'verified')
+  }
+  if (person.props.state === 'draft') mark('state', 'published')
+  const rest = ops.filter(o => o !== set)
+  const props = { ...set?.props, ...extra }
+  return [...(Object.keys(props).length ? [{ op: 'set-props' as const, props }] : []), ...rest] as ApplyOp[]
+}
+
+export interface Published { etag: string | null; slug: string; applied: string[] }
+
+/** Give the graph what the copy holds. Refused, with nothing written, when the graph is no longer what it was made from. */
+export async function publishCopy(
+  env: Neo4jEnv, bucket: R2Bucket, person: Person, etag: string | null, actor: Actor,
+): Promise<Published | WorkingFailure> {
+  const stored = await loadCopy(bucket, person)
+  if (stored.etag !== etag || publishing(stored.copy)) return moved(stored)
+  const { copy } = stored
+  if (!hasChanges(copy)) return { code: 'nothing', error: 'Det er ingenting å publisere', status: 409 }
+
+  const at = new Date().toISOString()
+  const locked = await writeWorkingCopy(bucket, { ...copy, publishing: at }, etag)
+  if (!locked) return moved(await loadCopy(bucket, person))
+  // A refusal hands the copy back as it was, under a new ETag.
+  const refuse = async (failure: WorkingFailure) => ({ ...failure, etag: await writeWorkingCopy(bucket, copy, locked) })
+
+  try {
+    const ready = await publishableOps(env, copy)
+    if (!ready.ok) return refuse({
+      status: 409, code: ready.error, ...('missing' in ready ? { missing: ready.missing } : {}),
+      error: ready.error === 'gone' ? 'Siden finnes ikke lenger.' : `Endringene viser til sider som ikke finnes lenger: ${ready.missing.join(', ')}`,
+    })
+    const entityId = ready.entityId
+    const ops = forApply(ready.ops, person)
+
+    const drifted = [...await checkPropDrift(env, entityId, ops), ...await checkDescriptionDrift(env, entityId, ops), ...await checkWorkingDrift(env, entityId, ops)]
+    if (drifted.length) return refuse({
+      code: 'drift', status: 409, drifted,
+      error: `Siden er endret et annet sted siden du lagret (${drifted.map(d => d.prop).join(', ')}). Forkast endringene og gjør dem på nytt.`,
+    })
+    const missing = await checkMissingEnds(env, entityId, ops)
+    if (missing.length) return refuse({ code: 'missing-targets', status: 409, links: missing, error: 'Noen koblinger peker til sider som ikke finnes lenger.' })
+    const links = await checkOpLinks(env, entityId, ops)
+    if (links.length) return refuse({ code: 'links', status: 422, links, error: 'Noen lenker i beskrivelsen peker ikke til en side som finnes.' })
+
+    const summary = await applyEntityOps(env, entityId,
+      // Nothing is created, so no origin is stamped: a `sanityId` is the origin that stamps nothing.
+      { entityId, ops, derivedFrom: { sanityId: '', sanityRev: '' }, source: 'editor', generatedAt: at },
+      `working:person:${copy.id}`, at, { actor, via: 'editor' })
+    const emptyEtag = await writeWorkingCopy(bucket, emptied(copy), locked)
+    const after = await runCypher<{ slug: string }>(env, `MATCH (p:Person {id: $id}) RETURN p.slug AS slug`, { id: copy.id }, 'Read')
+    return { etag: emptyEtag, slug: after[0]?.slug ?? person.slug, applied: summary.appliedOps }
+  } catch (e) {
+    await writeWorkingCopy(bucket, copy, locked)
+    throw e
+  }
+}
+
+/** The copy as the editor's page lays it over the published person: links by slug, sources with their names. */
+export async function copyView(env: Neo4jEnv, bucket: R2Bucket, person: Person) {
+  const { copy, etag } = await loadCopy(bucket, person)
+  const props = copy.ops.find((o): o is Extract<BundleOp, { op: 'set-props' }> => o.op === 'set-props')?.props ?? {}
+  const base = {
+    etag,
+    pending: hasChanges(copy),
+    editors: copy.editors,
+    stamps: copy.stamps ?? {},
+    props,
+  }
+  if (!copy.ops.some(o => o.op === 'set-description' || o.op === 'remove-description')) return { ...base, sections: null }
+
+  const live = await personSections(env, person.slug)
+  const ix = await loadPageIndex(env, referredKeys(copy.ops, live.map(s => s.content)))
+  const byOrder = new Map(live.map(s => [s.order, s]))
+  for (const op of toSlugs(copy.ops, ix).value) {
+    if (op.op === 'remove-description') byOrder.delete(op.order)
+    if (op.op === 'set-description') byOrder.set(op.order, {
+      order: op.order, content: op.content, citations: op.citations ?? [], sourcedFromId: op.sourcedFromId ?? null,
+    })
+  }
+  const sections = [...byOrder.values()].sort((a, b) => a.order - b.order)
+
+  const ids = sections.flatMap(s => [...s.citations.map(c => c.sourceId), ...(s.sourcedFromId ? [s.sourcedFromId] : [])])
+  const sources = await runCypher<{ id: string; title: string | null; url: string | null; authorFreeText: string | null; license: string | null; attribution: string | null }>(env, `
+    MATCH (s:Source) WHERE s.id IN $ids
+    RETURN s.id AS id, s.title AS title, s.url AS url, s.authorFreeText AS authorFreeText, s.license AS license, s.attribution AS attribution`, { ids }, 'Read')
+  const source = (id: string) => sources.find(s => s.id === id) ?? { id, title: null, url: null, authorFreeText: null, license: null, attribution: null }
+  return {
+    ...base,
+    sections: sections.map(s => ({
+      order: s.order, content: s.content,
+      citations: s.citations.map(c => ({ inline: c.inline, source: source(c.sourceId) })),
+      sourcedFrom: s.sourcedFromId ? source(s.sourcedFromId) : null,
+    })),
+  }
+}
+
+export const WAITING_COPY = 'Siden har lagrede endringer som ikke er publisert. Publiser eller forkast dem først.'
+
+/** True when this entity has saved edits that are not published: a bundle for it waits (#540). */
+export async function hasWaitingCopy(env: Neo4jEnv, bucket: R2Bucket | undefined, entityId: string): Promise<boolean> {
+  const slug = entityId.match(/^Person:(.+)$/)?.[1]
+  if (!slug || !bucket) return false
+  const person = await findPerson(env, slug)
+  return !!person && hasChanges((await loadCopy(bucket, person)).copy)
+}

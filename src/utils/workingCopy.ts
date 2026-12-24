@@ -34,6 +34,10 @@ export interface WorkingCopy {
   ops:       BundleOp[]
   /** Everyone whose saves are in it, once each, the latest save last: publishing publishes all of them. */
   editors:   Editor[]
+  /** Who set each change, by `changeKey`. The server's own: not part of the ops, so publishing never sees it. */
+  stamps?:   Record<string, Editor>
+  /** Set while a publish runs, so that nothing is saved on a copy that is about to go. */
+  publishing?: string
 }
 
 export type WorkingCopySummary = { kind: WorkingKind; id: string; name: string; editor: string; at: string }
@@ -41,13 +45,16 @@ export type WorkingCopySummary = { kind: WorkingKind; id: string; name: string; 
 /** The editors after `who` saved. */
 export const withEditor = (editors: readonly Editor[], who: Editor): Editor[] => [...editors.filter(e => e.id !== who.id), who]
 
+/** A copy with nothing left in it is kept, as R2 cannot delete on a condition. It counts as none. */
+export const hasChanges = (c: Pick<WorkingCopy, 'ops'> | null | undefined): boolean => !!c?.ops.length
+
 /** R2 holds about 2 KB of metadata, so a long name is cut: it is only shown in a list. */
 export function toMetadata(c: WorkingCopy): Record<string, string> {
   const last = c.editors.at(-1)
-  return { kind: c.kind, id: c.id, name: c.name.slice(0, 200), editor: last?.name.slice(0, 100) ?? '', at: last?.at ?? '' }
+  return { kind: c.kind, id: c.id, name: c.name.slice(0, 200), editor: last?.name.slice(0, 100) ?? '', at: last?.at ?? '', changes: String(c.ops.length) }
 }
 
 export function fromMetadata(m: Record<string, string> | undefined): WorkingCopySummary | null {
-  if (!m?.kind || !m.id) return null
+  if (!m?.kind || !m.id || m.changes === '0') return null
   return { kind: m.kind as WorkingKind, id: m.id, name: m.name || m.id, editor: m.editor ?? '', at: m.at ?? '' }
 }

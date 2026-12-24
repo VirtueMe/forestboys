@@ -1,0 +1,82 @@
+/**
+ * The saved, unpublished edits of the entity on the page (#539, #540): the version the page has seen, and the calls that
+ * carry it. Every save sends it, so a save made from an older copy is refused and not written over someone else's.
+ */
+import { reactive } from 'vue'
+import { authFetch } from '@/composables/useAuth.ts'
+import type { Section } from '@/components/SectionsEditor.vue'
+import type { Editor } from '@/utils/workingCopy.ts'
+
+/** What `GET /api/admin/person/:slug/working` answers. */
+export interface WorkingView {
+  etag:     string | null
+  pending:  boolean
+  editors:  Editor[]
+  props:    Record<string, { from: unknown; to: unknown }>
+  /** The whole description as it would be published; null when the copy does not touch it. */
+  sections: Section[] | null
+}
+
+export type Send = typeof authFetch
+
+export function useWorkingCopy(kind: 'person') {
+  const state = reactive({ slug: '', etag: null as string | null, pending: false, editors: [] as Editor[] })
+  const base = (slug: string) => `/api/admin/${kind}/${encodeURIComponent(slug)}`
+
+  function reset() {
+    Object.assign(state, { slug: '', etag: null, pending: false, editors: [] })
+  }
+
+  async function read(slug: string): Promise<WorkingView> {
+    const res = await authFetch(`${base(slug)}/working`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return await res.json() as WorkingView
+  }
+
+  const take = (slug: string, v: WorkingView) =>
+    Object.assign(state, { slug, etag: v.etag, pending: v.pending, editors: v.editors })
+
+  async function load(slug: string): Promise<WorkingView> {
+    state.slug = slug
+    const view = await read(slug)
+    // The page may have moved on while this was asked.
+    if (state.slug === slug) take(slug, view)
+    return view
+  }
+
+  const call = (url: string, init: RequestInit) => {
+    const headers = new Headers(init.headers ?? {})
+    if (state.etag) headers.set('X-Working-Etag', state.etag)
+    return authFetch(url, { ...init, headers })
+  }
+
+  /** A save: `authFetch` with the version, which follows the answer. */
+  const send: Send = async (input, init = {}) => {
+    const slug = state.slug
+    const res = await call(input as string, init)
+    const body = await res.clone().json().catch(() => ({})) as { etag?: string | null; code?: string }
+    // After a conflict the next save is made on the newer copy: the editor has been told.
+    if ((res.ok || body.code === 'conflict') && state.slug === slug) {
+      state.etag = body.etag ?? null
+      const view = await read(slug).catch(() => null)
+      if (view && state.slug === slug) Object.assign(state, { pending: view.pending, editors: view.editors })
+    }
+    return res
+  }
+
+  /** Publish or discard. Returns the message to show when refused, else the slug the page has now. */
+  async function finish(action: 'publish' | 'discard'): Promise<{ error: string } | { slug: string }> {
+    const slug = state.slug
+    const res = action === 'publish'
+      ? await call(`${base(slug)}/publish`, { method: 'POST' })
+      : await call(`${base(slug)}/working`, { method: 'DELETE' })
+    const body = await res.json().catch(() => ({})) as { etag?: string | null; error?: string; slug?: string }
+    if (body.etag !== undefined) state.etag = body.etag
+    if (!res.ok) return { error: body.error ?? `HTTP ${res.status}` }
+    return { slug: body.slug ?? slug }
+  }
+
+  return { state, reset, load, send, finish }
+}
+
+export type WorkingCopyHandle = ReturnType<typeof useWorkingCopy>

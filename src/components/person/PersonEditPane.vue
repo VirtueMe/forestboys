@@ -5,6 +5,7 @@
       :slug="person.slug"
       :saved="person"
       :create-mode="createMode"
+      :send="send"
       @saved="out => emit('savedScalar', out)"
       @created="onScalarCreated"
     />
@@ -16,6 +17,7 @@
       :saved="savedSections"
       :endpoint="`/api/admin/person/${encodeURIComponent(person.slug)}/sections`"
       :hide-save="createMode"
+      :send="send"
       :initial-dirty-draft="pendingDescription?.sections"
       :external-error="pendingDescription?.error ?? null"
       @saved="sections => emit('savedSections', sections)"
@@ -69,6 +71,7 @@ import type { Neo4jPerson } from '@/composables/usePersonData.ts'
 import type { KnownRank, RankOption, PersonType } from './types.ts'
 import type { RelationEntry } from '@/components/relation/RelationStrategy.ts'
 import { authFetch } from '@/composables/useAuth.ts'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 import { stashPendingDescription, type PendingDescription } from '@/composables/usePendingDescription.ts'
 
 interface ScalarSaved {
@@ -86,6 +89,8 @@ defineProps<{
   rankHistory:          RelationEntry[]
   rankOptions:          RankOption[]
   savedSections:        Section[]
+  /** Saves to the working copy, with the version the page has seen (useWorkingCopy). */
+  send:                 Send
   data:                 PersonRelationsData
   pendingExpandEvent?:  string | null
   /** When true, `person.slug === 'new'`. Ranks + Relations are hidden;

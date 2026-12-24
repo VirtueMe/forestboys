@@ -19,7 +19,8 @@
       />
       <PersonRanksPreview v-if="person.type === 'soldier'" :known="knownRank" :history="rankHistory" />
 
-      <AdminViewTabs v-model="mode" kind="person" :proposal-count="bundlesPanel.openBundles.value.length" />
+      <AdminViewTabs :key="published" v-model="mode" kind="person" :proposal-count="bundlesPanel.openBundles.value.length" />
+      <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
 
       <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
         <BundleReviewPanel
@@ -40,6 +41,7 @@
         :rank-history="rankHistory"
         :rank-options="allRanks"
         :saved-sections="savedSections"
+        :send="working.send"
         :data="relationsData"
         :pending-expand-event="pendingExpandEvent"
         :create-mode="isCreate"
@@ -70,10 +72,11 @@ import { ref, computed, watch, useTemplateRef, inject } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useLocationCache } from '../composables/useLocationCache.ts'
 import { usePersonData } from '../composables/usePersonData.ts'
-import { PersonDataKey } from '../composables/proposalDataInjection.ts'
+import { PersonDataKey, ProposalPreviewKey } from '../composables/proposalDataInjection.ts'
 import { useDetailCreateMode } from '../composables/useDetailCreateMode.ts'
 import DetailPage from '../components/DetailPage.vue'
 import AdminViewTabs from '../components/AdminViewTabs.vue'
+import WorkingCopyBar from '../components/WorkingCopyBar.vue'
 import BundleReviewPanel from '../components/BundleReviewPanel.vue'
 import { useAuth } from '../composables/useAuth.ts'
 import { useEntityBundles } from '../composables/useEntityBundles.ts'
@@ -100,10 +103,21 @@ const {
   outlines,
   relationsData,
   loadPerson, resetPerson,
+  working,
 } = inject(PersonDataKey, () => usePersonData(), true)
 
 const { isCreate, mode, pendingDescription, onCreated, clearPending } =
   useDetailCreateMode({ kind: 'person', pathPrefix: '/person' })
+
+const isProposalPreview = inject(ProposalPreviewKey, false)
+
+/** Remounts the header after a publish, which may have published a draft. */
+const published = ref(0)
+async function onWorkingDone(slug: string) {
+  published.value++
+  if (slug !== neo4jPerson.value?.slug) await router.replace({ path: `/person/${slug}`, query: route.query, hash: route.hash })
+  else await loadPerson(slug)
+}
 
 const { user } = useAuth()
 const isAdminPerson = computed(() => user.value?.role === 'admin')

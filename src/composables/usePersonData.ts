@@ -12,9 +12,11 @@
  *   const data = usePersonData()
  *   <DetailPage :load="data.loadPerson" :reset="data.resetPerson" …>
  */
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useLocationCache } from './useLocationCache.ts'
 import { readQuery } from './useNeo4j.ts'
+import { mayEdit } from './useAuth.ts'
+import { useWorkingCopy, type WorkingView } from './useWorkingCopy.ts'
 import { core, partsOf, PART } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
@@ -86,8 +88,11 @@ function rowToSection(r: SectionRow): Section {
   }
 }
 
-export function usePersonData() {
+/** `working: false` leaves the saved, unpublished edits out: a proposal preview shows the published person. */
+export function usePersonData(options: { working?: boolean } = {}) {
   const { init } = useLocationCache()
+  const working = useWorkingCopy('person')
+  const withWorking = options.working !== false
 
   const neo4jPerson   = ref<Neo4jPerson | null>(null)
   const heroImage     = ref<{ url: string; caption: string | null } | null>(null)
@@ -119,7 +124,36 @@ export function usePersonData() {
     stay:       { entries: stayEntries.value,       targets: stayTargets.value       },
   }))
 
+  /** An editor sees the person as it was last saved (#539). */
+  function lay(view: WorkingView) {
+    const p = neo4jPerson.value
+    if (!p) return
+    const to = <T>(name: string, published: T): T => name in view.props ? view.props[name].to as T : published
+    neo4jPerson.value = {
+      ...p,
+      name:       to('canonicalName', p.name),
+      secretName: to('secretName', p.secretName),
+      birthYear:  to('birthYear', p.birthYear),
+      home:       to('home', p.home),
+      type:       to('type', p.type),
+    }
+    if (view.sections) savedSections.value = view.sections
+  }
+
+  // Who is signed in may be known only after the page has loaded.
+  watch(mayEdit, async (may) => {
+    const slug = neo4jPerson.value?.slug
+    if (!may || !withWorking || !slug || slug === 'new' || working.state.slug === slug) return
+    try {
+      const view = await working.load(slug)
+      if (neo4jPerson.value?.slug === slug) lay(view)
+    } catch (e) {
+      console.error('[usePersonData] working copy', e)
+    }
+  })
+
   function resetPerson() {
+    working.reset()
     neo4jPerson.value   = null
     heroImage.value     = null
     galleryImages.value = []
@@ -158,6 +192,9 @@ export function usePersonData() {
     // source of existence — a person found in Neo4j but missing from IDB just
     // renders with fewer sections.
     await init()
+
+    // Asked alongside the rest. Without it the editor would save from the published person, so its failure shuts editing.
+    const viewP = withWorking && mayEdit() ? Promise.allSettled([working.load(slug)]) : null
 
     // The person query decides whether the page exists; the rest may fail on their own. A query that did not answer
     // says nothing about whether the person exists, so its failure is thrown on to the page (#514).
@@ -224,11 +261,17 @@ export function usePersonData() {
     allRanks.value      = part('grader', allRankS, [])
     savedSections.value = part(PART.description, sectionS, []).map(rowToSection)
     neo4jPerson.value   = personRows[0] ?? null
+    if (viewP) {
+      const [viewS] = await viewP
+      if (viewS.status === 'fulfilled') lay(viewS.value)
+      else failed.push('lagrede endringer')
+    }
 
     return failed
   }
 
   return {
+    working,
     // Refs
     neo4jPerson,
     heroImage,

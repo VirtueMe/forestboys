@@ -55,7 +55,7 @@ export async function publishableOps(env: Neo4jEnv, copy: WorkingCopy): Promise<
   if (missing.length) return { ok: false, error: 'missing', missing }
 
   const ops = await Promise.all(value.map(async (op): Promise<BundleOp> => {
-    if (op.op !== 'set-description') return op
+    if (op.op !== 'set-description' && op.op !== 'remove-description') return op
     const now = live.find(d => Number(d.order) === op.order)?.content
     if (!now || await contentSha(contentToIds(now, ix)) !== op.expectedSha) return op
     return { ...op, expectedSha: await contentSha(now) }

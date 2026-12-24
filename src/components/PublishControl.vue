@@ -96,7 +96,11 @@ async function set(next: State) {
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify({ state: next }),
     })
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({})) as { error?: string }
+      if (res.status === 409 && body.error) { error.value = body.error; return }
+      throw new Error(`HTTP ${res.status}`)
+    }
     state.value = next
     confirming.value = false
   } catch (err) {

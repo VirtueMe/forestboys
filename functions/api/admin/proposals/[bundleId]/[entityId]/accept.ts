@@ -52,10 +52,12 @@ import { refsNeededFirst } from '../../../../../../src/utils/acceptOrder.ts'
 import { actorOf, recordEvent } from '~/_lib/bundle-events.ts'
 import { refreshRow } from '~/_lib/bundle-index.ts'
 import { setRecordStatusSafe } from '~/_lib/entity-records.ts'
+import { WAITING_COPY, hasWaitingCopy } from '~/_lib/person-working.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string
   PROPOSALS:      R2Bucket
+  WORKING?:       R2Bucket
 }
 
 const BUNDLE_ID_RE = /^bundle:[a-z0-9-]+:[0-9TZ:.-]+$/
@@ -103,6 +105,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   if (unmetDeps.length) {
     return json({ kind: 'unmet-deps', pendingDeps: unmetDeps }, 409)
   }
+
+  // Saved edits that are not published would be checked against a graph this changes under them (#540).
+  if (await hasWaitingCopy(env, env.WORKING, entityId)) return json({ error: WAITING_COPY, kind: 'working-copy' }, 409)
 
   // 2b. Drift check.
   const drifted      = await checkDrift(env, entityId, payload.ops, expectedShas)
