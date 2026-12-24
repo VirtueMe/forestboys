@@ -109,6 +109,20 @@ export class S3Bucket {
     return { etag: r.headers.get('etag') ?? '', size: Number(r.headers.get('content-length') ?? 0), metadata }
   }
 
+  /** The keys under `prefix`, every page of the listing. */
+  async listKeys(prefix: string): Promise<string[]> {
+    const keys: string[] = []
+    let token: string | undefined
+    do {
+      const r = await this.call('GET', '', { 'list-type': '2', prefix, ...(token ? { 'continuation-token': token } : {}) })
+      if (!r.ok) throw new Error(`list ${prefix}: ${r.status}`)
+      const xml = await r.text()
+      keys.push(...[...xml.matchAll(/<Key>([\s\S]*?)<\/Key>/g)].map(m => m[1]))
+      token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? /<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(xml)?.[1] : undefined
+    } while (token)
+    return keys
+  }
+
   /** Delete one object. A missing object is not an error. */
   async delete(key: string): Promise<void> {
     const r = await this.call('DELETE', key)

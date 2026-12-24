@@ -17,6 +17,7 @@ import {
   STAY_KINDS, backupQuery, createQuery, fetchSanityPersonIds, fetchSanityStayPlaces, peopleQuery, placesQuery, planStays,
   removeQuery, staysQuery, type GraphStays,
 } from '../lib/stay-sync.ts'
+import { touchedCopies } from '../lib/working-copy-sync.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -58,6 +59,8 @@ async function main() {
     mkdirSync(OUT, { recursive: true })
     writeFileSync(resolve(OUT, 'stay-sync-plan.json'), JSON.stringify({ generatedAt: new Date().toISOString(), plans }, null, 2) + '\n')
 
+    const copies = await touchedCopies(driver, { people: plans.flatMap(p => [...p.plan.create, ...p.plan.remove].map(s => s.personId)) }, write)
+
     if (!write) { console.log('\n(dry run — pass --write to apply)'); return }
     if (!plans.some(p => p.plan.create.length || p.plan.remove.length)) { console.log('\nNothing to write.'); return }
 
@@ -83,6 +86,7 @@ async function main() {
         if (plan.remove.length) await run(removeQuery(label), { ids: plan.remove.map(s => s.id) }, plan.remove.length, 'remove')
         console.log(`${label}: ${plan.create.length} linked, ${plan.remove.length} removed`)
       }
+      await copies.drop()
       await ws.run(`MERGE (s:SyncState {source: 'sanity', type: 'stay'}) SET s.at = datetime()`)
     } finally { await ws.close() }
   } finally {

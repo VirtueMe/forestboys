@@ -1,0 +1,68 @@
+/**
+ * Which working copies a sync drops (#541), against the local Neo4j, with a store in memory for R2. Opt in with
+ * `npm run test:neo4j`; touches only nodes whose slug starts with `zz-test-`.
+ */
+import neo4j, { type Driver } from 'neo4j-driver'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { touchedCopies, type CopyStore } from './working-copy-sync.ts'
+import { workingKey } from '../../src/utils/workingCopy.ts'
+
+const E = (globalThis as unknown as { process: { env: Record<string, string | undefined>; exitCode?: number } }).process.env
+const ENABLED = E.NEO4J_TEST === '1'
+const P = `zz-test-${Math.random().toString(36).slice(2, 8)}-`
+
+describe.skipIf(!ENABLED)('the working copies a sync drops', () => {
+  let driver: Driver
+  const held = new Set<string>()
+  const store: CopyStore = {
+    listKeys: prefix => Promise.resolve([...held].filter(k => k.startsWith(prefix))),
+    delete: key => { held.delete(key); return Promise.resolve() },
+  }
+  const run = async (cypher: string) => {
+    const s = driver.session()
+    try { await s.run(cypher, { p: P }) } finally { await s.close() }
+  }
+  const touched = (t: Parameters<typeof touchedCopies>[1], write = true) => touchedCopies(driver, t, write, () => store)
+
+  beforeAll(async () => {
+    const uri = E.NEO4J_URI ?? ''
+    if (!/\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(uri)) throw new Error(`NEO4J_URI points at ${uri}: this test only runs against localhost`)
+    driver = neo4j.driver(uri, neo4j.auth.basic(E.NEO4J_USERNAME ?? '', E.NEO4J_PASSWORD ?? ''))
+    await run(`CREATE (a:Person {slug: $p + 'a', id: $p + 'a', sanityId: $p + 'sa'}), (b:Person {slug: $p + 'b', id: $p + 'b', sanityId: $p + 'sb'}),
+               (u:Unit {slug: $p + 'u', sanityId: $p + 'su'}), (b)-[:MEMBER_OF]->(u)`)
+  })
+  afterAll(async () => {
+    await run(`MATCH (n) WHERE n.slug STARTS WITH $p DETACH DELETE n`)
+    await driver.close()
+  })
+  beforeEach(() => {
+    held.clear()
+    for (const id of ['a', 'b']) held.add(workingKey('person', P + id))
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+  })
+
+  it('drops the copy of a person written to, after the write, and leaves the rest', async () => {
+    const copies = await touched({ people: [`${P}sa`] })
+    expect(copies.slugs).toEqual([`${P}a`])
+    expect(held.size).toBe(2)
+    await copies.drop()
+    expect([...held]).toEqual([workingKey('person', `${P}b`)])
+  })
+
+  it('takes the people who lose a link to something removed', async () => {
+    const copies = await touched({ removed: [{ label: 'Unit', ids: [`${P}su`] }] })
+    expect(copies.slugs).toEqual([`${P}b`])
+  })
+
+  it('lists on a dry run, and deletes nothing', async () => {
+    const copies = await touched({ people: [`${P}sa`, `${P}sb`] }, false)
+    await copies.drop()
+    expect([copies.slugs.length, held.size]).toEqual([2, 2])
+  })
+
+  it('a run that changes nobody does not ask the store', async () => {
+    const listKeys = vi.fn(store.listKeys)
+    expect((await touchedCopies(driver, { people: [], removed: [{ label: 'Unit', ids: [] }] }, true, () => ({ ...store, listKeys }))).slugs).toEqual([])
+    expect(listKeys).not.toHaveBeenCalled()
+  })
+})

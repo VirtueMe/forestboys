@@ -106,3 +106,18 @@ describe('S3Bucket manifest store', () => {
     })
   })
 })
+
+describe('S3Bucket listKeys', () => {
+  it('follows the listing to its last page', async () => {
+    const pages = [
+      '<r><Contents><Key>working/person/a.json</Key></Contents><IsTruncated>true</IsTruncated><NextContinuationToken>t</NextContinuationToken></r>',
+      '<r><Contents><Key>working/person/b.json</Key></Contents><IsTruncated>false</IsTruncated></r>',
+    ]
+    const urls: string[] = []
+    const s3 = new S3Bucket({ accountId: 'acc', accessKeyId: 'k', secretAccessKey: 's', bucket: 'w' },
+      url => { urls.push(url); return Promise.resolve(new Response(pages[urls.length - 1])) })
+    expect(await s3.listKeys('working/person/')).toEqual(['working/person/a.json', 'working/person/b.json'])
+    expect(urls[1]).toContain('continuation-token=t')
+  })
+})
+

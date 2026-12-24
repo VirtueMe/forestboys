@@ -43,6 +43,7 @@ import { PERSON_RENAME_ALIASES, DROP_DANGLING_ALIASES, dropShadowedAliases } fro
 import { isSanityImage } from '../lib/sanity-image.ts'
 import { tombstonedIds } from '../lib/tombstones.ts'
 import { removeDeleted } from '../lib/removed-sync.ts'
+import { touchedCopies } from '../lib/working-copy-sync.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -316,6 +317,12 @@ async function main() {
     }, null, 2) + '\n')
     console.log(`Plan: ${OUT}`)
 
+    // A stamp alone changes nothing an editor could have edited.
+    const copies = await touchedCopies(driver, {
+      people: changed.filter(p => p.summary.length).map(p => p.sanityId),
+      removed: [{ label: 'Person', ids: deleted.map(g => g.sanityId) }],
+    }, write)
+
     if (!write) { console.log('\n(dry run — pass --write to apply)'); return }
     if (errors.length) {
       console.error('\nRefusing to write: there are errors.')
@@ -364,6 +371,7 @@ async function main() {
       await ws.run(`
         MERGE (s:SyncState {source: 'sanity', type: 'person'})
         SET s.importedUpTo = $newest, s.at = datetime()`, { newest })
+      await copies.drop()
       console.log(`\nApplied ${done} people. SyncState person.importedUpTo = ${newest}`)
     } catch (e) {
       console.error(`\nStopped after ${done} people:`, e)
