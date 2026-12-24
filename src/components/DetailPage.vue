@@ -113,6 +113,19 @@ async function run(slug: string) {
   }
 }
 
+/** Read the entity again after it has changed on the server, keeping the page up: what fails to load is said as on a first load. */
+async function refresh() {
+  const mine = ++current
+  try {
+    const parts = await props.load(detailSlug.value)
+    if (mine === current) failedParts.value = parts ?? []
+  } catch (err) {
+    console.error('[DetailPage]', err)
+    if (mine === current) loadError.value = errorText(err)
+  }
+}
+defineExpose({ refresh })
+
 function retry() {
   if (mayLeave(registry)) void run(detailSlug.value)
 }

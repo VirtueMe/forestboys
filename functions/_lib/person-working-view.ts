@@ -179,6 +179,11 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, person: Person) 
     })
   }
 
+  // Publishing makes a ranked person a soldier (person-working.ts): shown now, and undone with the rank.
+  const ranked = edges.find(o => o.type === 'RANK' && o.op === 'add-edge')
+  const soldier = !!ranked && !props.type && person.props.type_sourceRef !== 'admin-edit' && person.props.type !== 'soldier'
+  if (soldier) changes.push({ key: 'rank', by: stamped(ranked).by, at: 'field', target: 'type', action: 'change', label: 'Type', published: asText(person.props.type) })
+
   return {
     etag,
     // A draft has no published version to differ from.
@@ -186,7 +191,7 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, person: Person) 
     pending: hasChanges(copy),
     editors: copy.editors,
     stamps: copy.stamps ?? {},
-    props,
+    props: soldier ? { ...props, type: { from: person.props.type ?? null, to: 'soldier' } } : props,
     sections: described ? sourced([...byOrder.values()]) : null,
     links,
     notes,

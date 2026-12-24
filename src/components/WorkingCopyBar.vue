@@ -1,10 +1,10 @@
 <template>
-  <div v-if="working.state.pending" class="working" data-testid="working-bar">
-    <p class="working-text">
+  <div v-if="working.state.pending || error" class="working" data-testid="working-bar">
+    <p v-if="working.state.pending" class="working-text">
       Lagrede endringer som ikke er publisert.
       <span v-if="latest" class="working-by">Sist lagret av {{ latest.name }}, {{ when(latest.at) }}.</span>
     </p>
-    <div class="working-actions">
+    <div v-if="working.state.pending" class="working-actions">
       <template v-if="confirming">
         <span class="working-by">Forkaste alle endringene?</span>
         <button type="button" class="working-btn" @click="confirming = false">Avbryt</button>
@@ -55,8 +55,10 @@ async function run(action: 'publish' | 'discard') {
   busy.value = true
   try {
     const out = await props.working.finish(action)
-    if ('error' in out) error.value = out.error
-    else emit('done', out.slug)
+    if ('error' in out) {
+      error.value = out.error
+      if (out.moved) emit('done', props.working.state.slug)
+    } else emit('done', out.slug)
   } catch (e) {
     error.value = (e as Error).message
   } finally {

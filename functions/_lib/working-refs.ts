@@ -53,8 +53,11 @@ export async function publishableOps(env: Neo4jEnv, copy: WorkingCopy): Promise<
   // Stored in id form: a note's live content is read by the slugs, so those are found first.
   const first = await loadPageIndex(env, referredKeys(copy.ops))
   const notes = new Map<BundleOp, NoteSection[]>()
-  for (const [i, op] of toSlugs(copy.ops, first).value.entries()) {
-    if (op.op === 'set-note') notes.set(copy.ops[i], await readNote(env, self.slug, op.note, op.target))
+  // One at a time: a removal of a gone page's link translates to nothing, and the rest must keep their own beside them.
+  for (const held of copy.ops) {
+    for (const op of toSlugs([held], first).value) {
+      if (op.op === 'set-note') notes.set(held, await readNote(env, self.slug, op.note, op.target))
+    }
   }
   const contents = [...live.flatMap(d => d.content ? [d.content] : []), ...[...notes.values()].flat().map(s => s.content)]
   const ix = await loadPageIndex(env, referredKeys(copy.ops, contents))

@@ -26,6 +26,9 @@ export interface WorkingView {
 
 export type Send = typeof authFetch
 
+/** `moved`: someone else has saved, so the page has to be read again. */
+export interface Refused { error: string; moved: boolean }
+
 /** The address the page would get by publishing; null when the copy does not rename it. */
 const newSlugOf = (v: WorkingView): string | null => {
   const to = v.props.slug?.to
@@ -80,24 +83,34 @@ export function useWorkingCopy(kind: 'person') {
     return res
   }
 
-  /** Undo one change. Returns the message to show when refused. */
-  async function undo(key: string): Promise<string | null> {
-    const res = await call(`${base(state.slug)}/working?change=${encodeURIComponent(key)}`, { method: 'DELETE' })
-    const body = await res.json().catch(() => ({})) as { etag?: string | null; error?: string }
+  /** Publish, discard and undo act on the whole of what is on the page, so a refusal says to look again first. */
+  async function refusal(res: Response): Promise<Refused | { etag?: string | null; slug?: string }> {
+    const body = await res.json().catch(() => ({})) as {
+      etag?: string | null; error?: string; slug?: string; code?: string; publishing?: boolean; editors?: Editor[]
+    }
     if (body.etag !== undefined) state.etag = body.etag
-    return res.ok ? null : body.error ?? `HTTP ${res.status}`
+    if (res.ok) return body
+    const moved = body.code === 'conflict'
+    const error = moved && !body.publishing
+      ? `${body.editors?.at(-1)?.name ?? 'Noen andre'} har lagret i mellomtiden. Siden viser nå det nyeste: se gjennom endringene og prøv igjen.`
+      : body.error ?? `HTTP ${res.status}`
+    return { error, moved }
   }
 
-  /** Publish or discard. Returns the message to show when refused, else the slug the page has now. */
-  async function finish(action: 'publish' | 'discard'): Promise<{ error: string } | { slug: string }> {
+  /** Undo one change. */
+  async function undo(key: string): Promise<Refused | null> {
+    const out = await refusal(await call(`${base(state.slug)}/working?change=${encodeURIComponent(key)}`, { method: 'DELETE' }))
+    return 'error' in out ? out : null
+  }
+
+  /** Publish or discard. Returns why it was refused, else the slug the page has now. */
+  async function finish(action: 'publish' | 'discard'): Promise<Refused | { slug: string }> {
     const slug = state.slug
     const res = action === 'publish'
       ? await call(`${base(slug)}/publish`, { method: 'POST' })
       : await call(`${base(slug)}/working`, { method: 'DELETE' })
-    const body = await res.json().catch(() => ({})) as { etag?: string | null; error?: string; slug?: string }
-    if (body.etag !== undefined) state.etag = body.etag
-    if (!res.ok) return { error: body.error ?? `HTTP ${res.status}` }
-    return { slug: body.slug ?? slug }
+    const out = await refusal(res)
+    return 'error' in out ? out : { slug: out.slug ?? slug }
   }
 
   return { state, reset, load, send, finish, undo }

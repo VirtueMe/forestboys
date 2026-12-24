@@ -6,6 +6,7 @@
       ref="slugField"
       v-model="draft"
       :saved="current"
+      :own="slug"
       :query="`slug.${kind}`"
       taken-message="Slug finnes allerede."
     />
@@ -124,6 +125,8 @@ async function post<T>(action: 'rename-preview' | 'rename'): Promise<T | null> {
 /** Nothing is written by the question. */
 async function ask() {
   if (unsaved()) return
+  // Back to the published address: nothing changes by it, so there is nothing to ask about.
+  if (draft.value.trim() === props.slug) return void await rename()
   const preview = await post<RenamePreview>('rename-preview')
   if (!preview) return
   plan.value = preview

@@ -34,6 +34,8 @@ const props = defineProps<{
   modelValue:   string
   /** The slug the page has now. */
   saved:        string
+  /** The slug the page is published under, where that is not `saved`: it is the page's own too. */
+  own?:         string
   /** The named slug check of this kind of page, e.g. `slug.event`; it holds the labels and the route. */
   query:        string
   takenMessage: string
@@ -51,13 +53,13 @@ watch(() => props.modelValue, (s) => {
   takenByAlias.value = false
   checking.value = false
   if (timer) clearTimeout(timer)
-  if (s === props.saved) return       // unchanged — nothing to check
+  if (s === props.saved || s === props.own) return       // unchanged, or its own — nothing to check
   if (!SLUG_RE.test(s) || s === 'new') return
   checking.value = true
   timer = setTimeout(async () => {
     try {
       // A live page, or the old address of another page (#96): either way the slug is taken.
-      const rows = await readQuery<{ slug: string; alias: boolean }>(props.query, { slug: s, own: props.saved || null })
+      const rows = await readQuery<{ slug: string; alias: boolean }>(props.query, { slug: s, own: (props.own ?? props.saved) || null })
       if (props.modelValue === s) {
         taken.value        = rows.length > 0
         takenByAlias.value = rows.some(r => r.alias)
