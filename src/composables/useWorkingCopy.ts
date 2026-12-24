@@ -6,7 +6,7 @@ import { reactive } from 'vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { KnownRank } from '@/components/person/types.ts'
-import type { LinkChange, NoteChange } from '@/utils/relationChanges.ts'
+import type { Change, LinkChange, NoteChange } from '@/utils/relationChanges.ts'
 import type { Editor } from '@/utils/workingCopy.ts'
 
 /** What `GET /api/admin/person/:slug/working` answers. */
@@ -21,16 +21,17 @@ export interface WorkingView {
   notes:    NoteChange<Section>[]
   /** The rank the person would be known by; null when the copy does not touch it. */
   knownRank: KnownRank | null
+  changes:  Change[]
 }
 
 export type Send = typeof authFetch
 
 export function useWorkingCopy(kind: 'person') {
-  const state = reactive({ slug: '', etag: null as string | null, pending: false, editors: [] as Editor[] })
+  const state = reactive({ slug: '', etag: null as string | null, pending: false, editors: [] as Editor[], changes: [] as Change[] })
   const base = (slug: string) => `/api/admin/${kind}/${encodeURIComponent(slug)}`
 
   function reset() {
-    Object.assign(state, { slug: '', etag: null, pending: false, editors: [] })
+    Object.assign(state, { slug: '', etag: null, pending: false, editors: [], changes: [] })
   }
 
   async function read(slug: string): Promise<WorkingView> {
@@ -40,7 +41,7 @@ export function useWorkingCopy(kind: 'person') {
   }
 
   const take = (slug: string, v: WorkingView) =>
-    Object.assign(state, { slug, etag: v.etag, pending: v.pending, editors: v.editors })
+    Object.assign(state, { slug, etag: v.etag, pending: v.pending, editors: v.editors, changes: v.changes ?? [] })
 
   async function load(slug: string): Promise<WorkingView> {
     state.slug = slug
@@ -67,9 +68,17 @@ export function useWorkingCopy(kind: 'person') {
     if ((res.ok || body.code === 'conflict') && state.slug === slug) {
       state.etag = body.etag ?? null
       const view = await read(slug).catch(() => null)
-      if (view && state.slug === slug) Object.assign(state, { pending: view.pending, editors: view.editors })
+      if (view && state.slug === slug) Object.assign(state, { pending: view.pending, editors: view.editors, changes: view.changes ?? [] })
     }
     return res
+  }
+
+  /** Undo one change. Returns the message to show when refused. */
+  async function undo(key: string): Promise<string | null> {
+    const res = await call(`${base(state.slug)}/working?change=${encodeURIComponent(key)}`, { method: 'DELETE' })
+    const body = await res.json().catch(() => ({})) as { etag?: string | null; error?: string }
+    if (body.etag !== undefined) state.etag = body.etag
+    return res.ok ? null : body.error ?? `HTTP ${res.status}`
   }
 
   /** Publish or discard. Returns the message to show when refused, else the slug the page has now. */
@@ -84,7 +93,7 @@ export function useWorkingCopy(kind: 'person') {
     return { slug: body.slug ?? slug }
   }
 
-  return { state, reset, load, send, finish }
+  return { state, reset, load, send, finish, undo }
 }
 
 export type WorkingCopyHandle = ReturnType<typeof useWorkingCopy>

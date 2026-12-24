@@ -1,6 +1,7 @@
 <template>
   <section class="edit-section">
     <h2 class="edit-section-heading">{{ label }}</h2>
+    <ChangeMarks at="description" named />
     <SectionsEditor ref="sectionsEditor" :sections="draft" />
   </section>
 
@@ -69,6 +70,7 @@
 import { ref, computed, watch } from 'vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import { useSaveSection, throwingSave } from '@/composables/useSaveRegistry.ts'
+import ChangeMarks from '@/components/ChangeMarks.vue'
 import SectionsEditor, { type Section } from '@/components/SectionsEditor.vue'
 import {
   checkContents, fixContents, HEADINGS_REFUSED, headingMessage, setContentHeading, type ContentHeadingProblem,

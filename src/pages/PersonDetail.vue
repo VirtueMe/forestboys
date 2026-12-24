@@ -73,6 +73,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useLocationCache } from '../composables/useLocationCache.ts'
 import { usePersonData } from '../composables/usePersonData.ts'
 import { PersonDataKey, ProposalPreviewKey } from '../composables/proposalDataInjection.ts'
+import { provideChangeMarks } from '../composables/useChangeMarks.ts'
 import { useDetailCreateMode } from '../composables/useDetailCreateMode.ts'
 import DetailPage from '../components/DetailPage.vue'
 import AdminViewTabs from '../components/AdminViewTabs.vue'
@@ -118,6 +119,15 @@ async function onWorkingDone(slug: string) {
   if (slug !== neo4jPerson.value?.slug) await router.replace({ path: `/person/${slug}`, query: route.query, hash: route.hash })
   else await loadPerson(slug)
 }
+
+provideChangeMarks({
+  changes: () => isProposalPreview ? [] : working.state.changes,
+  async undo(key) {
+    const refused = await working.undo(key)
+    if (!refused && neo4jPerson.value) await loadPerson(neo4jPerson.value.slug)
+    return refused
+  },
+})
 
 const { user } = useAuth()
 const isAdminPerson = computed(() => user.value?.role === 'admin')
