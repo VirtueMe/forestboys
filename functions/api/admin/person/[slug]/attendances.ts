@@ -1,5 +1,5 @@
 /**
- * PATCH /api/admin/person/:slug/attendances — replace ATTENDED edges on a Person.
+ * PATCH /api/admin/person/:slug/attendances — save to the working copy (#539) the person's ATTENDED edges on a Person.
  *
  * Body: { attendances: [{ unitSlug, startDate?, endDate? }] }
  *
@@ -12,12 +12,15 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { saveRelations } from '~/_lib/person-working-relations.ts'
+import { onPerson, seenEtag } from '~/_lib/working-request.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { saveEdgeSet } from '~/_lib/edge-set.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING:        R2Bucket
 }
 
 interface AttendanceInput {
@@ -55,26 +58,14 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     }
   }
 
-  try {
-    const res = await saveEdgeSet(env, {
-      actor: actorOf(guard), via: 'editor',
-      anchor: { label: 'Person', slug }, rel: 'ATTENDED', direction: 'out', targetLabel: 'Unit',
-      targetWhere: `t.type = 'course'`,
-      items: attendances.map(a => ({
-        slug:  a.unitSlug,
-        props: {
-          startDate: typeof a.startDate === 'string' ? a.startDate : null,
-          endDate:   typeof a.endDate   === 'string' ? a.endDate   : null,
-          passed:    typeof a.passed    === 'boolean' ? a.passed    : null,
-        },
-      })),
-    })
-    if (res === 'missing') return json({ error: 'Finnes ikke: person ' + slug }, 404)
-
-    return json({ ok: true, count: attendances.length })
-  } catch (e) {
-    return json({ error: (e as Error).message }, 502)
-  }
+  return onPerson(env, slug, async (person) => {
+    const out = await saveRelations(env, env.WORKING, person, seenEtag(request), actorOf(guard), 'attendances',
+      attendances.map(a => ({
+        label: 'Unit', slug: a.unitSlug,
+        props: { startDate: a.startDate ?? null, endDate: a.endDate ?? null, passed: a.passed ?? null },
+      })))
+    return 'error' in out ? out : { count: attendances.length, etag: out.etag }
+  })
 }
 
 function json(data: unknown, status = 200): Response {

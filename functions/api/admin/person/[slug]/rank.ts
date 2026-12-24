@@ -1,10 +1,10 @@
 /**
- * PATCH /api/admin/person/:slug/rank — set the rank the person is known by
+ * PATCH /api/admin/person/:slug/rank — save the rank the person is known by to the working copy (#539)
  * (docs/PERSON-RANKS.md R1): exactly one `(Person)-[:RANK]->(Rank)`.
  *
  * Body: { rankSlug }
  *
- * An editor save is `verified` with sourceRef 'admin-edit'; the Sanity sync
+ * Published, it is `verified` with sourceRef 'admin-edit'; the Sanity sync
  * only updates a RANK whose sourceRef is still the migration's, so this
  * takes precedence over later name changes in Sanity (they go to review).
  * A known rank makes the person a soldier, unless the type was chosen in
@@ -12,11 +12,15 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { saveRelations } from '~/_lib/person-working-relations.ts'
+import { onPerson, seenEtag } from '~/_lib/working-request.ts'
+import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING:        R2Bucket
 }
 
 export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params }) => {
@@ -27,28 +31,13 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   const body = await request.json<{ rankSlug?: unknown }>().catch(() => null)
   if (!body || typeof body.rankSlug !== 'string' || !body.rankSlug) return json({ error: 'Bad rankSlug' }, 400)
 
-  try {
-    const res = await updateEntity(env, {
-      labels: ['Person'], slug, actor: actorOf(guard), via: 'editor', summary: ['rank'],
-      extra: [{
-        statement: `
-          MATCH (p:Person {slug: $slug})
-          MATCH (rk:Rank {slug: $rankSlug})
-          OPTIONAL MATCH (p)-[old:RANK]->()
-          DELETE old
-          WITH DISTINCT p, rk
-          CREATE (p)-[:RANK {state: 'verified', sourceRef: 'admin-edit'}]->(rk)
-          SET p.type = CASE WHEN p.type_sourceRef = 'admin-edit' THEN p.type ELSE 'soldier' END
-          RETURN count(rk) AS n`,
-        guard: true,
-        parameters: { slug, rankSlug: body.rankSlug },
-      }],
-    })
-    if (res === 'missing') return json({ error: `Finnes ikke: person ${slug} eller grad ${body.rankSlug}` }, 404)
-    return json({ ok: true })
-  } catch (e) {
-    return json({ error: (e as Error).message }, 502)
-  }
+  const rankSlug = body.rankSlug
+  return onPerson(env, slug, async (person) => {
+    const [rank] = await runCypher(env, `MATCH (rk:Rank {slug: $rankSlug}) RETURN rk.slug AS slug`, { rankSlug }, 'Read')
+    if (!rank) return json({ error: `Finnes ikke: grad ${rankSlug}` }, 404)
+    const out = await saveRelations(env, env.WORKING, person, seenEtag(request), actorOf(guard), 'rank', [{ label: 'Rank', slug: rankSlug }])
+    return 'error' in out ? out : { etag: out.etag }
+  })
 }
 
 function json(data: unknown, status = 200): Response {

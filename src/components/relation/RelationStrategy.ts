@@ -8,6 +8,7 @@
  */
 
 import type { Section } from '@/components/SectionsEditor.vue'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 
 export interface RelationTarget {
   slug: string
@@ -67,8 +68,9 @@ export interface RelationEntry {
 export interface RelationStrategy {
   fetchTargets(): Promise<RelationTarget[]>
   fetchEntries(parentSlug: string): Promise<RelationEntry[]>
-  saveEntries(parentSlug: string, entries: RelationEntry[]): Promise<void>
+  /** `send` is how the page saves: the person page's goes to its working copy (#539). */
+  saveEntries(parentSlug: string, entries: RelationEntry[], send?: Send): Promise<void>
   /** `noteKey` is the entry's edgeId when the strategy uses edge ids, else its targetSlug. */
-  saveNote(parentSlug: string, noteKey: string, sections: Section[]): Promise<void>
+  saveNote(parentSlug: string, noteKey: string, sections: Section[], send?: Send): Promise<void>
   targetRoute(entry: RelationEntry): string
 }

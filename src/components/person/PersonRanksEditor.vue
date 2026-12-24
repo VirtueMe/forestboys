@@ -25,7 +25,7 @@
   </footer>
   <div v-if="error && !inRow" class="edit-save-error">{{ error }}</div>
 
-  <PersonRankHistoryEditor :slug="slug" :entries="history" :targets="historyTargets" />
+  <PersonRankHistoryEditor :send="send" :slug="slug" :entries="history" :targets="historyTargets" />
 </template>
 
 <script setup lang="ts">
@@ -45,7 +45,7 @@ import PersonRankHistoryEditor from './PersonRankHistoryEditor.vue'
 import { latestOpen } from '@/components/relation/rankStrategies.ts'
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
 import type { KnownRank, RankOption } from './types.ts'
-import { authFetch } from '@/composables/useAuth.ts'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 import { useSaveSection, throwingSave } from '@/composables/useSaveRegistry.ts'
 
 const props = defineProps<{
@@ -54,6 +54,7 @@ const props = defineProps<{
   options: RankOption[]
   /** HELD_RANK entries — mutated in place by the history editor. */
   history: RelationEntry[]
+  send:    Send
 }>()
 
 const emit = defineEmits<{ saved: [rank: KnownRank] }>()
@@ -84,7 +85,7 @@ async function save() {
   saving.value = true
   error.value  = null
   try {
-    const res = await authFetch(`/api/admin/person/${encodeURIComponent(props.slug)}/rank`, {
+    const res = await props.send(`/api/admin/person/${encodeURIComponent(props.slug)}/rank`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify({ rankSlug: opt.slug }),

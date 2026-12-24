@@ -17,6 +17,10 @@ const rank       = await import('./[slug]/rank.ts')
 const ranks      = await import('./[slug]/ranks.ts')
 const membership = await import('./[slug]/membership-note/[unitSlug].ts')
 const operation  = await import('./[slug]/operation-note/[operationSlug].ts')
+const memberships = await import('./[slug]/memberships.ts')
+const operations  = await import('./[slug]/operations.ts')
+const stays       = await import('./[slug]/stays.ts')
+const stayNote    = await import('../stay-note/[stayId].ts')
 
 const E = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
 const ENABLED = E.NEO4J_TEST === '1'
@@ -30,9 +34,9 @@ const q = <T = Record<string, unknown>>(c: string, p: Record<string, unknown> = 
 
 const WORKING = memoryR2()
 type Handler = (c: never) => Promise<Response>
-const call = async (handler: unknown, method: string, params: Record<string, string>, body: unknown, etag?: string | null) => {
+const call = async (handler: unknown, method: string, params: Record<string, string>, body: unknown, etag?: string | null, person?: string) => {
   const res = await (handler as Handler)({
-    request: new Request('https://x.example/', { method, body: method === 'GET' ? undefined : JSON.stringify(body), headers: etag ? { 'X-Working-Etag': etag } : {} }),
+    request: new Request('https://x.example/', { method, body: method === 'GET' ? undefined : JSON.stringify(body), headers: { ...(etag ? { 'X-Working-Etag': etag } : {}), ...(person ? { 'X-Working-Person': person } : {}) } }),
     env: { SESSION_SECRET: 's', WORKING, ...env }, params, waitUntil: () => {},
   } as never)
   return { status: res.status, body: await res.json<Record<string, unknown>>() }
@@ -53,7 +57,9 @@ describe.skipIf(!ENABLED)('the person editor writes through the entity facade, a
     const host = env.NEO4J_URI.replace(/^[a-z0-9+.-]+:\/\//, '').replace(/[:/].*$/, '')
     if (!/^(localhost|127\.0\.0\.1|::1)$/.test(host)) throw new Error(`NEO4J_URI points at ${host}: this test only runs against localhost`)
     await cleanup()
-    await q(`CREATE (:Unit {slug: $u, state: 'published'}), (:Operation {slug: $o, state: 'published'}), (:Rank {slug: $r})`, { u: unit, o: `${P}op`, r: `${P}rank` })
+    await q(`CREATE (:Unit {slug: $u, id: $u, canonicalName: 'Enhet', state: 'published'}), (:Operation {slug: $o, id: $o, codeName: 'Op', state: 'published'}),
+                    (:Location {slug: $l, id: $l, title: 'Sted', state: 'published'}), (:Rank {slug: $r, id: $r, canonicalName: 'Fenrik', tier: 3})`,
+      { u: unit, o: `${P}op`, r: `${P}rank`, l: `${P}place` })
   })
   afterAll(cleanup)
 
@@ -127,38 +133,72 @@ describe.skipIf(!ENABLED)('the person editor writes through the entity facade, a
     expect((await inGraph()).home).toBe('Sync')
   })
 
-  it('the notes: written, replaced and cleared, each logged as an edit of the person', async () => {
-    const put = (n: number) => call(membership.onRequestPatch, 'PATCH', { slug, unitSlug: unit }, { sections: Array.from({ length: n }, (_, i) => ({ order: i + 1, content: '[]' })) })
-    expect((await put(2)).body).toMatchObject({ ok: true, count: 2 })
-    expect((await put(1)).body).toMatchObject({ ok: true, count: 1 })
-    const note = () => q<{ n: number }>(`MATCH (:Person {slug: $s})-[:HAS_MEMBERSHIP_NOTE]->(d)-[:ABOUT_UNIT]->(:Unit {slug: $u}) RETURN count(d) AS n`, { s: slug, u: unit })
-    expect(Number((await note())[0].n)).toBe(1)
-    expect((await put(0)).body).toMatchObject({ ok: true, count: 0 })
-    expect(Number((await note())[0].n)).toBe(0)
-    expect((await changes(slug)).pop()).toMatchObject({ action: 'edited', summary: ['note:HAS_MEMBERSHIP_NOTE'] })
-    expect((await call(operation.onRequestPatch, 'PATCH', { slug: `${P}nobody`, operationSlug: `${P}op` }, { sections: [] })).status).toBe(404)
+  const send = async (handler: unknown, params: Record<string, string>, body: unknown) =>
+    call(handler, 'PATCH', params, body, await etag(), slug)
+  const publishIt = async () => call(publish.onRequestPost, 'POST', { slug }, {}, await etag())
+  const count = (cypher: string) => q<{ n: number }>(cypher, { s: slug, u: unit }).then(r => Number(r[0].n))
+  const MEMBER = `MATCH (:Person {slug: $s})-[r:MEMBER_OF]->(:Unit {slug: $u}) RETURN count(r) AS n`
+  const NOTES = `MATCH (:Person {slug: $s})-[:HAS_MEMBERSHIP_NOTE]->(d)-[:ABOUT_UNIT]->(:Unit {slug: $u}) RETURN count(d) AS n`
+  const note = (n: number) => ({ sections: Array.from({ length: n }, (_, i) => ({ order: i + 1, content: BLOCKS('notat') })) })
 
-    // A target that is not there: 404, the old note stays and nothing is logged.
-    expect((await put(1)).status).toBe(200)
-    const logged = (await changes(slug)).length
-    const toGone = await call(membership.onRequestPatch, 'PATCH', { slug, unitSlug: `${P}no-unit` }, { sections: [{ order: 1, content: '[]' }] })
-    expect(toGone.status).toBe(404)
-    expect(await changes(slug)).toHaveLength(logged)
-    expect(Number((await note())[0].n)).toBe(1)
+  it('links and their notes wait in the copy, are shown by name, and are written by publishing', async () => {
+    expect((await send(memberships.onRequestPatch, { slug }, { memberships: [{ unitSlug: unit, role: null, startDate: '1943' }] })).body).toMatchObject({ ok: true, count: 1 })
+    expect((await send(operations.onRequestPatch, { slug }, { operations: [{ operationSlug: `${P}op` }] })).status).toBe(200)
+    expect((await send(membership.onRequestPatch, { slug, unitSlug: unit }, note(1))).body).toMatchObject({ ok: true, count: 1 })
+    expect([await count(MEMBER), await count(NOTES)]).toEqual([0, 0])
+
+    const seen = await view()
+    expect(seen.links).toMatchObject([
+      { list: 'memberships', action: 'add', targetSlug: unit, targetName: 'Enhet', fields: { startDate: '1943' } },
+      { list: 'operations', action: 'add', targetSlug: `${P}op`, targetName: 'Op' },
+    ])
+    expect(seen.notes).toMatchObject([{ list: 'memberships', key: unit }])
+
+    expect((await publishIt()).body).toMatchObject({ ok: true })
+    expect([await count(MEMBER), await count(NOTES)]).toEqual([1, 1])
+    expect(await view()).toMatchObject({ pending: false, links: [], notes: [] })
   })
 
-  it('the known rank and the rank history: a missing rank is a 404, a good one is one logged edit', async () => {
-    const before = (await changes(slug)).length
-    expect((await call(rank.onRequestPatch, 'PATCH', { slug }, { rankSlug: `${P}norank` })).status).toBe(404)
-    expect(await changes(slug)).toHaveLength(before)
-    expect((await call(rank.onRequestPatch, 'PATCH', { slug }, { rankSlug: `${P}rank` })).body).toEqual({ ok: true })
-    expect(await changes(slug)).toHaveLength(before + 1)
-    const [t] = await q<{ type: string }>(`MATCH (p:Person {slug: $s})-[:RANK]->(:Rank) RETURN p.type AS type`, { s: slug })
-    expect(t.type).toBe('soldier')
+  it('a link saved as published is no change, and one taken off is removed with its note by publishing', async () => {
+    await send(memberships.onRequestPatch, { slug }, { memberships: [{ unitSlug: unit, role: null, startDate: '1943' }] })
+    await send(membership.onRequestPatch, { slug, unitSlug: unit }, note(1))
+    expect(await view()).toMatchObject({ pending: false })
 
-    const res = await call(ranks.onRequestPatch, 'PATCH', { slug }, { ranks: [{ rankSlug: `${P}rank`, from: '1944' }] })
-    expect(res.status).toBe(200)
-    expect((await changes(slug)).pop()).toMatchObject({ summary: ['ranks'] })
-    expect((await call(ranks.onRequestPatch, 'PATCH', { slug: `${P}nobody` }, { ranks: [] })).status).toBe(404)
+    await send(memberships.onRequestPatch, { slug }, { memberships: [] })
+    await send(membership.onRequestPatch, { slug, unitSlug: unit }, note(0))
+    expect((await view()).links).toMatchObject([{ list: 'memberships', action: 'remove', targetSlug: unit }])
+    expect(await count(MEMBER)).toBe(1)
+    expect((await publishIt()).body).toMatchObject({ ok: true })
+    expect([await count(MEMBER), await count(NOTES)]).toEqual([0, 0])
+  })
+
+  it('a stay keeps its id from the copy into the graph, with the note written on it', async () => {
+    const [id] = (await send(stays.onRequestPatch, { slug }, { stays: [{ place: `location:${P}place`, role: null }] })).body.ids as string[]
+    expect((await send(stayNote.onRequestPatch, { stayId: id }, note(1))).body).toMatchObject({ ok: true, count: 1 })
+    expect((await view()).links).toMatchObject([{ list: 'stays', action: 'add', edgeId: id, targetSlug: `location:${P}place`, targetName: 'Sted' }])
+    expect((await send(stays.onRequestPatch, { slug }, { stays: [{ id, place: `location:${P}place`, role: null }] })).body.ids).toEqual([id])
+
+    expect((await publishIt()).body).toMatchObject({ ok: true })
+    expect(await q(`MATCH (p:Person {slug: $s})-[r:STATIONED_AT]->() MATCH (p)-[:HAS_STATIONED_NOTE]->(d {stayId: r.id}) RETURN r.id AS id, r.state AS state`, { s: slug }))
+      .toEqual([{ id, state: 'verified' }])
+  })
+
+  it('the known rank makes a soldier and the history is written, both by publishing', async () => {
+    expect((await send(rank.onRequestPatch, { slug }, { rankSlug: `${P}norank` })).status).toBe(404)
+    expect((await send(rank.onRequestPatch, { slug }, { rankSlug: `${P}rank` })).body).toMatchObject({ ok: true })
+    expect((await send(ranks.onRequestPatch, { slug }, { ranks: [{ rankSlug: `${P}rank`, from: '1944' }] })).status).toBe(200)
+    const seen = await view()
+    expect(seen.knownRank).toMatchObject({ rankSlug: `${P}rank`, rankName: 'Fenrik' })
+    expect(seen.links).toMatchObject([{ list: 'ranks', action: 'add', fields: { startDate: '1944' } }])
+
+    expect((await publishIt()).body).toMatchObject({ ok: true })
+    expect(await q(`MATCH (p:Person {slug: $s})-[:RANK]->(:Rank) MATCH (p)-[h:HELD_RANK]->() RETURN p.type AS type, h.from AS from`, { s: slug }))
+      .toEqual([{ type: 'soldier', from: '1944' }])
+  })
+
+  it('a note on a page that is not there is a 404, as is a person who is not', async () => {
+    expect((await send(membership.onRequestPatch, { slug, unitSlug: `${P}no-unit` }, note(1))).status).toBe(404)
+    expect((await call(operation.onRequestPatch, 'PATCH', { slug: `${P}nobody`, operationSlug: `${P}op` }, { sections: [] }, null, `${P}nobody`)).status).toBe(404)
+    expect(await view()).toMatchObject({ pending: false })
   })
 })

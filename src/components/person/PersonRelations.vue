@@ -3,6 +3,7 @@
   <template v-if="mode === 'edit'">
     <RelationListEditor
       :parent-slug="slug"
+      :send="send"
       :entries="data.membership.entries"
       :targets="data.membership.targets"
       :strategy="MembershipStrategy"
@@ -19,6 +20,7 @@
 
     <RelationListEditor
       :parent-slug="slug"
+      :send="send"
       :entries="data.attendance.entries"
       :targets="data.attendance.targets"
       :strategy="AttendanceStrategy"
@@ -33,6 +35,7 @@
 
     <RelationListEditor
       :parent-slug="slug"
+      :send="send"
       :entries="data.operation.entries"
       :targets="data.operation.targets"
       :strategy="OperationStrategy"
@@ -51,6 +54,7 @@
 
     <RelationListEditor
       :parent-slug="slug"
+      :send="send"
       :entries="data.incident.entries"
       :targets="data.incident.targets"
       :strategy="IncidentStrategy"
@@ -69,6 +73,7 @@
 
     <RelationListEditor
       :parent-slug="slug"
+      :send="send"
       :entries="data.stay.entries"
       :targets="data.stay.targets"
       :strategy="PersonStaysStrategy"
@@ -152,6 +157,7 @@
  * handles that internally.
  */
 import { computed, ref } from 'vue'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 import RelationListEditor from '@/components/relation/RelationListEditor.vue'
 import RelationListView   from '@/components/relation/RelationListView.vue'
 import RelationInfoPopup  from '@/components/relation/RelationInfoPopup.vue'
@@ -177,6 +183,8 @@ const props = defineProps<{
   mode:                 AdminViewMode
   slug:                 string
   data:                 PersonRelationsData
+  /** Saves to the working copy; only the edit mode saves. */
+  send?:                Send
   pendingExpandEvent?:  string | null
   /** Returns the `/events/new?...#new` href used by the "+ Opprett ny" button
    *  inside the Operasjon/Hendelse pickers. */
