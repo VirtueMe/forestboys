@@ -4,8 +4,8 @@
  * scripts/lib/transport-sync.ts and docs/SANITY-SYNC.md.
  *
  * Sanity is master: a field where the graph differs is overwritten, an editor's change too (#548). New transports (a Sanity
- * document with no node) are created with the import's rule, tidied, and stamped. Nodes with no Sanity document are
- * listed, not touched.
+ * document with no node) are created with the import's rule, tidied, and stamped. Nodes whose Sanity document is gone are
+ * removed (#571).
  *
  * Before writing, the nodes it will change are saved to data/sanity-delta/transport-before-<time>.json.
  *
@@ -24,6 +24,7 @@ import {
   type TransportVerdict,
 } from '../lib/transport-sync.ts'
 import { tombstonedIds } from '../lib/tombstones.ts'
+import { removeDeleted } from '../lib/removed-sync.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -86,16 +87,17 @@ async function main() {
       const row = planTransport(g, s, verdicts, held)
       if (row) rows.push(row)
     }
+    const deleted = [...graph.values()].filter(g => !sanity.has(g.sanityId))
     // New in Sanity.
     const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
     const created = docs.filter(d => !graph.has(d._id) && !dead.has(d._id))
     const taken = new Set((await read.run(`MATCH (n:Transport) RETURN n.slug AS slug`)).records.map(r => r.get('slug') as string))
+    for (const g of deleted) taken.delete(g.slug)   // their slugs are free
     for (const d of created) {
       if (!slugOf(d)) errors.push(`no slug: ${d._id}`)
       else if (taken.has(slugOf(d))) errors.push(`slug taken: ${slugOf(d)}`)
       if (!sanityField(d, 'name')) errors.push(`no name: ${d._id}`)
     }
-    const deleted = [...graph.values()].filter(g => !sanity.has(g.sanityId))
 
     // ── Report ──
     const stampOnly = rows.filter(r => !Object.keys(r.props).length).length
@@ -106,7 +108,7 @@ async function main() {
     for (const [f, v] of Object.entries(count)) console.log(`  ${f.padEnd(8)} ${Object.entries(v).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(' · ')}`)
     console.log(`New in Sanity: ${created.length}`)
     for (const d of created) console.log(`  + ${slugOf(d)} — ${sanityField(d, 'name')}`)
-    console.log(`No Sanity document for ${deleted.length} node(s)${deleted.length ? `: ${deleted.slice(0, 5).map(g => g.slug).join(', ')}` : ''}`)
+    console.log(`Deleted in Sanity, to remove: ${deleted.length}${deleted.length ? `: ${deleted.map(g => g.slug).join(', ')}` : ''}`)
     console.log(`Left alone: ${held.length} field(s)`)
     for (const h of held.slice(0, 30)) console.log(`  ${h}`)
     if (held.length > 30) console.log(`  … and ${held.length - 30} more`)
@@ -118,12 +120,14 @@ async function main() {
       rows: rows.filter(r => Object.keys(r.props).length).map(r => ({ slug: r.slug, props: r.props })),
       galleries: galleryRows.map(r => ({ slug: r.slug, images: r.gallery!.map(i => i.assetRef) })),
       created: created.map(d => ({ slug: slugOf(d), name: sanityField(d, 'name') })),
-      noSanityDocument: deleted.map(g => g.slug),
+      removed: deleted.map(g => g.slug),
     }, null, 2) + '\n')
 
     if (!write) { console.log('\n(dry run — pass --write to apply)'); return }
     if (errors.length) { console.error('\nRefusing to write: there are errors.'); process.exitCode = 1; return }
-    if (!rows.length && !created.length && !galleryRows.length) { console.log('\nNothing to write.'); return }
+    if (!rows.length && !created.length && !galleryRows.length && !deleted.length) { console.log('\nNothing to write.'); return }
+
+    await removeDeleted(driver, { name: 'transport', label: 'Transport', ids: deleted.map(g => g.sanityId), inSanity: docs.length })
 
     // ── Backup ──
     const snap = (await read.run(`

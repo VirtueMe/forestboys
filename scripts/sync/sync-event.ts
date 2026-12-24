@@ -7,15 +7,14 @@
  * Sanity is master (#548): a field where the graph differs is overwritten with
  * the import's rule (scripts/lib/event-rule.ts), an editor's change too; what was
  * there is in the backup below. A field the graph already holds only gets its stamp.
- * New events are created as Operations. Events deleted in Sanity are
- * listed; `--accept-delete=<slug>,…` deletes them, unless something was
- * added to them in the graph.
+ * New events are created as Operations. An event whose Sanity document is gone
+ * is removed, with what was added to it in the graph (#571, scripts/lib/removed-sync.ts).
  *
  * Every applied event is stamped (`<field>_sha` for every field). Before writing,
  * the affected events (node, edges, description) are saved to
  * data/sanity-delta/event-before-<time>.json.
  *
- * Usage: node scripts/sync/sync-event.ts [--production] [--write] [--accept-delete=<slug>,…]
+ * Usage: node scripts/sync/sync-event.ts [--production] [--write]
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'
@@ -33,12 +32,10 @@ import { isSanityImage } from '../lib/sanity-image.ts'
 import { isTakableSlug } from '../lib/person-rule.ts'
 import { renameAliases, dropShadowedAliases } from '../../functions/_lib/slug-alias-cypher.ts'
 import { tombstonedIds } from '../lib/tombstones.ts'
+import { removeDeleted } from '../lib/removed-sync.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
-const acceptDelete = new Set(
-  (process.argv.find(a => a.startsWith('--accept-delete='))?.slice('--accept-delete='.length) ?? '')
-    .split(',').map(x => x.trim()).filter(Boolean))
 const OUT = resolve(process.cwd(), 'data', 'sanity-delta', 'event-sync-plan.json')
 
 type Stmt = { text: string; params: Record<string, unknown> }
@@ -185,29 +182,10 @@ async function main() {
     // New in Sanity.
     const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
     const created = sanityDocs.filter(d => !graph.has(d._id) && !dead.has(d._id)).map(d => ({ doc: d, plan: planEvent(d, l) }))
-    const taken = new Set((await read.run(`MATCH (e) WHERE e:Operation OR e:Incident RETURN e.slug AS slug`)).records.map(r => r.get('slug') as string))
-    for (const c of created) if (taken.has(slugOf(c.doc))) errors.push(`slug taken: ${slugOf(c.doc)}`)
-
-    // Deleted in Sanity: what the graph added to them blocks a delete.
     const deleted = [...graph.values()].filter(g => !sanity.has(g.sanityId))
-    const additions = new Map<string, string[]>()
-    for (const g of deleted) {
-      const r = await read.run(`
-        ${E}
-        MATCH (e)-[r]-(o)
-        WHERE NOT (
-          (type(r) IN ['PARTICIPATED_IN', 'INVOLVED_IN'] AND coalesce(r.sourceRef, '') STARTS WITH 'sanity') OR
-          (type(r) IN ['ABOUT', 'HAS_CONTENT'] AND coalesce(o.id, '') = 'desc:event:' + $id) OR
-          (type(r) IN ['ORCHESTRATED_BY','IN_DISTRICT','FROM','TO','FROM_STATION','TO_STATION','USED','HAS_IMAGE'] AND startNode(r) = e) OR
-          (type(r) = 'REFERENCED_IN' AND coalesce(r.sourceRef, '') <> 'admin-edit'))
-        RETURN type(r) + ' ' + coalesce(o.slug, o.id) AS what`, { id: g.sanityId })
-      additions.set(g.sanityId, r.records.map(x => x.get('what') as string))
-    }
-    for (const slug of acceptDelete) {
-      const g = deleted.find(x => x.slug === slug)
-      if (!g) errors.push(`--accept-delete: ${slug} is not deleted in Sanity`)
-      else if (additions.get(g.sanityId)?.length) errors.push(`--accept-delete: ${slug} has graph additions: ${additions.get(g.sanityId)!.join('; ')}`)
-    }
+    const taken = new Set((await read.run(`MATCH (e) WHERE e:Operation OR e:Incident RETURN e.slug AS slug`)).records.map(r => r.get('slug') as string))
+    for (const g of deleted) taken.delete(g.slug)   // their slugs are free
+    for (const c of created) if (taken.has(slugOf(c.doc))) errors.push(`slug taken: ${slugOf(c.doc)}`)
 
     // ── Report ──
     console.log(`\nTo write: ${changed.filter(c => c.summary.length).length} event(s) with values, ${changed.filter(c => !c.summary.length).length} stamp only`)
@@ -215,11 +193,8 @@ async function main() {
     if (held.length) console.log(`Not taken from Sanity: ${held.length}\n  ${held.join('\n  ')}`)
     console.log(`New in Sanity: ${created.length}`)
     for (const c of created) console.log(`  + ${slugOf(c.doc)} — ${str(c.doc.title).slice(0, 70)}${c.plan.unresolved.length ? ` (${c.plan.unresolved.length} unresolved refs)` : ''}`)
-    console.log(`Deleted in Sanity: ${deleted.length}`)
-    for (const g of deleted) {
-      const add = additions.get(g.sanityId) ?? []
-      console.log(`  ${acceptDelete.has(g.slug) ? '✓' : ' '} ${g.slug} — ${g.name ?? ''}${add.length ? `  BLOCKED: ${add.join('; ')}` : ''}`)
-    }
+    console.log(`Deleted in Sanity, to remove: ${deleted.length}`)
+    for (const g of deleted) console.log(`  ${g.slug} — ${g.name ?? ''}`)
     if (errors.length) console.log(`\nErrors (${errors.length}):\n  ${errors.join('\n  ')}`)
 
     mkdirSync(resolve(OUT, '..'), { recursive: true })
@@ -227,7 +202,7 @@ async function main() {
       generatedAt: new Date().toISOString(), errors, held,
       changed: changed.map(c => ({ slug: c.slug, summary: c.summary })),
       created: created.map(c => ({ slug: slugOf(c.doc), title: c.doc.title, unresolved: c.plan.unresolved })),
-      deleted: deleted.map(g => ({ slug: g.slug, name: g.name, additions: additions.get(g.sanityId) ?? [], accepted: acceptDelete.has(g.slug) })),
+      removed: deleted.map(g => ({ slug: g.slug, name: g.name })),
     }, null, 2) + '\n')
     console.log(`Plan: ${OUT}`)
 
@@ -238,8 +213,10 @@ async function main() {
       return
     }
 
+    await removeDeleted(driver, { name: 'event', label: 'Operation|Incident', ids: deleted.map(g => g.sanityId), inSanity: sanityDocs.length })
+
     // ── Backup ──
-    const touched = [...changed.map(c => c.id), ...deleted.filter(g => acceptDelete.has(g.slug)).map(g => g.sanityId)]
+    const touched = changed.map(c => c.id)
     const snap = await read.run(`
       UNWIND $ids AS id MATCH (e {sanityId: id}) WHERE e:Operation OR e:Incident
       RETURN labels(e) AS labels, properties(e) AS props,
@@ -261,18 +238,11 @@ async function main() {
       for (const c of created) {
         await ws.executeWrite(tx => writeEvent(tx, c.plan, stampsFor(c.doc, l)))
       }
-      for (const g of deleted.filter(x => acceptDelete.has(x.slug))) {
-        await ws.executeWrite(tx => tx.run(`
-          ${E}
-          OPTIONAL MATCH (e)-[:HAS_CONTENT]->(a:Description {id: 'desc:event:' + $id})
-          OPTIONAL MATCH (b:Description {id: 'desc:event:' + $id})-[:ABOUT]->(e)
-          DETACH DELETE a, b, e`, { id: g.sanityId }))
-      }
       // People and transport taken off an event take their crew assignments with them.
       await ws.run(DROP_STRAY_CREW)
       const newest = sanityDocs.map(d => d._updatedAt).reduce((a, b) => (b > a ? b : a))
       await ws.run(`MERGE (s:SyncState {source: 'sanity', type: 'event'}) SET s.importedUpTo = $newest, s.at = datetime()`, { newest })
-      console.log(`Applied: ${changed.length} changed, ${created.length} new, ${acceptDelete.size} deleted. SyncState event.importedUpTo = ${newest}`)
+      console.log(`Applied: ${changed.length} changed, ${created.length} new, ${deleted.length} removed. SyncState event.importedUpTo = ${newest}`)
     } finally {
       await ws.close()
     }

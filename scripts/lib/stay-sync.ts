@@ -7,8 +7,8 @@
  *   linked, not listed   every stay of the pair goes, with its note — Sanity is master (#548)
  *   both                 left alone: role, dates, sources, notes and extra periods exist only in the graph
  *
- * A pair is only removed when both ends have a Sanity document now: what was made in the app, and a person or place
- * deleted in Sanity (that deletion is its own decision), keep their links.
+ * A pair is only removed when both ends have a Sanity document now: what was made in the app keeps its links. A person
+ * or place deleted in Sanity is removed, with its links, by its own sync (#571).
  */
 
 import { API } from './person-sync.ts'

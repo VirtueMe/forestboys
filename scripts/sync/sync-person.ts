@@ -24,12 +24,9 @@
  * are saved to data/sanity-delta/person-before-<time>.json, so the run can
  * be undone.
  *
- * People deleted in Sanity are listed with what deleting them would do
- * (scripts/lib/person-deletions.ts): their event edges move to the person
- * Jan merged them into, where the Sanity event shows one; the rest goes.
- * Only the people named in --accept-delete are deleted.
+ * A person whose Sanity document is gone is removed, with their links and notes (#571, scripts/lib/removed-sync.ts).
  *
- * Usage: node scripts/sync/sync-person.ts [--production] [--write] [--accept-delete=<slug>,…]
+ * Usage: node scripts/sync/sync-person.ts [--production] [--write]
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs'
@@ -42,16 +39,13 @@ import {
   slugCollisions, stampFor, str, type Doc, type GraphPerson,
 } from '../lib/person-sync.ts'
 import { imageSources, isTakableSlug, importableLinks, linkSource, parsePerson, personClaims, rankEdge, sanMigRef } from '../lib/person-rule.ts'
-import { deletionStmts, deletionSummary, planDeletions } from '../lib/person-deletions.ts'
 import { PERSON_RENAME_ALIASES, DROP_DANGLING_ALIASES, dropShadowedAliases } from '../../functions/_lib/slug-alias-cypher.ts'
 import { isSanityImage } from '../lib/sanity-image.ts'
 import { tombstonedIds } from '../lib/tombstones.ts'
+import { removeDeleted } from '../lib/removed-sync.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
-const acceptDelete = new Set(
-  (process.argv.find(a => a.startsWith('--accept-delete='))?.slice('--accept-delete='.length) ?? '')
-    .split(',').map(x => x.trim()).filter(Boolean))
 const OUT   = resolve(process.cwd(), 'data', 'sanity-delta', 'person-apply-plan.json')
 
 type Stmt = { text: string; params: Record<string, unknown> }
@@ -285,13 +279,7 @@ async function main() {
       .filter((p): p is Plan => !!p)
     const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
     const created = sanityDocs.filter(d => !graph.has(d._id) && !dead.has(d._id)).map(planNew)
-    const deletions = await planDeletions(driver, new Map([...graph.values()].map(g => [g.sanityId, g.slug])), sanity)
-    const deleted = deletions.filter(d => acceptDelete.has(d.slug))
-    for (const slug of acceptDelete) {
-      const d = deletions.find(x => x.slug === slug)
-      if (!d) errors.push(`--accept-delete: ${slug} is not deleted in Sanity`)
-      else if (d.blockers.length) errors.push(`--accept-delete: ${slug} has graph edits: ${d.blockers.join('; ')}`)
-    }
+    const deleted = [...graph.values()].filter(g => !sanity.has(g.sanityId))
     // New people must resolve.
     const session = driver.session({ defaultAccessMode: neo4j.session.READ })
     // Every Person slug after the renames, plus the new people, must be unique.
@@ -316,15 +304,14 @@ async function main() {
     console.log(`Slug renames: ${renames.length}`)
     if (held.length) console.log(`Not taken from Sanity (empty or malformed): ${held.length}\n  ${held.join('\n  ')}`)
     console.log(`New people: ${created.length} (${created.filter(c => c.stmts.length === 4).length} with description)`)
-    console.log(`Deleted in Sanity: ${deletions.length} (${deleted.length} accepted)`)
-    for (const d of deletions) console.log(`  ${acceptDelete.has(d.slug) ? '✓' : ' '} ${deletionSummary(d)}`)
+    console.log(`Deleted in Sanity, to remove: ${deleted.length}${deleted.length ? `: ${deleted.map(g => g.slug).join(', ')}` : ''}`)
     if (errors.length) console.log(`\nErrors (${errors.length}):\n  ${errors.join('\n  ')}`)
 
     mkdirSync(resolve(OUT, '..'), { recursive: true })
     writeFileSync(OUT, JSON.stringify({
       generatedAt: new Date().toISOString(), errors, held, renames,
       changed: changed.map(p => ({ slug: p.slug, summary: p.summary })),
-      deletions: deletions.map(d => ({ ...d, accepted: acceptDelete.has(d.slug) })),
+      removed: deleted.map(g => g.slug),
       created: created.map(p => ({ slug: p.slug, name: p.stmts[0].params.props && (p.stmts[0].params.props as { canonicalName: string }).canonicalName, rank: p.stmts[0].params.rank })),
     }, null, 2) + '\n')
     console.log(`Plan: ${OUT}`)
@@ -335,6 +322,8 @@ async function main() {
       process.exitCode = 1
       return
     }
+
+    await removeDeleted(driver, { name: 'person', label: 'Person', ids: deleted.map(g => g.sanityId), inSanity: sanityDocs.length })
 
     const ws = driver.session()
     const snap = await ws.run(`
@@ -347,29 +336,15 @@ async function main() {
              [(p)-[:HAS_CONTENT]->(d) |
                {props: properties(d), edges: [(d)-[c]-(o) | {type: type(c), out: startNode(c) = d, other: coalesce(o.slug, o.id), props: properties(c)}]}] AS descriptions`,
       { ids: changed.map(c => c.sanityId) })
-    const snapDeleted = await ws.run(`
-      UNWIND $ids AS id
-      MATCH (p:Person {sanityId: id})
-      RETURN id, properties(p) AS props,
-             [(p)-[r]-(o) | {type: type(r), out: startNode(r) = p, other: coalesce(o.slug, o.id), otherSanityId: o.sanityId, props: properties(r)}] AS edges,
-             [(p)-[:HAS_CONTENT]->(d) | properties(d)] AS descriptions`,
-      { ids: deleted.map(d => d.sanityId) })
     const snapFile = resolve(OUT, '..', `person-before-${new Date().toISOString().replace(/[:.]/g, '-')}.json`)
     writeFileSync(snapFile, JSON.stringify({
       created: created.map(c => c.sanityId),
       changed: snap.records.map(r => r.toObject()),
-      deleted: snapDeleted.records.map(r => r.toObject()),
     }, null, 2) + '\n')
-    console.log(`\nSnapshot of ${snap.records.length} changed, ${snapDeleted.records.length} deleted people: ${snapFile}`)
+    console.log(`\nSnapshot of ${snap.records.length} changed people: ${snapFile}`)
 
     let done = 0
     try {
-      for (const d of deleted) {
-        await ws.executeWrite(async (tx: ManagedTransaction) => {
-          for (const s of deletionStmts(d)) await tx.run(s.text, s.params)
-        })
-      }
-      if (deleted.length) console.log(`Deleted ${deleted.length} people.`)
       if (renames.length) {
         await ws.executeWrite(async (tx: ManagedTransaction) => {
           for (const s of renameStmts(renames)) await tx.run(s.text, s.params)
