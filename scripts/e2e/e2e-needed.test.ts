@@ -40,9 +40,9 @@ describe('decide: does the change need the end-to-end tests?', () => {
     expect(decide(['src/old.ts', 'docs/old.ts'], 'pull_request').run).toBe(true)
   })
 
-  it('runs on a push to main, whatever the files are', () => {
-    expect(decide(['docs/PROPOSALS.md'], 'push').run).toBe(true)
-    expect(decide(null, 'push').run).toBe(true)
+  it('does not run on a push to main, whatever the files are', () => {
+    expect(decide(['src/App.vue'], 'push').run).toBe(false)
+    expect(decide(null, 'push').run).toBe(false)
   })
 
   it('runs when the files cannot be listed, or the list is empty', () => {

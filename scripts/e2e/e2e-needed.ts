@@ -7,7 +7,9 @@
  *
  * The rule fails safe: the tests are skipped only when EVERY changed file is on the list below of files that cannot
  * change what they see. A file nobody thought of is not on it, so it makes the tests run. Anything we cannot tell
- * (a push to main, no list of files, git failing) runs them too.
+ * (an event it does not know, no list of files, git failing) runs them too.
+ *
+ * A push to main never runs them (#576): the pull request already did, and the result there blocks nothing.
  *
  *   node scripts/e2e/e2e-needed.ts
  *
@@ -50,8 +52,9 @@ export interface Decision {
 
 const isSafe = (file: string) => SAFE.some(re => re.test(file))
 
-/** Run the tests unless every changed file is safe. `event` and `headRef` are GitHub's event name and the PR's head branch. */
+/** On a pull request, run the tests unless every changed file is safe. `event` and `headRef` are GitHub's event name and the PR's head branch. */
 export function decide(files: string[] | null, event: string, headRef = ''): Decision {
+  if (event === 'push') return { run: false, reason: 'a push to main does not run them, the pull request did' }
   if (event !== 'pull_request') return { run: true, reason: `a ${event || 'unknown'} event always runs the whole job` }
   if (files === null || files.length === 0) return { run: true, reason: 'the changed files could not be listed, so the tests run to be safe' }
 
