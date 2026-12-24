@@ -115,4 +115,21 @@ test.describe('a person with a working copy', () => {
     await expect(mark).toHaveCount(0)
     expect(copy.calls).toEqual([['DELETE', `${API}/working?change=prop:secretName`, 'e1']])
   })
+
+  test('asking what a rename would change does not lose the version of the copy', async ({ page }) => {
+    await open(page, 'Ulv')
+    const sent: [string, string | null][] = []
+    await page.route(new RegExp(`${API}/rename(-preview)?$`), route => {
+      const path = new URL(route.request().url()).pathname
+      sent.push([path, route.request().headers()['x-working-etag'] ?? null])
+      return route.fulfill({ json: path.endsWith('preview')
+        ? { ok: true, from: person.slug, to: 'ny-adresse', descriptions: 0, links: 0, restoresAlias: false }
+        : { ok: true, saved: true, etag: 'e2' } })
+    })
+    await page.locator('#edit-person-slug').locator('xpath=..').getByRole('button').click()
+    await page.locator('#edit-person-slug').fill('ny-adresse')
+    await page.locator('section', { has: page.locator('#edit-person-slug') }).getByRole('button', { name: 'Lagre', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Endre adressen' }).click()
+    await expect.poll(() => sent).toEqual([[`${API}/rename-preview`, 'e1'], [`${API}/rename`, 'e1']])
+  })
 })

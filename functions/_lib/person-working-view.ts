@@ -59,7 +59,7 @@ async function withSources(env: Neo4jEnv, sections: Sourced[]) {
 }
 
 const FIELD_LABELS: Record<string, string> = {
-  canonicalName: 'Navn', secretName: 'Dekknavn', birthYear: 'Fødselsår', home: 'Hjemsted', type: 'Type',
+  canonicalName: 'Navn', slug: 'Adresse', secretName: 'Dekknavn', birthYear: 'Fødselsår', home: 'Hjemsted', type: 'Type',
 }
 const VALUE_LABELS: Record<string, string> = { civilian: 'Sivil', soldier: 'Soldat', true: 'ja', false: 'nei' }
 

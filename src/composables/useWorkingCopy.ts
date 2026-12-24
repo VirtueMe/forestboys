@@ -26,12 +26,18 @@ export interface WorkingView {
 
 export type Send = typeof authFetch
 
+/** The address the page would get by publishing; null when the copy does not rename it. */
+const newSlugOf = (v: WorkingView): string | null => {
+  const to = v.props.slug?.to
+  return typeof to === 'string' ? to : null
+}
+
 export function useWorkingCopy(kind: 'person') {
-  const state = reactive({ slug: '', etag: null as string | null, pending: false, editors: [] as Editor[], changes: [] as Change[] })
+  const state = reactive({ slug: '', etag: null as string | null, pending: false, editors: [] as Editor[], changes: [] as Change[], newSlug: null as string | null })
   const base = (slug: string) => `/api/admin/${kind}/${encodeURIComponent(slug)}`
 
   function reset() {
-    Object.assign(state, { slug: '', etag: null, pending: false, editors: [], changes: [] })
+    Object.assign(state, { slug: '', etag: null, pending: false, editors: [], changes: [], newSlug: null })
   }
 
   async function read(slug: string): Promise<WorkingView> {
@@ -41,7 +47,7 @@ export function useWorkingCopy(kind: 'person') {
   }
 
   const take = (slug: string, v: WorkingView) =>
-    Object.assign(state, { slug, etag: v.etag, pending: v.pending, editors: v.editors, changes: v.changes ?? [] })
+    Object.assign(state, { slug, etag: v.etag, pending: v.pending, editors: v.editors, changes: v.changes ?? [], newSlug: newSlugOf(v) })
 
   async function load(slug: string): Promise<WorkingView> {
     state.slug = slug
@@ -64,11 +70,12 @@ export function useWorkingCopy(kind: 'person') {
     const slug = state.slug
     const res = await call(input as string, init)
     const body = await res.clone().json().catch(() => ({})) as { etag?: string | null; code?: string }
+    // Only an answer that names a version moves it: a question (what a rename would change) says nothing about the copy.
     // After a conflict the next save is made on the newer copy: the editor has been told.
-    if ((res.ok || body.code === 'conflict') && state.slug === slug) {
+    if (body.etag !== undefined && (res.ok || body.code === 'conflict') && state.slug === slug) {
       state.etag = body.etag ?? null
       const view = await read(slug).catch(() => null)
-      if (view && state.slug === slug) Object.assign(state, { pending: view.pending, editors: view.editors, changes: view.changes ?? [] })
+      if (view && state.slug === slug) Object.assign(state, { pending: view.pending, editors: view.editors, changes: view.changes ?? [], newSlug: newSlugOf(view) })
     }
     return res
   }

@@ -11,6 +11,8 @@ import { readWorkingCopy, writeWorkingCopy } from './working-copies.ts'
 import { loadPageIndex, publishableOps } from './working-refs.ts'
 import { sourcesSha } from './working-ops.ts'
 import { contentSha } from './stable-sha.ts'
+import { checkRename } from './rename-block.ts'
+import { planRename } from './slug-rename.ts'
 import type { BundleOp } from './bundle-validate.ts'
 import type { Actor } from './entity-facade.ts'
 import { hasChanges, withEditor, type Editor, type WorkingCopy } from '../../src/utils/workingCopy.ts'
@@ -238,7 +240,7 @@ export interface Published { etag: string | null; slug: string; applied: string[
 
 /** Give the graph what the copy holds. Refused, with nothing written, when the graph is no longer what it was made from. */
 export async function publishCopy(
-  env: Neo4jEnv, bucket: R2Bucket, person: Person, etag: string | null, actor: Actor,
+  env: Neo4jEnv, bucket: R2Bucket, person: Person, etag: string | null, actor: Actor, proposals?: R2Bucket,
 ): Promise<Published | WorkingFailure> {
   const stored = await loadCopy(bucket, person)
   if (stored.etag !== etag || publishing(stored.copy)) return moved(stored)
@@ -259,6 +261,14 @@ export async function publishCopy(
     })
     const entityId = ready.entityId
     const ops = forApply(ready.ops, person)
+
+    // The address may have been taken, or a bundle may have come for the page, since it was saved.
+    const renameTo = ops.flatMap(o => o.op === 'set-props' && typeof o.props.slug?.to === 'string' ? [o.props.slug.to] : [])[0]
+    if (renameTo) {
+      const req = { label: 'Person', from: person.slug, to: renameTo }
+      const check = proposals ? await checkRename(env, proposals, req) : await planRename(env, req)
+      if ('error' in check) return refuse({ code: 'rename', status: 409, error: check.error })
+    }
 
     const drifted = [...await checkPropDrift(env, entityId, ops), ...await checkDescriptionDrift(env, entityId, ops), ...await checkWorkingDrift(env, entityId, ops)]
     if (drifted.length) return refuse({

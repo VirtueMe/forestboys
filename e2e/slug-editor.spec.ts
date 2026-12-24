@@ -33,7 +33,7 @@ async function typeSlug(page: Page, t: PageTarget) {
   await field(page, t).fill(NEW_SLUG)
 }
 
-const change = (page: Page) => page.getByRole('button', { name: 'Endre adressen' })
+const change = (page: Page) => page.locator('section', { has: page.locator('input[id$="-slug"]') }).getByRole('button', { name: 'Lagre', exact: true })
 
 test.describe('changing a page\'s address', () => {
   for (const t of PAGES.filter(p => KINDS.includes(p.kind))) {

@@ -15,6 +15,7 @@ const publish    = await import('./[slug]/publish.ts')
 const sections   = await import('./[slug]/sections.ts')
 const rank       = await import('./[slug]/rank.ts')
 const ranks      = await import('./[slug]/ranks.ts')
+const rename     = await import('../[kind]/[slug]/rename.ts')
 const membership = await import('./[slug]/membership-note/[unitSlug].ts')
 const operation  = await import('./[slug]/operation-note/[operationSlug].ts')
 const memberships = await import('./[slug]/memberships.ts')
@@ -37,7 +38,7 @@ type Handler = (c: never) => Promise<Response>
 const call = async (handler: unknown, method: string, params: Record<string, string>, body: unknown, etag?: string | null, person?: string) => {
   const res = await (handler as Handler)({
     request: new Request('https://x.example/', { method, body: method === 'GET' ? undefined : JSON.stringify(body), headers: { ...(etag ? { 'X-Working-Etag': etag } : {}), ...(person ? { 'X-Working-Person': person } : {}) } }),
-    env: { SESSION_SECRET: 's', WORKING, ...env }, params, waitUntil: () => {},
+    env: { SESSION_SECRET: 's', WORKING, PROPOSALS: WORKING, ...env }, params, waitUntil: () => {},
   } as never)
   return { status: res.status, body: await res.json<Record<string, unknown>>() }
 }
@@ -231,5 +232,23 @@ describe.skipIf(!ENABLED)('the person editor writes through the entity facade, a
     expect((await send(membership.onRequestPatch, { slug, unitSlug: `${P}no-unit` }, note(1))).status).toBe(404)
     expect((await call(operation.onRequestPatch, 'PATCH', { slug: `${P}nobody`, operationSlug: `${P}op` }, { sections: [] }, null, `${P}nobody`)).status).toBe(404)
     expect(await view()).toMatchObject({ pending: false })
+  })
+
+  it('a new address waits in the copy, and publishing renames the page', async () => {
+    const to = `${slug}-ny`
+    const at = (s: string) => q(`MATCH (p:Person {slug: $s}) RETURN p.slug AS slug`, { s }).then(r => r.length)
+    const res = await call(rename.onRequestPost, 'POST', { kind: 'person', slug }, { slug: to }, await etag(), slug)
+    expect(res.body).toMatchObject({ ok: true, saved: true })
+    expect([await at(slug), await at(to)]).toEqual([1, 0])
+    expect((await view()).changes).toMatchObject([{ at: 'field', target: 'slug', label: 'Adresse', published: slug }])
+
+    // Taken in the meantime: publishing says so and writes nothing.
+    await q(`CREATE (:Person {slug: $s, id: $s, state: 'published'})`, { s: to })
+    expect((await publishIt()).body).toMatchObject({ code: 'rename' })
+    await q(`MATCH (p:Person {slug: $s}) DETACH DELETE p`, { s: to })
+
+    expect((await publishIt()).body).toMatchObject({ ok: true, slug: to })
+    expect([await at(slug), await at(to)]).toEqual([0, 1])
+    expect(await q(`MATCH (:SlugAlias {slug: $s})-[:ALIAS_OF]->(p:Person) RETURN p.slug AS slug`, { s: slug })).toEqual([{ slug: to }])
   })
 })

@@ -13,7 +13,7 @@ import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { findPerson, publishCopy } from '~/_lib/person-working.ts'
 import { failed, json, seenEtag } from '~/_lib/working-request.ts'
 
-interface Env extends Neo4jEnv, SitemapBinding { SESSION_SECRET: string; WORKING: R2Bucket }
+interface Env extends Neo4jEnv, SitemapBinding { SESSION_SECRET: string; WORKING: R2Bucket; PROPOSALS?: R2Bucket }
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, waitUntil }) => {
   const guard = await requireEditor(request, env)
@@ -21,7 +21,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   try {
     const person = await findPerson(env, String(params.slug))
     if (!person) return json({ error: 'Person not found' }, 404)
-    const out = await publishCopy(env, env.WORKING, person, seenEtag(request), actorOf(guard))
+    const out = await publishCopy(env, env.WORKING, person, seenEtag(request), actorOf(guard), env.PROPOSALS)
     if ('error' in out) return failed(out)
     waitUntil(invalidateSitemap(env))
     return json({ ok: true, ...out })
