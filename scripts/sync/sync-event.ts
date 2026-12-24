@@ -33,6 +33,7 @@ import { isTakableSlug } from '../lib/person-rule.ts'
 import { renameAliases, dropShadowedAliases } from '../../functions/_lib/slug-alias-cypher.ts'
 import { tombstonedIds } from '../lib/tombstones.ts'
 import { removeDeleted } from '../lib/removed-sync.ts'
+import { touchedCopies } from '../lib/working-copy-sync.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -206,6 +207,20 @@ async function main() {
     }, null, 2) + '\n')
     console.log(`Plan: ${OUT}`)
 
+    // Who gains or loses a link: the people new to or gone from an event, not those only moved in its list.
+    const moved = new Set<string>()
+    for (const g of graph.values()) {
+      const s = sanity.get(g.sanityId)
+      if (!s || !changed.some(c => c.id === g.sanityId && c.summary.includes('people'))) continue
+      const now = new Set(refs(s.people))
+      for (const id of g.people) if (!now.has(id)) moved.add(id)
+      for (const id of now) if (!g.people.includes(id)) moved.add(id)
+    }
+    for (const c of created) for (const id of refs(c.doc.people)) moved.add(id)
+    const copies = await touchedCopies(driver, {
+      people: [...moved], removed: [{ label: 'Operation|Incident', ids: deleted.map(g => g.sanityId) }],
+    }, write)
+
     if (!write) { console.log('\n(dry run — pass --write to apply)'); return }
     if (errors.length) {
       console.error('\nRefusing to write: there are errors.')
@@ -240,6 +255,7 @@ async function main() {
       }
       // People and transport taken off an event take their crew assignments with them.
       await ws.run(DROP_STRAY_CREW)
+      await copies.drop()
       const newest = sanityDocs.map(d => d._updatedAt).reduce((a, b) => (b > a ? b : a))
       await ws.run(`MERGE (s:SyncState {source: 'sanity', type: 'event'}) SET s.importedUpTo = $newest, s.at = datetime()`, { newest })
       console.log(`Applied: ${changed.length} changed, ${created.length} new, ${deleted.length} removed. SyncState event.importedUpTo = ${newest}`)

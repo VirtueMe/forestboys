@@ -21,6 +21,7 @@ import {
 import { renameAliases, dropShadowedAliases } from '../../functions/_lib/slug-alias-cypher.ts'
 import { tombstonedIds } from './tombstones.ts'
 import { removeDeleted } from './removed-sync.ts'
+import { touchedCopies } from './working-copy-sync.ts'
 
 const BATCH = 100
 const OUT = resolve(process.cwd(), 'data', 'sanity-delta')
@@ -102,6 +103,8 @@ export async function runPlaceSync(kind: PlaceKind, argv: readonly string[]): Pr
       removed: deleted.map(g => g.slug),
     }, null, 2) + '\n')
 
+    const copies = await touchedCopies(driver, { removed: [{ label: kind.label, ids: [...gone] }] }, write)
+
     if (!write) { console.log('\n(dry run — pass --write to apply)'); return }
     if (errors.length) { console.error('\nRefusing to write: there are errors.'); process.exitCode = 1; return }
     if (!plan.rows.length && !created.length && !deleted.length) { console.log('\nNothing to write.'); return }
@@ -140,6 +143,7 @@ export async function runPlaceSync(kind: PlaceKind, argv: readonly string[]): Pr
       }
       const newest = docs.map(d => d._updatedAt).reduce((a, b) => (b > a ? b : a), '')
       await ws.run(`MERGE (s:SyncState {source: 'sanity', type: $type}) SET s.importedUpTo = $newest, s.at = datetime()`, { type: kind.key, newest })
+      await copies.drop()
       console.log(`Applied: ${plan.rows.length} node(s), ${created.length} created, ${galleries.length} galleries, ${plan.renames.length} renamed. SyncState ${kind.key}.importedUpTo = ${newest}`)
     } finally { await ws.close() }
   } finally {

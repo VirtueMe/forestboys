@@ -23,6 +23,7 @@ import {
 } from '../lib/org-sync.ts'
 import { tombstonedIds } from '../lib/tombstones.ts'
 import { removeDeleted } from '../lib/removed-sync.ts'
+import { touchedCopies } from '../lib/working-copy-sync.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -102,6 +103,8 @@ async function syncKind(kind: OrgKind, driver: ReturnType<typeof neo4jDriver>, e
     removed: deleted.map(g => g.slug),
   }, null, 2) + '\n')
 
+  const copies = await touchedCopies(driver, { removed: [{ label: kind.label, ids: deleted.map(g => g.sanityId) }] }, write)
+
   if (!write) return true
   if (errors.length) return false
   if (!rows.length && !created.length && !deleted.length) { console.log('  Nothing to write.'); return true }
@@ -129,6 +132,7 @@ async function syncKind(kind: OrgKind, driver: ReturnType<typeof neo4jDriver>, e
     for (let i = 0; i < news.length; i += BATCH) await run(createQuery(kind), news.slice(i, i + BATCH), 'create', i)
     const newest = docs.map(d => d._updatedAt).reduce((a, b) => (b > a ? b : a), '')
     await ws.run(`MERGE (s:SyncState {source: 'sanity', type: $type}) SET s.importedUpTo = $newest, s.at = datetime()`, { type: kind.key, newest })
+    await copies.drop()
     console.log(`  Applied: ${rows.length} node(s), ${created.length} created. SyncState ${kind.key}.importedUpTo = ${newest}`)
     return true
   } finally { await ws.close() }

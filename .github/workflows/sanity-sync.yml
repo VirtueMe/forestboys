@@ -38,6 +38,8 @@ jobs:
       PRODUCTION_NEO4J_USERNAME: ${{ secrets.PRODUCTION_NEO4J_USERNAME }}
       PRODUCTION_NEO4J_PASSWORD: ${{ secrets.PRODUCTION_NEO4J_PASSWORD }}
       # The photo copy below (#413): the IMAGES bucket over S3, and the token for Sanity's originals.
+      # The same keys reach `milorg-working`: a sync that changes a person drops their unpublished edits (#541), so the
+      # R2 API token needs Object Read & Write on that bucket too.
       R2_ACCOUNT_ID:             ${{ secrets.R2_ACCOUNT_ID }}
       R2_ACCESS_KEY_ID:          ${{ secrets.R2_ACCESS_KEY_ID }}
       R2_SECRET_ACCESS_KEY:      ${{ secrets.R2_SECRET_ACCESS_KEY }}
