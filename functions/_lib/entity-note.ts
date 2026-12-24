@@ -13,6 +13,10 @@ import { requireAdmin } from './require-admin.ts'
 import { actorOf, updateEntity } from './entity-facade.ts'
 import { SECTION_SOURCES, sectionRows } from './section-statements.ts'
 import { parseSections } from './edge-note.ts'
+import { saveNote } from './person-working-relations.ts'
+import { onPerson, PERSON_HEADER, seenEtag } from './working-request.ts'
+import type { NoteName } from './bundle-validate.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
 import type { Neo4jEnv } from './neo4j.ts'
 
 export interface EntityNoteKind {
@@ -27,7 +31,7 @@ export interface EntityNoteKind {
   param:       string
 }
 
-interface Env extends Neo4jEnv { SESSION_SECRET: string }
+interface Env extends Neo4jEnv { SESSION_SECRET: string; WORKING: R2Bucket }
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -41,6 +45,15 @@ export const entityNoteHandler = (kind: EntityNoteKind): PagesFunction<Env> => a
   if (!body) return json({ error: 'Invalid JSON' }, 400)
   const sections = parseSections(body)
   if (typeof sections === 'string') return json({ error: sections }, 400)
+
+  // From the person's own page it is saved to the working copy (#539).
+  if (kind.ownerLabel === 'Person' && request.headers.has(PERSON_HEADER)) {
+    return onPerson(env, ownerSlug, async (person) => {
+      const out = await saveNote(env, env.WORKING, person, seenEtag(request), actorOf(guard),
+        kind.idKind as NoteName, `${kind.targetLabel}:${target}`, sections)
+      return 'error' in out ? out : { count: sections.length, etag: out.etag }
+    })
+  }
 
   const parameters = { ownerSlug, target }
   // DETACH: the note may CITE / be SOURCED_FROM Sources, and a plain DELETE of `d` fails while those edges exist.

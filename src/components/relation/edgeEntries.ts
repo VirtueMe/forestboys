@@ -6,6 +6,7 @@
  */
 
 import { authFetch } from '@/composables/useAuth.ts'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { RelationEntry } from './RelationStrategy.ts'
 import { rowToSection, type SectionRow } from './strategies.ts'
@@ -36,8 +37,8 @@ export function edgeRowToEntry(r: EdgeEntryRow): RelationEntry {
 }
 
 /** PATCH the entries, then copy the returned ids onto them (new rows get theirs here). */
-export async function saveEdgeEntries(url: string, key: string, entries: RelationEntry[], items: Record<string, unknown>[], extra: Record<string, unknown> = {}): Promise<void> {
-  const res = await authFetch(url, {
+export async function saveEdgeEntries(url: string, key: string, entries: RelationEntry[], items: Record<string, unknown>[], extra: Record<string, unknown> = {}, send: Send = authFetch): Promise<void> {
+  const res = await send(url, {
     method:  'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body:    JSON.stringify({ ...extra, [key]: items }),
@@ -47,7 +48,7 @@ export async function saveEdgeEntries(url: string, key: string, entries: Relatio
   entries.forEach((e, i) => { e.edgeId = body.ids?.[i] ?? e.edgeId })
 }
 
-export async function saveEdgeNote(url: string, sections: Section[]): Promise<void> {
+export async function saveEdgeNote(url: string, sections: Section[], send: Send = authFetch): Promise<void> {
   const payload = {
     sections: [...sections].sort((a, b) => a.order - b.order).map(s => ({
       order:         s.order,
@@ -56,7 +57,7 @@ export async function saveEdgeNote(url: string, sections: Section[]): Promise<vo
       sourcedFromId: s.sourcedFrom?.id ?? null,
     })),
   }
-  const res = await authFetch(url, {
+  const res = await send(url, {
     method:  'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body:    JSON.stringify(payload),

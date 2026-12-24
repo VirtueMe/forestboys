@@ -5,6 +5,8 @@
 import { reactive } from 'vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import type { Section } from '@/components/SectionsEditor.vue'
+import type { KnownRank } from '@/components/person/types.ts'
+import type { LinkChange, NoteChange } from '@/utils/relationChanges.ts'
 import type { Editor } from '@/utils/workingCopy.ts'
 
 /** What `GET /api/admin/person/:slug/working` answers. */
@@ -15,6 +17,10 @@ export interface WorkingView {
   props:    Record<string, { from: unknown; to: unknown }>
   /** The whole description as it would be published; null when the copy does not touch it. */
   sections: Section[] | null
+  links:    LinkChange[]
+  notes:    NoteChange<Section>[]
+  /** The rank the person would be known by; null when the copy does not touch it. */
+  knownRank: KnownRank | null
 }
 
 export type Send = typeof authFetch
@@ -47,6 +53,8 @@ export function useWorkingCopy(kind: 'person') {
   const call = (url: string, init: RequestInit) => {
     const headers = new Headers(init.headers ?? {})
     if (state.etag) headers.set('X-Working-Etag', state.etag)
+    // Says the save is this person's page's: the note endpoints are used from other pages too.
+    headers.set('X-Working-Person', state.slug)
     return authFetch(url, { ...init, headers })
   }
 

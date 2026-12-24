@@ -17,6 +17,8 @@ import { useLocationCache } from './useLocationCache.ts'
 import { readQuery } from './useNeo4j.ts'
 import { mayEdit } from './useAuth.ts'
 import { useWorkingCopy, type WorkingView } from './useWorkingCopy.ts'
+import { layRelations } from '@/utils/layRelations.ts'
+import type { RelationList } from '@/utils/relationChanges.ts'
 import { core, partsOf, PART } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
@@ -138,6 +140,15 @@ export function usePersonData(options: { working?: boolean } = {}) {
       type:       to('type', p.type),
     }
     if (view.sections) savedSections.value = view.sections
+    if (view.knownRank) knownRank.value = view.knownRank
+    const laid = (list: RelationList, entries: typeof rankHistory) =>
+      { entries.value = layRelations(entries.value, list, view.links ?? [], view.notes ?? []) }
+    laid('memberships', membershipEntries)
+    laid('attendances', attendanceEntries)
+    laid('operations', operationEntries)
+    laid('incidents', incidentEntries)
+    laid('stays', stayEntries)
+    laid('ranks', rankHistory)
   }
 
   // Who is signed in may be known only after the page has loaded.

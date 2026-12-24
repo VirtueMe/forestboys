@@ -1,5 +1,5 @@
 /**
- * PATCH /api/admin/person/:slug/operations — replace PARTICIPATED_IN edges.
+ * PATCH /api/admin/person/:slug/operations — save to the working copy (#539) the person's PARTICIPATED_IN edges.
  *
  * Body: { operations: [{ operationSlug }] }
  *
@@ -10,12 +10,15 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { saveRelations } from '~/_lib/person-working-relations.ts'
+import { onPerson, seenEtag } from '~/_lib/working-request.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { saveEdgeSet } from '~/_lib/edge-set.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING:        R2Bucket
 }
 
 interface OperationInput {
@@ -42,18 +45,11 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     }
   }
 
-  try {
-    const res = await saveEdgeSet(env, {
-      actor: actorOf(guard), via: 'editor',
-      anchor: { label: 'Person', slug }, rel: 'PARTICIPATED_IN', direction: 'out', targetLabel: 'Operation',
-      items: operations.map(o => ({ slug: o.operationSlug })),
-    })
-    if (res === 'missing') return json({ error: 'Finnes ikke: person ' + slug }, 404)
-
-    return json({ ok: true, count: operations.length })
-  } catch (e) {
-    return json({ error: (e as Error).message }, 502)
-  }
+  return onPerson(env, slug, async (person) => {
+    const out = await saveRelations(env, env.WORKING, person, seenEtag(request), actorOf(guard), 'operations',
+      operations.map(o => ({ label: 'Operation', slug: o.operationSlug })))
+    return 'error' in out ? out : { count: operations.length, etag: out.etag }
+  })
 }
 
 function json(data: unknown, status = 200): Response {

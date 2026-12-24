@@ -8,7 +8,8 @@
 import type { R2Bucket } from '@cloudflare/workers-types'
 import { requireEditor } from '~/_lib/require-editor.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { copyView, discardCopy, findPerson } from '~/_lib/person-working.ts'
+import { discardCopy, findPerson } from '~/_lib/person-working.ts'
+import { copyView } from '~/_lib/person-working-view.ts'
 import { failed, json, seenEtag } from '~/_lib/working-request.ts'
 
 interface Env extends Neo4jEnv { SESSION_SECRET: string; WORKING: R2Bucket }

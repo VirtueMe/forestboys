@@ -21,7 +21,7 @@ export const RankHistoryStrategy: RelationStrategy = {
     const rows = await readQuery<RankRow>('relation.personRanks', { slug: personSlug })
     return rows.map(r => ({ ...edgeRowToEntry(r), acting: r.acting === true }))
   },
-  saveEntries(personSlug, entries) {
+  saveEntries(personSlug, entries, send) {
     return saveEdgeEntries(
       `/api/admin/person/${encodeURIComponent(personSlug)}/ranks`, 'ranks',
       entries,
@@ -30,10 +30,11 @@ export const RankHistoryStrategy: RelationStrategy = {
         from: e.startDate, to: e.endDate, acting: e.acting === true,
         sourceRefs: e.sourceRefs ?? [],
       })),
+      {}, send,
     )
   },
-  saveNote: (_personSlug, entryId, sections) =>
-    saveEdgeNote(`/api/admin/rank-note/${encodeURIComponent(entryId)}`, sections),
+  saveNote: (_personSlug, entryId, sections, send) =>
+    saveEdgeNote(`/api/admin/rank-note/${encodeURIComponent(entryId)}`, sections, send),
   targetRoute() { return '/admin/ranks' },
 }
 

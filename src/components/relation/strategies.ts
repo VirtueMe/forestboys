@@ -6,6 +6,7 @@
 
 import { readQuery } from '@/composables/useNeo4j.ts'
 import { authFetch }  from '@/composables/useAuth.ts'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { RelationEntry, RelationStrategy, RelationTarget } from './RelationStrategy.ts'
 import { pickerTargets } from './editorTargets.ts'
@@ -80,6 +81,7 @@ async function saveNoteForPair(
   targetSlug: string,
   endpoint:   'membership-note' | 'attendance-note' | 'incident-note' | 'operation-note',
   sections:   Section[],
+  send:       Send = authFetch,
 ): Promise<void> {
   const payload = {
     sections: [...sections].sort((a, b) => a.order - b.order).map(s => ({
@@ -89,7 +91,7 @@ async function saveNoteForPair(
       sourcedFromId: s.sourcedFrom?.id ?? null,
     })),
   }
-  const res = await authFetch(
+  const res = await send(
     `/api/admin/person/${encodeURIComponent(personSlug)}/${endpoint}/${encodeURIComponent(targetSlug)}`,
     {
       method:  'PATCH',
@@ -109,8 +111,8 @@ export const MembershipStrategy: RelationStrategy = {
     const rows = await readQuery<EntryRow>('relation.personMemberships', { slug: personSlug })
     return rows.map(r => rowToEntry(r, { includeRole: true, includePassed: false }))
   },
-  async saveEntries(personSlug, entries) {
-    const res = await authFetch(`/api/admin/person/${encodeURIComponent(personSlug)}/memberships`, {
+  async saveEntries(personSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/person/${encodeURIComponent(personSlug)}/memberships`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -127,8 +129,8 @@ export const MembershipStrategy: RelationStrategy = {
       throw new Error(body.error ?? `HTTP ${res.status}`)
     }
   },
-  saveNote(personSlug, targetSlug, sections) {
-    return saveNoteForPair(personSlug, targetSlug, 'membership-note', sections)
+  saveNote(personSlug, targetSlug, sections, send) {
+    return saveNoteForPair(personSlug, targetSlug, 'membership-note', sections, send)
   },
   targetRoute(entry) { return `/district/${entry.targetSlug}` },
 }
@@ -139,8 +141,8 @@ export const AttendanceStrategy: RelationStrategy = {
     const rows = await readQuery<EntryRow>('relation.personAttendances', { slug: personSlug })
     return rows.map(r => rowToEntry(r, { includeRole: false, includePassed: true }))
   },
-  async saveEntries(personSlug, entries) {
-    const res = await authFetch(`/api/admin/person/${encodeURIComponent(personSlug)}/attendances`, {
+  async saveEntries(personSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/person/${encodeURIComponent(personSlug)}/attendances`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -157,8 +159,8 @@ export const AttendanceStrategy: RelationStrategy = {
       throw new Error(body.error ?? `HTTP ${res.status}`)
     }
   },
-  saveNote(personSlug, targetSlug, sections) {
-    return saveNoteForPair(personSlug, targetSlug, 'attendance-note', sections)
+  saveNote(personSlug, targetSlug, sections, send) {
+    return saveNoteForPair(personSlug, targetSlug, 'attendance-note', sections, send)
   },
   targetRoute(entry) { return `/district/${entry.targetSlug}` },
 }
@@ -175,8 +177,8 @@ export const IncidentStrategy: RelationStrategy = {
     const rows = await readQuery<EntryRow>('relation.personIncidents', { slug: personSlug })
     return rows.map(r => rowToEntry(r, { includeRole: false, includePassed: false }))
   },
-  async saveEntries(personSlug, entries) {
-    const res = await authFetch(`/api/admin/person/${encodeURIComponent(personSlug)}/incidents`, {
+  async saveEntries(personSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/person/${encodeURIComponent(personSlug)}/incidents`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -188,8 +190,8 @@ export const IncidentStrategy: RelationStrategy = {
       throw new Error(body.error ?? `HTTP ${res.status}`)
     }
   },
-  saveNote(personSlug, targetSlug, sections) {
-    return saveNoteForPair(personSlug, targetSlug, 'incident-note', sections)
+  saveNote(personSlug, targetSlug, sections, send) {
+    return saveNoteForPair(personSlug, targetSlug, 'incident-note', sections, send)
   },
   targetRoute(entry) { return `/events/${entry.targetSlug}` },
 }
@@ -207,8 +209,8 @@ export const OperationStrategy: RelationStrategy = {
     const rows = await readQuery<EntryRow>('relation.personOperations', { slug: personSlug })
     return rows.map(r => rowToEntry(r, { includeRole: false, includePassed: false }))
   },
-  async saveEntries(personSlug, entries) {
-    const res = await authFetch(`/api/admin/person/${encodeURIComponent(personSlug)}/operations`, {
+  async saveEntries(personSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/person/${encodeURIComponent(personSlug)}/operations`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -220,8 +222,8 @@ export const OperationStrategy: RelationStrategy = {
       throw new Error(body.error ?? `HTTP ${res.status}`)
     }
   },
-  saveNote(personSlug, targetSlug, sections) {
-    return saveNoteForPair(personSlug, targetSlug, 'operation-note', sections)
+  saveNote(personSlug, targetSlug, sections, send) {
+    return saveNoteForPair(personSlug, targetSlug, 'operation-note', sections, send)
   },
   targetRoute(entry) { return `/events/${entry.targetSlug}` },
 }

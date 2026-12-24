@@ -202,6 +202,7 @@
 <script setup lang="ts">
 // Parent owns the `entries` array (reactive). Editor mutates in place.
 /* eslint-disable vue/no-mutating-props */
+import type { Send } from '@/composables/useWorkingCopy.ts'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, useTemplateRef, watch, toRef } from 'vue'
 import SectionsEditor, { type Section } from '@/components/SectionsEditor.vue'
 import { useSaveSection, throwingSave } from '@/composables/useSaveRegistry.ts'
@@ -251,6 +252,8 @@ const props = withDefaults(defineProps<{
   eventDates?:      boolean
   /** Rows can be moved up, down or to the top; the strategy must save the list in order (#355). */
   reorderable?:     boolean
+  /** How the page saves, when not straight to the graph: the person page's working copy (#539). */
+  send?:            Send
   /** A list longer than this is a scroll view of its first rows, with a toggle for the whole list (#393). 0 = never. */
   visibleRows?:     number
 }>(), {
@@ -258,6 +261,7 @@ const props = withDefaults(defineProps<{
   showDates:       true,
   eventDates:      false,
   reorderable:     false,
+  send:            undefined,
   visibleRows:     10,
   showPassed:      false,
   showDescription: true,
@@ -498,7 +502,7 @@ async function save() {
   saving.value = true
   error.value = null
   try {
-    await props.strategy.saveEntries(props.parentSlug, props.entries)
+    await props.strategy.saveEntries(props.parentSlug, props.entries, props.send)
 
     // saveEntries has assigned edgeIds to new rows by now.
     const currentKeys  = new Set(props.entries.map(noteKey).filter(Boolean))
@@ -511,7 +515,7 @@ async function save() {
       const draft = props.entries.find(e => noteKey(e) === key)
       const sections = draft?.sections ?? []
       if ((before.get(key) ?? sectionsSignature([])) === sectionsSignature(sections)) continue
-      await props.strategy.saveNote(props.parentSlug, key, sections)
+      await props.strategy.saveNote(props.parentSlug, key, sections, props.send)
     }
 
     for (const e of props.entries) e.hasDescription = e.sections.length > 0

@@ -31,8 +31,8 @@ function stayFields(e: RelationEntry) {
   }
 }
 
-const saveStayNote = (stayId: string, sections: Parameters<typeof saveEdgeNote>[1]) =>
-  saveEdgeNote(`/api/admin/stay-note/${encodeURIComponent(stayId)}`, sections)
+const saveStayNote = (stayId: string, sections: Parameters<typeof saveEdgeNote>[1], send?: Parameters<typeof saveEdgeNote>[2]) =>
+  saveEdgeNote(`/api/admin/stay-note/${encodeURIComponent(stayId)}`, sections, send)
 
 export function splitPlace(targetSlug: string): { kind: PlaceKind; slug: string } {
   const i = targetSlug.indexOf(':')
@@ -46,14 +46,15 @@ export const PersonStaysStrategy: RelationStrategy = {
     const rows = await readQuery<StayRow>('relation.personStays', { slug: personSlug })
     return rows.map(rowToEntry)
   },
-  saveEntries(personSlug, entries) {
+  saveEntries(personSlug, entries, send) {
     return saveEdgeEntries(
       `/api/admin/person/${encodeURIComponent(personSlug)}/stays`, 'stays',
       entries,
       entries.map(e => ({ place: e.targetSlug, ...stayFields(e) })),
+      {}, send,
     )
   },
-  saveNote: (_personSlug, stayId, sections) => saveStayNote(stayId, sections),
+  saveNote: (_personSlug, stayId, sections, send) => saveStayNote(stayId, sections, send),
   targetRoute(entry) {
     const { kind, slug } = splitPlace(entry.targetSlug)
     return kind === 'station' ? `/station/${slug}` : usePlaceRoute()(slug)

@@ -14,7 +14,7 @@ import { contentSha } from './stable-sha.ts'
 import type { BundleOp } from './bundle-validate.ts'
 import type { Actor } from './entity-facade.ts'
 import { hasChanges, withEditor, type Editor, type WorkingCopy } from '../../src/utils/workingCopy.ts'
-import { contentToIds, referredKeys, toIds, toSlugs } from '../../src/utils/workingRefs.ts'
+import { contentToIds, referredKeys, toIds } from '../../src/utils/workingRefs.ts'
 import {
   applyEntityOps, checkDescriptionDrift, checkMissingEnds, checkOpLinks, checkPropDrift, checkWorkingDrift,
   type BundleOp as ApplyOp,
@@ -78,14 +78,18 @@ const moved = (stored: Stored): WorkingFailure => {
   }
 }
 
-export const changeKey = (op: BundleOp): string =>
-  op.op === 'set-description' || op.op === 'remove-description' ? `section:${op.order}` : op.op
+export const changeKey = (op: BundleOp): string => {
+  if (op.op === 'set-description' || op.op === 'remove-description') return `section:${op.order}`
+  if (op.op === 'add-edge' || op.op === 'remove-edge') return `edge:${op.type}:${op.edgeId ?? op.to}`
+  if (op.op === 'set-note') return `note:${op.note}:${op.target}`
+  return op.op
+}
 
 /**
  * Write what `change` makes of the copy. The stamps follow what it changed: a change that is new or different is the
  * saver's, one that is as before keeps whoever made it, one that is gone takes its stamp with it.
  */
-async function save(
+export async function savePersonOps(
   bucket: R2Bucket, person: Person, etag: string | null, actor: Actor,
   change: (copy: WorkingCopy) => Promise<{ ops: BundleOp[]; name?: string }>,
 ): Promise<{ etag: string; copy: WorkingCopy } | WorkingFailure> {
@@ -125,7 +129,7 @@ const same = (a: unknown, b: unknown) => (a ?? null) === (b ?? null)
 
 /** Save basic fields. One set back to what is published is no change. */
 export function saveProps(bucket: R2Bucket, person: Person, etag: string | null, actor: Actor, props: Record<string, Scalar>) {
-  return save(bucket, person, etag, actor, (copy) => {
+  return savePersonOps(bucket, person, etag, actor, (copy) => {
     const held = copy.ops.find((o): o is Extract<BundleOp, { op: 'set-props' }> => o.op === 'set-props')?.props ?? {}
     const merged = { ...held }
     for (const [name, to] of Object.entries(props)) {
@@ -143,13 +147,13 @@ export function saveProps(bucket: R2Bucket, person: Person, etag: string | null,
 
 /** Save the description: the whole list of sections, as the editor holds it. */
 export function saveSections(env: Neo4jEnv, bucket: R2Bucket, person: Person, etag: string | null, actor: Actor, sections: SectionSave[]) {
-  return save(bucket, person, etag, actor, async (copy) => {
+  return savePersonOps(bucket, person, etag, actor, async (copy) => {
     const live = await personSections(env, person.slug)
     const draft: BundleOp[] = sections.map(s => ({ op: 'set-description', order: s.order, content: s.content, expectedSha: '' }))
     const ix = await loadPageIndex(env, referredKeys(draft, live.map(s => s.content)))
     const held = new Map(copy.ops.flatMap(o => o.op === 'set-description' || o.op === 'remove-description' ? [[o.order, o] as const] : []))
 
-    const ops: BundleOp[] = copy.ops.filter(o => o.op !== 'set-description' && o.op !== 'remove-description')
+    const ops: BundleOp[] = []
     const sent = new Map(sections.map(s => [s.order, s]))
     for (const order of [...new Set([...live.map(s => s.order), ...sent.keys()])].sort((a, b) => a - b)) {
       const published = live.find(s => s.order === order)
@@ -169,7 +173,8 @@ export function saveSections(env: Neo4jEnv, bucket: R2Bucket, person: Person, et
       ops.push({ op: 'set-description', order, content, expectedSha, expectedSourcesSha, ...sources })
     }
     // Only edge ends can be missing on a save, and there are none here.
-    return { ops: toIds(ops, ix).value }
+    const rest = copy.ops.filter(o => o.op !== 'set-description' && o.op !== 'remove-description')
+    return { ops: [...rest, ...toIds(ops, ix).value] }
   })
 }
 
@@ -194,6 +199,9 @@ function forApply(ops: BundleOp[], person: Person): ApplyOp[] {
     mark(`${name}_sourceRef`, 'admin-edit')
     mark(`${name}_state`, to === null ? 'unknown' : 'verified')
   }
+  // A known rank makes the person a soldier, unless an editor has chosen the type.
+  const ranked = ops.some(o => o.op === 'add-edge' && o.type === 'RANK')
+  if (ranked && !set?.props.type && person.props.type_sourceRef !== 'admin-edit' && person.props.type !== 'soldier') mark('type', 'soldier')
   if (person.props.state === 'draft') mark('state', 'published')
   const rest = ops.filter(o => o !== set)
   const props = { ...set?.props, ...extra }
@@ -246,45 +254,6 @@ export async function publishCopy(
   } catch (e) {
     await writeWorkingCopy(bucket, copy, locked)
     throw e
-  }
-}
-
-/** The copy as the editor's page lays it over the published person: links by slug, sources with their names. */
-export async function copyView(env: Neo4jEnv, bucket: R2Bucket, person: Person) {
-  const { copy, etag } = await loadCopy(bucket, person)
-  const props = copy.ops.find((o): o is Extract<BundleOp, { op: 'set-props' }> => o.op === 'set-props')?.props ?? {}
-  const base = {
-    etag,
-    pending: hasChanges(copy),
-    editors: copy.editors,
-    stamps: copy.stamps ?? {},
-    props,
-  }
-  if (!copy.ops.some(o => o.op === 'set-description' || o.op === 'remove-description')) return { ...base, sections: null }
-
-  const live = await personSections(env, person.slug)
-  const ix = await loadPageIndex(env, referredKeys(copy.ops, live.map(s => s.content)))
-  const byOrder = new Map(live.map(s => [s.order, s]))
-  for (const op of toSlugs(copy.ops, ix).value) {
-    if (op.op === 'remove-description') byOrder.delete(op.order)
-    if (op.op === 'set-description') byOrder.set(op.order, {
-      order: op.order, content: op.content, citations: op.citations ?? [], sourcedFromId: op.sourcedFromId ?? null,
-    })
-  }
-  const sections = [...byOrder.values()].sort((a, b) => a.order - b.order)
-
-  const ids = sections.flatMap(s => [...s.citations.map(c => c.sourceId), ...(s.sourcedFromId ? [s.sourcedFromId] : [])])
-  const sources = await runCypher<{ id: string; title: string | null; url: string | null; authorFreeText: string | null; license: string | null; attribution: string | null }>(env, `
-    MATCH (s:Source) WHERE s.id IN $ids
-    RETURN s.id AS id, s.title AS title, s.url AS url, s.authorFreeText AS authorFreeText, s.license AS license, s.attribution AS attribution`, { ids }, 'Read')
-  const source = (id: string) => sources.find(s => s.id === id) ?? { id, title: null, url: null, authorFreeText: null, license: null, attribution: null }
-  return {
-    ...base,
-    sections: sections.map(s => ({
-      order: s.order, content: s.content,
-      citations: s.citations.map(c => ({ inline: c.inline, source: source(c.sourceId) })),
-      sourcedFrom: s.sourcedFromId ? source(s.sourcedFromId) : null,
-    })),
   }
 }
 

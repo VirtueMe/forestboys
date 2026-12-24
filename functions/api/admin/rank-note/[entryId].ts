@@ -13,12 +13,16 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { saveNote } from '~/_lib/person-working-relations.ts'
+import { onPerson, PERSON_HEADER, seenEtag } from '~/_lib/working-request.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import { RANK_NOTE, parseSections, writeEdgeNote } from '~/_lib/edge-note.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING:        R2Bucket
 }
 
 export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params }) => {
@@ -27,6 +31,15 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
 
   const sections = parseSections(await request.json().catch(() => null))
   if (typeof sections === 'string') return json({ error: sections }, 400)
+
+  // From the person's own page it is saved to the working copy (#539).
+  const personSlug = request.headers.get(PERSON_HEADER)
+  if (personSlug) {
+    return onPerson(env, personSlug, async (person) => {
+      const out = await saveNote(env, env.WORKING, person, seenEtag(request), actorOf(guard), 'rank', String(params.entryId), sections)
+      return 'error' in out ? out : { count: sections.length, etag: out.etag }
+    })
+  }
 
   try {
     const out = await writeEdgeNote(env, RANK_NOTE, String(params.entryId), sections, { actor: actorOf(guard), via: 'editor' })

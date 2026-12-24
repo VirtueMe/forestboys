@@ -8,6 +8,7 @@ import { PAGE_LABELS } from './page-id.ts'
 import { KIND_LABELS } from './duplicate.ts'
 import { labelExpr } from './entity-images.ts'
 import { contentSha } from './stable-sha.ts'
+import { noteSha, readNote, type NoteSection } from './working-ops.ts'
 import type { BundleOp } from './bundle-validate.ts'
 import type { WorkingCopy } from '../../src/utils/workingCopy.ts'
 import { contentToIds, pageIndex, referredKeys, toSlugs, type PageIndex, type PageRef } from '../../src/utils/workingRefs.ts'
@@ -49,12 +50,27 @@ export async function publishableOps(env: Neo4jEnv, copy: WorkingCopy): Promise<
   const live = await runCypher<{ order: number; content: string | null }>(env, `
     MATCH (${own} {id: $id})-[:HAS_CONTENT]->(d:Description)
     RETURN d.order AS order, d.content AS content`, { id: copy.id }, 'Read')
-  const ix = await loadPageIndex(env, referredKeys(copy.ops, live.flatMap(d => d.content ? [d.content] : [])))
+  // Stored in id form: a note's live content is read by the slugs, so those are found first.
+  const first = await loadPageIndex(env, referredKeys(copy.ops))
+  const notes = new Map<BundleOp, NoteSection[]>()
+  for (const [i, op] of toSlugs(copy.ops, first).value.entries()) {
+    if (op.op === 'set-note') notes.set(copy.ops[i], await readNote(env, self.slug, op.note, op.target))
+  }
+  const contents = [...live.flatMap(d => d.content ? [d.content] : []), ...[...notes.values()].flat().map(s => s.content)]
+  const ix = await loadPageIndex(env, referredKeys(copy.ops, contents))
 
   const { value, missing } = toSlugs(copy.ops, ix)
   if (missing.length) return { ok: false, error: 'missing', missing }
 
+  const noteShas = new Map(await Promise.all(copy.ops.map(async (held): Promise<[string, string]> => {
+    const now = notes.get(held)
+    if (held.op !== 'set-note' || !now?.length) return ['', '']
+    const inIds = await noteSha(now.map(s => ({ ...s, content: contentToIds(s.content, ix) })))
+    return [`${held.note} ${held.expectedSha}`, inIds === held.expectedSha ? await noteSha(now) : held.expectedSha]
+  })))
+
   const ops = await Promise.all(value.map(async (op): Promise<BundleOp> => {
+    if (op.op === 'set-note') return { ...op, expectedSha: noteShas.get(`${op.note} ${op.expectedSha}`) ?? op.expectedSha }
     if (op.op !== 'set-description' && op.op !== 'remove-description') return op
     const now = live.find(d => Number(d.order) === op.order)?.content
     if (!now || await contentSha(contentToIds(now, ix)) !== op.expectedSha) return op

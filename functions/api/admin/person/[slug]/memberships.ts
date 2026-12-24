@@ -1,5 +1,5 @@
 /**
- * PATCH /api/admin/person/:slug/memberships — replace MEMBER_OF edges on a Person.
+ * PATCH /api/admin/person/:slug/memberships — save to the working copy (#539) the person's MEMBER_OF edges on a Person.
  *
  * Body: { memberships: [{ unitSlug, role?, startDate?, endDate?, description? }] }
  *
@@ -7,13 +7,16 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { saveRelations } from '~/_lib/person-working-relations.ts'
+import { onPerson, seenEtag } from '~/_lib/working-request.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { saveEdgeSet } from '~/_lib/edge-set.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
 import { findInvalidRole } from '~/_lib/role-scopes.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING:        R2Bucket
 }
 
 
@@ -56,26 +59,14 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     return json({ error: (e as Error).message }, 502)
   }
 
-  try {
-    const res = await saveEdgeSet(env, {
-      actor: actorOf(guard), via: 'editor',
-      anchor: { label: 'Person', slug }, rel: 'MEMBER_OF', direction: 'out', targetLabel: 'Unit',
-      targetWhere: "coalesce(t.type, '') <> 'course'",
-      items: memberships.map(m => ({
-        slug:  m.unitSlug,
-        props: {
-          role:      typeof m.role      === 'string' ? m.role      : null,
-          startDate: typeof m.startDate === 'string' ? m.startDate : null,
-          endDate:   typeof m.endDate   === 'string' ? m.endDate   : null,
-        },
-      })),
-    })
-    if (res === 'missing') return json({ error: 'Finnes ikke: person ' + slug }, 404)
-
-    return json({ ok: true, count: memberships.length })
-  } catch (e) {
-    return json({ error: (e as Error).message }, 502)
-  }
+  return onPerson(env, slug, async (person) => {
+    const out = await saveRelations(env, env.WORKING, person, seenEtag(request), actorOf(guard), 'memberships',
+      memberships.map(m => ({
+        label: 'Unit', slug: m.unitSlug,
+        props: { role: m.role ?? null, startDate: m.startDate ?? null, endDate: m.endDate ?? null },
+      })))
+    return 'error' in out ? out : { count: memberships.length, etag: out.etag }
+  })
 }
 
 function json(data: unknown, status = 200): Response {

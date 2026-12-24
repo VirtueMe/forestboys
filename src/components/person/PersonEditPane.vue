@@ -32,11 +32,13 @@
         :known="knownRank"
         :options="rankOptions"
         :history="rankHistory"
+        :send="send"
         @saved="rank => emit('savedRank', rank)"
       />
 
       <PersonRelations
         mode="edit"
+        :send="send"
         :slug="person.slug"
         :data="data"
         :pending-expand-event="pendingExpandEvent"

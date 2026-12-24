@@ -1,6 +1,7 @@
 <template>
   <RelationListEditor
     :parent-slug="slug"
+    :send="send"
     :entries="entries"
     :targets="targets"
     :strategy="RankHistoryStrategy"
@@ -40,6 +41,7 @@
  * unless the closed row's `to` was changed by hand in between.
  */
 import { watch } from 'vue'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 import RelationListEditor from '@/components/relation/RelationListEditor.vue'
 import { RankHistoryStrategy, actingLabel } from '@/components/relation/rankStrategies.ts'
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
@@ -49,6 +51,7 @@ const props = defineProps<{
   slug:    string
   entries: RelationEntry[]
   targets: RelationTarget[]
+  send:    Send
 }>()
 
 const emit = defineEmits<{ saved: [] }>()
