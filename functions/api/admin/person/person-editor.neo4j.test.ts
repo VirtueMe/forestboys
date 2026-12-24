@@ -19,6 +19,7 @@ const rename     = await import('../[kind]/[slug]/rename.ts')
 const membership = await import('./[slug]/membership-note/[unitSlug].ts')
 const operation  = await import('./[slug]/operation-note/[operationSlug].ts')
 const memberships = await import('./[slug]/memberships.ts')
+const attendances = await import('./[slug]/attendances.ts')
 const operations  = await import('./[slug]/operations.ts')
 const stays       = await import('./[slug]/stays.ts')
 const stayNote    = await import('../stay-note/[stayId].ts')
@@ -232,6 +233,64 @@ describe.skipIf(!ENABLED)('the person editor writes through the entity facade, a
     expect((await send(membership.onRequestPatch, { slug, unitSlug: `${P}no-unit` }, note(1))).status).toBe(404)
     expect((await call(operation.onRequestPatch, 'PATCH', { slug: `${P}nobody`, operationSlug: `${P}op` }, { sections: [] }, null, `${P}nobody`)).status).toBe(404)
     expect(await view()).toMatchObject({ pending: false })
+  })
+
+  it('«not passed» on a course is saved, and is not the same as unset', async () => {
+    const course = `${P}course`
+    await q(`CREATE (:Unit {slug: $c, id: $c, type: 'course', state: 'published'})`, { c: course })
+    const save = (passed: boolean | null) => send(attendances.onRequestPatch, { slug }, { attendances: [{ unitSlug: course, passed }] })
+    await save(null)
+    await publishIt()
+    await save(false)
+    expect((await view()).links).toMatchObject([{ list: 'attendances', action: 'change', fields: { passed: false } }])
+    await publishIt()
+    expect(await q(`MATCH (:Person {slug: $s})-[a:ATTENDED]->() RETURN a.passed AS passed`, { s: slug })).toEqual([{ passed: false }])
+  })
+
+  it('a link to an event that has changed kind since is refused, not written with the old type', async () => {
+    const event = `${P}turns`
+    await q(`CREATE (:Operation {slug: $e, id: $e, codeName: 'Turns', state: 'published'})`, { e: event })
+    await send(operations.onRequestPatch, { slug }, { operations: [{ operationSlug: `${P}op` }, { operationSlug: event }] })
+    await q(`MATCH (o:Operation {slug: $e}) REMOVE o:Operation SET o:Incident`, { e: event })
+    expect((await publishIt()).body).toMatchObject({ code: 'kind' })
+    expect(await q(`MATCH (:Person {slug: $s})-[r:PARTICIPATED_IN]->(:Incident) RETURN r`, { s: slug })).toEqual([])
+    await call(working.onRequestDelete, 'DELETE', { slug }, {}, await etag())
+  })
+
+  it('a rank shows a civilian as a soldier before it is published, and undoing the rank takes it back', async () => {
+    await q(`MATCH (p:Person {slug: $s}) OPTIONAL MATCH (p)-[r:RANK]->() DELETE r SET p.type = 'civilian' REMOVE p.type_sourceRef`, { s: slug })
+    await send(rank.onRequestPatch, { slug }, { rankSlug: `${P}rank` })
+    const seen = await view()
+    expect(seen.props).toMatchObject({ type: { from: 'civilian', to: 'soldier' } })
+    expect(seen.changes).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'rank', at: 'field', target: 'type', published: 'Sivil' })]))
+    await call(working.onRequestDelete, 'DELETE', { slug }, {}, await etag())
+  })
+
+  it('a note with links publishes when a link to a page deleted since is taken off too', async () => {
+    const gone = `${P}gone`
+    await q(`CREATE (:Unit {slug: $g, id: $g, state: 'published'}) WITH 1 AS x MATCH (p:Person {slug: $s}) MATCH (u:Unit {slug: $g}) CREATE (p)-[:MEMBER_OF]->(u)`, { g: gone, s: slug })
+    const linked = JSON.stringify([{ _type: 'block', _key: 'k', markDefs: [{ _type: 'link', _key: 'l', href: `/district/${unit}` }], children: [{ _type: 'span', _key: 's', text: 'x', marks: ['l'] }] }])
+    const put = (content: string) => send(membership.onRequestPatch, { slug, unitSlug: unit }, { sections: [{ order: 1, content }] })
+    await send(memberships.onRequestPatch, { slug }, { memberships: [{ unitSlug: unit }, { unitSlug: gone }] })
+    await put(linked)
+    await publishIt()
+    await send(memberships.onRequestPatch, { slug }, { memberships: [{ unitSlug: unit }] })
+    await put(linked.replace('"x"', '"y"'))
+    await q(`MATCH (u:Unit {slug: $g}) DETACH DELETE u`, { g: gone })
+    expect((await publishIt()).body).toMatchObject({ ok: true })
+  })
+
+  it('a publish that fails hands the page the version the copy now has', async () => {
+    await save({ home: 'Lom' })
+    const real = globalThis.fetch
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
+      typeof init?.body === 'string' && init.body.includes('SET n += $set') ? Promise.reject(new Error('down')) : real(input, init))
+    const failed = await publishIt()
+    spy.mockRestore()
+    expect(failed.status).toBe(502)
+    expect(failed.body.etag).toBe(await etag())
+    expect((await publishIt()).body).toMatchObject({ ok: true })
+    expect((await inGraph()).home).toBe('Lom')
   })
 
   it('a new address waits in the copy, and publishing renames the page', async () => {

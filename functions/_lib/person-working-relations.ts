@@ -53,8 +53,10 @@ type EdgeOp = Extract<BundleOp, { op: 'add-edge' | 'remove-edge' }>
 
 interface LiveLink { label: string; slug: string; edgeId: string | null; props: Record<string, unknown> }
 
-// An unset flag, an unset list and an unset value are the same as the graph not holding the property.
-const plain = (v: unknown) => JSON.stringify(v === undefined || v === false || (Array.isArray(v) && !v.length) ? null : v)
+// An unset value and an empty list are the same as the graph not holding the property, and so is «not acting». «Not
+// passed» is an answer of its own.
+const plain = (field: string, v: unknown) =>
+  JSON.stringify(v === undefined || (field === 'acting' && v === false) || (Array.isArray(v) && !v.length) ? null : v)
 
 async function liveLinks(env: Neo4jEnv, slug: string, group: Group): Promise<LiveLink[]> {
   const rows = await runCypher<LiveLink>(env, `
@@ -93,7 +95,7 @@ function edgeOps(group: Group, person: Person, live: LiveLink[], links: Link[]):
     const to = `${link.label}:${link.slug}`
     const held = published.get(key)
     const sent = pick(link.props ?? {})
-    const unchanged = held?.some(l => `${l.label}:${l.slug}` === to && group.fields.every(f => plain(l.props[f]) === plain(sent[f])))
+    const unchanged = held?.some(l => `${l.label}:${l.slug}` === to && group.fields.every(f => plain(f, l.props[f]) === plain(f, sent[f])))
     if (unchanged) return []
     return [{
       op: 'add-edge', type: group.type, from, to, ...ids(link.edgeId),

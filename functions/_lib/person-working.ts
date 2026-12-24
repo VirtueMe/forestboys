@@ -73,7 +73,7 @@ const publishing = (c: WorkingCopy) => !!c.publishing && Date.now() - Date.parse
 const moved = (stored: Stored): WorkingFailure => {
   const who = stored.copy.editors.at(-1)?.name
   return {
-    code: 'conflict', status: 409, etag: stored.etag, editors: stored.copy.editors,
+    code: 'conflict', status: 409, etag: stored.etag, editors: stored.copy.editors, publishing: publishing(stored.copy),
     error: publishing(stored.copy)
       ? 'Endringene publiseres akkurat nå. Prøv igjen om litt.'
       : `${who ?? 'Noen andre'} har lagret i mellomtiden. Det du har skrevet står her ennå. Lagre en gang til for å lagre over.`,
@@ -189,6 +189,9 @@ export async function discardCopy(bucket: R2Bucket, person: Person, etag: string
   return written ? { etag: written } : moved(await loadCopy(bucket, person))
 }
 
+/** The kind of page a link of this type leads to, where the type alone says it. */
+const TARGET_OF: Record<string, string> = { PARTICIPATED_IN: 'Operation', INVOLVED_IN: 'Incident' }
+
 // A link that was added or taken off takes its note's change with it.
 const NOTE_OF: Record<string, string> = {
   MEMBER_OF: 'membership', ATTENDED: 'attendance', PARTICIPATED_IN: 'operation', INVOLVED_IN: 'incident', STATIONED_AT: 'stay', HELD_RANK: 'rank',
@@ -253,6 +256,7 @@ export async function publishCopy(
   // A refusal hands the copy back as it was, under a new ETag.
   const refuse = async (failure: WorkingFailure) => ({ ...failure, etag: await writeWorkingCopy(bucket, copy, locked) })
 
+  let written = false
   try {
     const ready = await publishableOps(env, copy)
     if (!ready.ok) return refuse({
@@ -260,6 +264,12 @@ export async function publishCopy(
       error: ready.error === 'gone' ? 'Siden finnes ikke lenger.' : `Endringene viser til sider som ikke finnes lenger: ${ready.missing.join(', ')}`,
     })
     const entityId = ready.entityId
+    // An event can have gone from operation to incident since it was linked: the link's type says which it was.
+    const turned = ready.ops.flatMap(o => o.op === 'add-edge' && TARGET_OF[o.type] && !o.to.startsWith(`${TARGET_OF[o.type]}:`) ? [o.to] : [])
+    if (turned.length) return refuse({
+      code: 'kind', status: 409,
+      error: `En hendelse har byttet type siden du lagret (${turned.map(t => t.slice(t.indexOf(':') + 1)).join(', ')}). Angre koblingen og legg den inn på nytt.`,
+    })
     const ops = forApply(ready.ops, person)
 
     // The address may have been taken, or a bundle may have come for the page, since it was saved.
@@ -284,12 +294,14 @@ export async function publishCopy(
       // Nothing is created, so no origin is stamped: a `sanityId` is the origin that stamps nothing.
       { entityId, ops, derivedFrom: { sanityId: '', sanityRev: '' }, source: 'editor', generatedAt: at },
       `working:person:${copy.id}`, at, { actor, via: 'editor' })
+    written = true
     const emptyEtag = await writeWorkingCopy(bucket, emptied(copy), locked)
     const after = await runCypher<{ slug: string }>(env, `MATCH (p:Person {id: $id}) RETURN p.slug AS slug`, { id: copy.id }, 'Read')
     return { etag: emptyEtag, slug: after[0]?.slug ?? person.slug, applied: summary.appliedOps }
   } catch (e) {
-    await writeWorkingCopy(bucket, copy, locked)
-    throw e
+    // Once the graph has it, the copy is done with whatever failed after.
+    const etag = await writeWorkingCopy(bucket, written ? emptied(copy) : copy, locked)
+    return { status: 502, code: 'failed', error: (e as Error).message, etag }
   }
 }
 

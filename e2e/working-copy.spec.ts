@@ -132,4 +132,46 @@ test.describe('a person with a working copy', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Endre adressen' }).click()
     await expect.poll(() => sent).toEqual([[`${API}/rename-preview`, 'e1'], [`${API}/rename`, 'e1']])
   })
+
+  test('a publish refused for someone else\'s save shows theirs before it can be tried again', async ({ page }) => {
+    const copy = await open(page, 'Ulv')
+    await page.route(`**${API}/publish`, route => {
+      copy.secretName = 'Rev'
+      copy.etag = 'other'
+      return route.fulfill({ status: 409, json: { code: 'conflict', etag: 'other', editors: [EDITOR], error: 'x' } })
+    })
+    await page.getByTestId('publish-changes-btn').click()
+    await expect(bar(page)).toContainText('se gjennom endringene')
+    await expect(field(page)).toHaveValue('Rev')
+  })
+
+  test('the published address can be typed back over a waiting one', async ({ page }) => {
+    await open(page, 'Ulv')
+    const sent: unknown[] = []
+    await page.route(`**${API}/working`, route => route.request().method() !== 'GET' ? route.fallback() : route.fulfill({ json: {
+      etag: 'e1', pending: true, editors: [EDITOR], stamps: {}, sections: null, links: [], notes: [], knownRank: null, changes: [],
+      props: { slug: { from: person.slug, to: 'ny-adresse' } },
+    } }))
+    await page.route(new RegExp(`${API}/rename(-preview)?$`), route => {
+      sent.push([new URL(route.request().url()).pathname, route.request().postDataJSON()])
+      return route.fulfill({ json: { ok: true, saved: true, etag: 'e2' } })
+    })
+    await page.reload()
+    await page.getByRole('button', { name: 'Rediger', exact: true }).click()
+    const slug = page.locator('#edit-person-slug')
+    await expect(slug).toHaveValue('ny-adresse')
+    await slug.locator('xpath=..').getByRole('button').click()
+    await slug.fill(person.slug)
+    await page.locator('section', { has: slug }).getByRole('button', { name: 'Lagre', exact: true }).click()
+    await expect.poll(() => sent).toEqual([[`${API}/rename`, { slug: person.slug }]])
+  })
+
+  test('a list that cannot be read again after an undo shuts editing, as on a first load', async ({ page }) => {
+    await open(page, 'Ulv')
+    await page.route('**/api/neo4j/read', route => (route.request().postDataJSON() as { name: string }).name === 'relation.personMemberships'
+      ? route.fulfill({ status: 500, json: { error: 'down' } })
+      : route.fallback())
+    await page.getByRole('button', { name: 'Angre endringen av Dekknavn' }).click()
+    await expect(page.getByText('Redigering er slått av')).not.toHaveCount(0)
+  })
 })

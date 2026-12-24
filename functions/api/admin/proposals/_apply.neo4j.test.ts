@@ -256,6 +256,16 @@ describe.skipIf(!ENABLED)('apply, against the local Neo4j', () => {
     expect(Number((await q(`MATCH (a:SlugAlias) WHERE a.slug = $s RETURN count(a) AS n`, { s: `${P}ren-u` }))[0].n)).toBe(1)
   })
 
+  it('an event that changes kind and address in one go gets both', async () => {
+    await apply(`Operation:${P}turn-a`, [{ op: 'create-entity', kind: 'Operation', slug: `${P}turn-a`, props: {} }], SYNC)
+    await apply(`Operation:${P}turn-a`, [
+      { op: 'set-props', props: { slug: { from: `${P}turn-a`, to: `${P}turn-b` } } },
+      { op: 'set-kind', to: 'Incident' },
+    ], SYNC)
+    expect(await props('Incident', 'slug', `${P}turn-b`)).not.toBeNull()
+    expect(await props('Operation', 'slug', `${P}turn-b`)).toBeNull()
+  })
+
   it('a new page cannot take an old address, and deleting a page takes its old addresses with it (#96)', async () => {
     const count = async (cypher: string, params: Record<string, unknown>) => Number((await runCypher<{ n: number }>(env, cypher, params))[0].n)
     await apply(`Operation:${P}old-a`, [{ op: 'create-entity', kind: 'Operation', slug: `${P}old-a`, props: {} }], SYNC)

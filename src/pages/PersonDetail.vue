@@ -1,5 +1,6 @@
 <template>
   <DetailPage
+    ref="detail"
     :load="loadPerson"
     :reset="resetPerson"
     :not-found="!person"
@@ -113,20 +114,23 @@ const { isCreate, mode, pendingDescription, onCreated, clearPending } =
 
 const isProposalPreview = inject(ProposalPreviewKey, false)
 
+const detail = useTemplateRef<{ refresh(): Promise<void> }>('detail')
+
 /** Remounts the header after a publish, which may have published a draft. */
 const published = ref(0)
 async function onWorkingDone(slug: string) {
   published.value++
   if (slug !== neo4jPerson.value?.slug) await router.replace({ path: `/person/${slug}`, query: route.query, hash: route.hash })
-  else await loadPerson(slug)
+  else await detail.value?.refresh()
 }
 
 provideChangeMarks({
   changes: () => isProposalPreview ? [] : working.state.changes,
   async undo(key) {
     const refused = await working.undo(key)
-    if (!refused && neo4jPerson.value) await loadPerson(neo4jPerson.value.slug)
-    return refused
+    // Someone else's save refuses the undo: the page then shows theirs.
+    if (!refused || refused.moved) await detail.value?.refresh()
+    return refused?.error ?? null
   },
 })
 

@@ -574,7 +574,8 @@ export async function applyEntityOps(
 
   // Rename after the rest, which all match the entity by its current slug (#96).
   if (rename) {
-    const r = await renameSlug(env, { label: kind, from: slug, to: rename }, by)
+    // By now the entity has the kind it was changed to.
+    const r = await renameSlug(env, { label: setKind?.to ?? kind, from: slug, to: rename }, by)
     if ('error' in r) throw new Error(`rename ${entityId} → ${rename}: ${r.error}`)
     summary.appliedOps.push(`rename ${entityId} → ${rename} (${r.descriptions} descriptions, ${r.links} links rewritten)`)
   }
