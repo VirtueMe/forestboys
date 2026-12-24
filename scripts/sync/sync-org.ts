@@ -5,7 +5,7 @@
  * Sanity is master: a field where the graph differs is overwritten, an editor's change too (#548).
  * A document new in Sanity gets a node by the import's rule (an organization with
  * the `NN-` sort prefix split off, a district as a Unit of type district). The slug is not changed by a rename. Nodes with
- * no Sanity document are removed (#571); Sanity documents in LEFT_TO_JAN are listed, not brought in.
+ * no Sanity document are removed (#571).
  *
  * Before writing, the nodes it will change are saved to data/sanity-delta/<type>-before-<time>.json.
  *
@@ -18,7 +18,7 @@ import neo4j from 'neo4j-driver'
 import { loadEnv } from '../lib/env.ts'
 import { connectNeo4j, neo4jDriver, type Doc } from '../lib/person-sync.ts'
 import {
-  DISTRICT, LEFT_TO_JAN, ORGANIZATION, applyQuery, backupQuery, classifyOrg, createQuery, fetchSanityOrgs, graphQuery, newOrgProps,
+  DISTRICT, ORGANIZATION, applyQuery, backupQuery, classifyOrg, createQuery, fetchSanityOrgs, graphQuery, newOrgProps,
   newSlug, planOrg, sanityValue, slugsQuery, type GraphOrg, type OrgFieldName, type OrgKind, type OrgRow, type OrgVerdict,
 } from '../lib/org-sync.ts'
 import { tombstonedIds } from '../lib/tombstones.ts'
@@ -68,9 +68,8 @@ async function syncKind(kind: OrgKind, driver: ReturnType<typeof neo4jDriver>, e
   }
 
   // New in Sanity, and the slugs as they will be.
-  const left = docs.filter(d => !graph.has(d._id) && LEFT_TO_JAN.has(d._id))
   const dead = await tombstonedIds(driver)   // deleted into the trash (#519): not made again
-  const created = docs.filter(d => !graph.has(d._id) && !LEFT_TO_JAN.has(d._id) && !dead.has(d._id))
+  const created = docs.filter(d => !graph.has(d._id) && !dead.has(d._id))
   const deleted = [...graph.values()].filter(g => !sanity.has(g.sanityId))
   const used = new Set(taken)
   for (const g of deleted) used.delete(g.slug)   // their slugs are free
@@ -90,7 +89,6 @@ async function syncKind(kind: OrgKind, driver: ReturnType<typeof neo4jDriver>, e
   for (const [f, v] of Object.entries(count)) console.log(`    ${f.padEnd(6)} ${Object.entries(v).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(' · ')}`)
   console.log(`  New in Sanity: ${created.length}`)
   for (const d of created) console.log(`    + ${newSlug(kind, d)} — «${name(d)}»`)
-  for (const d of left) console.log(`  Left to Jan: «${name(d)}» (${LEFT_TO_JAN.get(d._id)})`)
   console.log(`  Deleted in Sanity, to remove: ${deleted.length}${deleted.length ? `: ${deleted.map(g => g.slug).join(', ')}` : ''}`)
   console.log(`  Left alone: ${held.length} field(s)`)
   for (const h of held.slice(0, 30)) console.log(`    ${h}`)
@@ -101,7 +99,7 @@ async function syncKind(kind: OrgKind, driver: ReturnType<typeof neo4jDriver>, e
     generatedAt: new Date().toISOString(), counts: count, held,
     rows: rows.filter(r => Object.keys(r.props).length).map(r => ({ slug: r.slug, props: r.props })),
     created: created.map(d => ({ slug: newSlug(kind, d), name: name(d) })),
-    leftToJan: left.map(d => d._id), removed: deleted.map(g => g.slug),
+    removed: deleted.map(g => g.slug),
   }, null, 2) + '\n')
 
   if (!write) return true

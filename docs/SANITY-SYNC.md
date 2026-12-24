@@ -400,9 +400,6 @@ district's its trimmed name, and a district is a `Unit` of type district.
   organization's prefix and raw name) and leaves the address alone: events link by
   `sanityId`, and a district `Unit` has no slug-alias route (`KIND_ROUTES`), so its old
   address could not be kept.
-- **Kompani Linge** (`NOR.I.C.1 Kompani Linge`, an organization the import made a `Unit`)
-  is left alone and listed (`LEFT_TO_JAN`): the graph no longer pursues it, and Jan decides
-  from the outline proposals. No Sanity event names it as its organization.
 - The eight organizations the graph made without a Sanity document (`haeren`, `raf`,
   `marinen`, …) are not touched: the sync only looks at nodes with a `sanityId`.
 
@@ -493,8 +490,6 @@ record of what the import did and which Sanity fields it read.
 If an input field changes, the mapping goes `stale` and a review bundle
 proposes a new one; until then the old one stands. Known cases:
 
-- Kompani Linge — was a Sanity organization → `Unit`; no longer pursued: the org sync leaves its document alone and
-  Jan decides from the outline proposals (#300)
 - Outlines absorbed into Operations / Persons: the nodes we made from outlines before the bundle pipeline are
   converted into bundles Jan accepts (#158, `BUNDLE-FORMAT.md`, *Earlier absorptions*); after that no node is a
   reshaping nobody reviewed, and what an absorption makes is a bundle (`PROPOSALS.md`)

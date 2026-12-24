@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sha, type Doc } from './person-sync.ts'
 import {
-  DISTRICT, LEFT_TO_JAN, ORGANIZATION, classifyOrg, newOrgProps, parseOrgName, planOrg, propsFor, sanityValue, slugify, stampsFor,
+  DISTRICT, ORGANIZATION, classifyOrg, newOrgProps, parseOrgName, planOrg, propsFor, sanityValue, slugify, stampsFor,
   type GraphOrg,
 } from './org-sync.ts'
 
@@ -27,10 +27,6 @@ describe('the import rule', () => {
     expect(parseOrgName('09-Catalina trafikken')).toEqual({ slug: 'catalina-trafikken', canonical: 'Catalina trafikken', sortPrefix: '09', raw: '09-Catalina trafikken' })
     expect(parseOrgName('3- Hæren')).toMatchObject({ canonical: 'Hæren', sortPrefix: '3', slug: 'haeren' })
     expect(parseOrgName('COHQ')).toEqual({ slug: 'cohq', canonical: 'COHQ', sortPrefix: null, raw: 'COHQ' })
-  })
-
-  it('does not bring Kompani Linge in', () => {
-    expect(LEFT_TO_JAN.has('bc2e9f77-64f5-470e-b743-2b6fbe0663f7')).toBe(true)
   })
 })
 
