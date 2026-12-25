@@ -70,13 +70,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, useTemplateRef, inject } from 'vue'
+import { ref, computed, watch, useTemplateRef, inject, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useLocationCache } from '../composables/useLocationCache.ts'
 import { usePersonData } from '../composables/usePersonData.ts'
 import { PersonDataKey, ProposalPreviewKey } from '../composables/proposalDataInjection.ts'
 import { provideChangeMarks } from '../composables/useChangeMarks.ts'
 import { useDetailCreateMode } from '../composables/useDetailCreateMode.ts'
+import { PublishElsewhereKey } from '../composables/publishElsewhere.ts'
 import DetailPage from '../components/DetailPage.vue'
 import AdminViewTabs from '../components/AdminViewTabs.vue'
 import WorkingCopyBar from '../components/WorkingCopyBar.vue'
@@ -123,6 +124,8 @@ async function onWorkingDone(slug: string) {
   if (slug !== neo4jPerson.value?.slug) await router.replace({ path: `/person/${slug}`, query: route.query, hash: route.hash })
   else await detail.value?.refresh()
 }
+
+provide(PublishElsewhereKey, computed(() => !isProposalPreview && working.state.pending))
 
 provideChangeMarks({
   changes: () => isProposalPreview ? [] : working.state.changes,

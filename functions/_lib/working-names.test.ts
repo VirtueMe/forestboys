@@ -56,11 +56,11 @@ describe('decorateNames', () => {
     expect(full).toEqual([{ slug: 'z', name: 'Anny' }])
   })
 
-  it('leaves the rows as they are when the store cannot be read', async () => {
+  it('leaves the names as the graph has them when the store cannot be read, and gives a nameless row its slug (#542)', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(listWorkingCopies).mockRejectedValue(new Error('down'))
     const list = rows()
     await decorateNames(env, bucket, list, columns)
-    expect(list).toEqual(rows())
+    expect(list).toEqual([{ slug: 'a', name: 'Ada' }, { slug: 'b', name: 'b' }, { slug: 'c', name: 'Cid' }])
   })
 })

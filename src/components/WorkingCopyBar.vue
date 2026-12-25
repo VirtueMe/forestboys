@@ -11,7 +11,7 @@
         <button type="button" class="working-btn is-danger" :disabled="busy" data-testid="discard-confirm-btn" @click="run('discard')">Forkast</button>
       </template>
       <template v-else>
-        <button type="button" class="working-btn" :disabled="busy" data-testid="discard-btn" @click="confirming = true">Forkast</button>
+        <button v-if="!working.state.stub" type="button" class="working-btn" :disabled="busy" data-testid="discard-btn" @click="confirming = true">Forkast</button>
         <button type="button" class="working-btn is-primary" :disabled="busy" data-testid="publish-changes-btn" @click="run('publish')">
           Publiser endringer
         </button>

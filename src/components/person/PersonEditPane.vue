@@ -134,13 +134,14 @@ defineExpose({
  *  same /sections endpoint the editor would normally hit. On failure
  *  we stash the draft so the destination page can recover it — the
  *  navigation still happens because the entity itself exists. */
-async function onScalarCreated(newSlug: string) {
+async function onScalarCreated(newSlug: string, etag: string | null) {
   const sections = descEditor.value?.draft ?? []
   if (sections.length) {
     try {
       const res = await authFetch(`/api/admin/person/${encodeURIComponent(newSlug)}/sections`, {
         method:  'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        // The create made the working copy: the description is saved onto that one.
+        headers: { 'Content-Type': 'application/json', ...(etag ? { 'X-Working-Etag': etag } : {}) },
         body:    JSON.stringify({
           sections: sections
             .slice()

@@ -11,7 +11,8 @@
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { R2Bucket } from '@cloudflare/workers-types'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, createEntity } from '~/_lib/entity-facade.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
+import { createPersonStub } from '~/_lib/person-stub.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 import { findPerson, saveProps } from '~/_lib/person-working.ts'
@@ -35,7 +36,8 @@ const PERSON_TYPES = new Set(['civilian', 'soldier'])
 /**
  * POST /api/admin/person/new — create a new Person with all scalar fields
  * in one shot. Body must include { slug, canonicalName } plus any optional
- * fields. Returns { ok, slug } so the client can navigate to /person/:slug.
+ * fields. The graph gets a nameless draft stub, the fields go to its working
+ * copy (#542). Returns { ok, slug, etag }.
  *
  * The URL slug is always the sentinel `new`; the real slug comes from
  * the body. Collision is scoped to :Person.
@@ -79,15 +81,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   try {
     if (await aliasTaken(env, 'Person', slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
-    const made = await createEntity(env, {
-      label: 'Person', slug, actor: actorOf(guard), via: 'editor',
-      props: { state: 'draft', canonicalName: body.canonicalName.trim(), secretName, home, birthYear, type },
+    const made = await createPersonStub(env, env.WORKING, {
+      slug, actor: actorOf(guard),
+      // The default type is not the editor's choice, so a rank may still make a soldier of them.
+      props: { canonicalName: body.canonicalName.trim(), secretName, home, birthYear, ...(type === 'civilian' ? {} : { type }) },
     })
     if (!made) return json({ error: `Slug finnes allerede for en person: ${slug}` }, 409)
 
     waitUntil(invalidateSitemap(env))
 
-    return json({ ok: true, slug })
+    return json({ ok: true, slug, etag: made.etag })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
   }

@@ -7,7 +7,10 @@
     <div class="delete-body">
       <p v-if="loading" class="delete-text">Henter hva som følger med …</p>
       <template v-else-if="plan">
-        <p class="delete-text" data-testid="delete-confirm">
+        <p v-if="plan.neverPublished" class="delete-text" data-testid="delete-confirm">
+          «{{ plan.name }}» har aldri vært publisert og slettes helt. Den havner ikke i papirkurven og kan ikke gjenopprettes.
+        </p>
+        <p v-else class="delete-text" data-testid="delete-confirm">
           «{{ plan.name }}» flyttes til papirkurven. Du finner den under Admin › Slettede sider, og kan gjenopprette den derfra.
           Med den følger {{ summary }}. Bildefilene blir liggende.
         </p>
@@ -50,6 +53,8 @@ const props = defineProps<{ kind: string; slug: string }>()
 interface Plan {
   name: string; state: string; descriptions: number; images: number; crew: number
   relations: Record<string, number>; blockers: string[]
+  /** A person that was never published: nothing goes to the trash (#542). */
+  neverPublished?: boolean
 }
 
 const router  = useRouter()
