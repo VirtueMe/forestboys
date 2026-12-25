@@ -1,6 +1,6 @@
 /** Outline queries: the Outline page (useOutlineData). */
 
-import { defineQueries, sectionsOf, visible } from './define.ts'
+import { PERSON_NAMES, defineQueries, sectionsOf, visible } from './define.ts'
 
 export const outlineQueries = defineQueries('outline', {
   bySlug: {
@@ -20,6 +20,7 @@ export const outlineQueries = defineQueries('outline', {
   // The people the outline mentions. A draft person is not listed to a visitor.
   mentions: {
     access: 'public',
+    workingNames: { ...PERSON_NAMES, sort: true },
     params: { slug: 'string' },
     cypher: `
       MATCH (o:Outline {slug: $slug})-[:MENTIONS]->(p:Person)

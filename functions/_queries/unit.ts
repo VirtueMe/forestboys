@@ -1,6 +1,6 @@
 /** Unit queries: the Unit page (useUnitData). The relation lists (attendees, …) are #383. */
 
-import { defineQueries, visible } from './define.ts'
+import { PERSON_NAMES, defineQueries, visible } from './define.ts'
 
 /**
  * The unit's members with those of its sub-units (#355). The unit's own members come first, in the order the
@@ -125,6 +125,7 @@ export const unitQueries = defineQueries('unit', {
     access: 'public',
     params: { slug: 'string' },
     cypher: UNIT_MEMBERS_PAGE_QUERY,
+    workingNames: PERSON_NAMES,
   },
 
   // The members' incidents and operations within the unit's lifetime: an operation counts when its period

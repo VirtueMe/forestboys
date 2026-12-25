@@ -227,6 +227,25 @@ describe.skipIf(!ENABLED)('renaming a unit, against the local Neo4j (#287)', () 
   })
 })
 
+describe.skipIf(!ENABLED)('renaming a person, against the local Neo4j (#543)', () => {
+  beforeAll(cleanup)
+  afterAll(cleanup)
+
+  // The «@» link holds only the slug, so it has nothing but this rewrite to follow the person.
+  it('rewrites an «@» link and an ordinary link to the person', async () => {
+    await runCypher(env, `
+      CREATE (:Person {slug: $p, canonicalName: 'Ham'})
+      CREATE (:Unit {slug: $u, canonicalName: 'Avdeling'})-[:HAS_CONTENT]->(:Description {id: $d, order: 1, content: $c})`,
+    { p: `${P}ham`, u: `${P}unit`, d: `desc:Unit:${P}unit:1`, c: withLinks(`/person/${P}ham`, `${P}ham`) })
+
+    const r = await renameSlug(env, { label: 'Person', from: `${P}ham`, to: `${P}hans` }, BY, AT)
+    expect(r).toMatchObject({ ok: true, descriptions: 1, links: 2 })
+    const [row] = await runCypher<{ c: string }>(env, `MATCH (d:Description {id: $d}) RETURN d.content AS c`, { d: `desc:Unit:${P}unit:1` })
+    const [block] = JSON.parse(row.c) as { markDefs: { _type: string; slug?: string; href?: string }[] }[]
+    expect(block.markDefs).toMatchObject([{ _type: 'link', href: `/person/${P}hans` }, { _type: 'person', slug: `${P}hans` }])
+  })
+})
+
 describe.skipIf(!ENABLED)('renaming every kind of page with an edit pane, against the local Neo4j (#287)', () => {
   beforeAll(cleanup)
   afterAll(cleanup)

@@ -7,7 +7,7 @@
  * The edge, the note edge and the label of each list are written here, never sent by a request: one query per list.
  */
 
-import { defineQueries, visible, type QueryDef } from './define.ts'
+import { CREW_NAMES, TARGET_NAMES, defineQueries, visible, type QueryDef } from './define.ts'
 
 const slug = { slug: 'string' } as const
 
@@ -70,14 +70,14 @@ function personUnits(opts: { edge: string; noteEdge: string; unitWhere: string; 
 
 /** The people of a unit or a course, in the order an editor set (#355); the ones without an order by date and name. */
 function unitPeople(opts: { edge: string; noteEdge: string; field: string }): QueryDef {
-  return entries(`
+  return { workingNames: TARGET_NAMES, ...entries(`
       MATCH (p:Person)-[m:${opts.edge}]->(u:Unit {slug: $slug})
       WHERE ${visible('p')} AND ${visible('u')}
       ${withNotes({ noteMatch: `(p)-[:${opts.noteEdge}]->(d:Description)-[:ABOUT_UNIT]->(u)`, carry: 'p, m, u', group: 'p, m' })}
       RETURN p.slug AS targetSlug, p.canonicalName AS targetName,
              m.${opts.field} AS ${opts.field}, m.startDate AS startDate, m.endDate AS endDate,
              ${SECTIONS}
-      ORDER BY coalesce(m.order, 999), m.startDate, targetName`)
+      ORDER BY coalesce(m.order, 999), m.startDate, targetName`) }
 }
 
 /** A person's link to an event, with the person's own note about it. */
@@ -94,14 +94,14 @@ function personEvent(opts: { edge: string; label: string; noteEdge: string; abou
 
 /** The people of an event, in the order an editor set (r.order), with each person's own note about the event. */
 function eventPersons(opts: { edge: string; label: string; noteEdge: string; aboutEdge: string }): QueryDef {
-  return entries(`
+  return { workingNames: TARGET_NAMES, ...entries(`
       MATCH (p:Person)-[r:${opts.edge}]->(i:${opts.label} {slug: $slug})
       WHERE ${visible('p')} AND ${visible('i')}
       WITH p, i, r.order AS pos
       ${withNotes({ noteMatch: `(p)-[:${opts.noteEdge}]->(d:Description)-[:${opts.aboutEdge}]->(i)`, carry: 'p, i, pos', group: 'p, pos' })}
       RETURN p.slug AS targetSlug, p.canonicalName AS targetName,
              ${SECTIONS}
-      ORDER BY coalesce(pos, 999), targetName`)
+      ORDER BY coalesce(pos, 999), targetName`) }
 }
 
 /** Several edges to one target, each with its own id and note (stays, rank history). `returns` adds the entry's fields. */
@@ -227,39 +227,39 @@ export const relationQueries = defineQueries('relation', {
       RETURN t.slug AS targetSlug, coalesce(t.canonicalName, t.name) AS targetName
       ORDER BY pos, targetName`),
   // Who served on each of those transports during the event (CrewAssignment nodes have no state of their own).
-  eventCrew: entries(`
+  eventCrew: { workingNames: CREW_NAMES, ...entries(`
       MATCH (p:Person)-[:SERVED_AS]->(a:CrewAssignment)-[:ON_EVENT]->(e {slug: $slug}), (a)-[:ABOARD]->(t:Transport)
       WHERE (e:Operation OR e:Incident) AND (e)-[:USED]->(t) AND (p)-[:PARTICIPATED_IN|INVOLVED_IN]->(e)
         AND ${visible('p')} AND ${visible('e')} AND ${visible('t')}
       RETURN t.slug AS transportSlug, a.id AS id, p.slug AS personSlug, p.canonicalName AS personName, a.role AS role
-      ORDER BY coalesce(a.order, 999), personName`),
+      ORDER BY coalesce(a.order, 999), personName`) },
 
   // ── Other pages ────────────────────────────────────────────────
-  outlineMentions: plain(
+  outlineMentions: { workingNames: { ...TARGET_NAMES, sort: true }, ...plain(
     '(o:Outline {slug: $slug})-[:MENTIONS]->(t:Person)', 'o',
-    't.slug AS targetSlug, t.canonicalName AS targetName', 'targetName'),
+    't.slug AS targetSlug, t.canonicalName AS targetName', 'targetName') },
   // Symmetric: read in both directions, saved as one outgoing edge per pair.
   equipmentPaired: entries(`
       MATCH (e:EquipmentType {slug: $slug})-[:PAIRED_WITH]-(t:EquipmentType)
       WHERE ${visible('e')} AND ${visible('t')}
       RETURN DISTINCT t.slug AS targetSlug, trim(t.canonicalName) AS targetName
       ORDER BY targetName`),
-  transportCrew: entries(`
+  transportCrew: { workingNames: TARGET_NAMES, ...entries(`
       MATCH (p:Person)-[r:CREW_OF]->(t:Transport {slug: $slug})
       WHERE p.slug IS NOT NULL AND ${visible('p')} AND ${visible('t')}
       RETURN coalesce(r.id, elementId(r)) AS edgeId, p.slug AS targetSlug, p.canonicalName AS targetName,
              r.role AS role, r.startDate AS startDate, r.endDate AS endDate
-      ORDER BY role, startDate, targetName`),
-  locationStays: edgeEntries({
+      ORDER BY role, startDate, targetName`) },
+  locationStays: { workingNames: TARGET_NAMES, ...edgeEntries({
     match: '(p:Person)-[r:STATIONED_AT]->(t:Location {slug: $slug})',
     where: `${visible('p')} AND ${visible('t')}`,
     noteEdge: 'HAS_STATIONED_NOTE', keyProp: 'stayId',
     returns: `p.slug AS targetSlug, p.canonicalName AS targetName, ${STAY_FIELDS}`,
-  }),
-  stationStays: edgeEntries({
+  }) },
+  stationStays: { workingNames: TARGET_NAMES, ...edgeEntries({
     match: '(p:Person)-[r:STATIONED_AT]->(t:Station {slug: $slug})',
     where: `${visible('p')} AND ${visible('t')}`,
     noteEdge: 'HAS_STATIONED_NOTE', keyProp: 'stayId',
     returns: `p.slug AS targetSlug, p.canonicalName AS targetName, ${STAY_FIELDS}`,
-  }),
+  }) },
 })

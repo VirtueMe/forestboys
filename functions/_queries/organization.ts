@@ -1,6 +1,6 @@
 /** Organization queries: the Organization page (useOrganizationData). The relation lists (units, operations, incidents) are #383. */
 
-import { defineQueries, visible } from './define.ts'
+import { PERSON_NAMES, defineQueries, visible } from './define.ts'
 
 export const organizationQueries = defineQueries('organization', {
   bySlug: {
@@ -54,6 +54,7 @@ export const organizationQueries = defineQueries('organization', {
   // Participants reached via Incidents and Operations ORCHESTRATED_BY this org.
   participants: {
     access: 'public',
+    workingNames: PERSON_NAMES,
     params: { slug: 'string' },
     cypher: `
       MATCH (o:Organization {slug: $slug})<-[:ORCHESTRATED_BY]-(i:Incident|Operation)<-[:INVOLVED_IN|PARTICIPATED_IN]-(p:Person)

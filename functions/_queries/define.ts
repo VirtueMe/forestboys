@@ -30,6 +30,11 @@ export interface WorkingNames {
   search?: { param: string; limit: number }
 }
 
+/** The people of a relation list and of a page, as their queries spell the columns. */
+export const TARGET_NAMES: WorkingNames = { slug: 'targetSlug', name: 'targetName' }
+export const PERSON_NAMES: WorkingNames = { slug: 'slug', name: 'name' }
+export const CREW_NAMES: WorkingNames = { slug: 'personSlug', name: 'personName' }
+
 export interface QueryDef {
   access: Access
   /** Every parameter the request may send. Anything else is refused. */

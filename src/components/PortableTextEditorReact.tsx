@@ -470,7 +470,8 @@ function PersonAnnotationButton() {
   function apply(p: PersonHit) {
     editor.send({
       type:       'annotation.toggle',
-      annotation: { name: 'person', value: { slug: p.slug, name: p.name } },
+      // The slug is the whole link: a stored name would go stale, or save one not yet published (#543).
+      annotation: { name: 'person', value: { slug: p.slug } },
     })
     setOpen(false)
     setQuery('')
