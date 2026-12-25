@@ -15,7 +15,7 @@ import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { isEntityState, STATE_KIND_NAMES } from '~/_lib/entity-state.ts'
 
-import { findPerson, hasWaitingCopy, isStub } from '~/_lib/person-working.ts'
+import { KINDS, findEntity, hasWaitingCopy, isStub } from '~/_lib/entity-working.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string
@@ -39,11 +39,11 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env, params, w
 
   try {
     // Publishing the page alone would leave the saved edits behind (#540): they are published first.
-    if (body.state === 'published' && kind === 'person' && await hasWaitingCopy(env, env.WORKING, `Person:${slug}`)) {
+    if (body.state === 'published' && Object.hasOwn(KINDS, kind) && await hasWaitingCopy(env, env.WORKING, `${labels[0]}:${slug}`)) {
       return json({ error: 'Publiser endringene først.' }, 409)
     }
     // A stub whose copy is gone must not be published as it is, with no name (#542).
-    if (body.state === 'published' && kind === 'person' && isStub((await findPerson(env, slug))?.props ?? {})) {
+    if (body.state === 'published' && kind === 'person' && isStub((await findEntity(env, 'person', slug))?.props ?? {})) {
       return json({ error: 'Siden har ikke noe navn ennå og kan ikke publiseres.' }, 409)
     }
     // A change of state is an edit of its own in the log (#198): who unpublished this?

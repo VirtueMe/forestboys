@@ -56,7 +56,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('query timed out')), timeout) }),
     ])
     if (rows.length > maxRows) return json({ error: `more than ${maxRows} rows` }, 413)
-    if (isEditor && query.workingNames) await decorateNames(env, env.WORKING, rows, query.workingNames, params)
+    if (isEditor && query.workingNames) for (const names of [query.workingNames].flat()) await decorateNames(env, env.WORKING, rows, names, params)
     return json({ rows })
   } catch (e) {
     if (e instanceof Neo4jError) return json({ error: e.message, code: e.code }, e.code.startsWith('Neo.ClientError') ? 400 : 502)

@@ -15,7 +15,7 @@ import { actorOf } from '~/_lib/entity-facade.ts'
 import { createPersonStub } from '~/_lib/person-stub.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
-import { findPerson, saveProps } from '~/_lib/person-working.ts'
+import { findEntity, saveProps } from '~/_lib/entity-working.ts'
 import { failed, seenEtag } from '~/_lib/working-request.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
@@ -135,7 +135,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   if (!Object.keys(props).length) return json({ error: 'No fields to update' }, 400)
 
   try {
-    const person = await findPerson(env, slug)
+    const person = await findEntity(env, 'person', slug)
     if (!person) return json({ error: 'Person not found' }, 404)
     const out = await saveProps(env.WORKING, person, seenEtag(request), actorOf(guard), props)
     if ('error' in out) return failed(out)

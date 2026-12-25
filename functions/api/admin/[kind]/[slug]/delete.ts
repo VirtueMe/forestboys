@@ -14,7 +14,7 @@ import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { deleteToTrash, failure, planDelete } from '~/_lib/trash.ts'
 import { SLUG_RE } from '~/_lib/slug-alias.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
-import { findPerson, isStub } from '~/_lib/person-working.ts'
+import { findEntity, isStub } from '~/_lib/entity-working.ts'
 import { deletePersonStub, stubName } from '~/_lib/person-stub.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
@@ -30,7 +30,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   if (!SLUG_RE.test(slug)) return json({ error: 'slug must match /^[a-z0-9-]+$/' }, 400)
   try {
     const plan = await planDelete(env, String(params.kind), slug)
-    const person = plan.kind === 'person' ? await findPerson(env, slug) : null
+    const person = plan.kind === 'person' ? await findEntity(env, 'person', slug) : null
     const never = !!person && isStub(person.props)
     return json({ ok: true, plan: never ? { ...plan, name: await stubName(env.WORKING, person), neverPublished: true } : plan })
   } catch (e) {
@@ -45,7 +45,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   if (!SLUG_RE.test(slug)) return json({ error: 'slug must match /^[a-z0-9-]+$/' }, 400)
   try {
     // A person that was never published has nothing to keep (#542). What stops a delete stops this one too.
-    const person = String(params.kind) === 'person' ? await findPerson(env, slug) : null
+    const person = String(params.kind) === 'person' ? await findEntity(env, 'person', slug) : null
     if (person && isStub(person.props) && !(await planDelete(env, 'person', slug)).blockers.length) {
       await deletePersonStub(env, env.WORKING, slug, person.id, actorOf(guard))
       waitUntil(invalidateSitemap(env))

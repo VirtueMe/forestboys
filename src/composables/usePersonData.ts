@@ -272,8 +272,10 @@ export function usePersonData(options: { working?: boolean } = {}) {
     allRanks.value      = part('grader', allRankS, [])
     savedSections.value = part(PART.description, sectionS, []).map(rowToSection)
     neo4jPerson.value   = personRows[0] ?? null
-    if (viewP) {
-      const [viewS] = await viewP
+    // Who is signed in may have become known while the queries ran, before there was a person for the watch to act on.
+    const late = !viewP && withWorking && mayEdit() ? Promise.allSettled([working.load(slug)]) : viewP
+    if (late) {
+      const [viewS] = await late
       if (viewS.status === 'fulfilled') lay(viewS.value)
       else failed.push('lagrede endringer')
     }

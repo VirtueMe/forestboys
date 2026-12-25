@@ -4,13 +4,13 @@
  * Body: { stays: [{ id?, place: 'location:<slug>' | 'station:<slug>', role?, startDate?, endDate?, sourceRefs? }] }
  * Returns: { ok, ids } — stay ids in input order (new stays get fresh ids).
  *
- * See functions/_lib/person-working-relations.ts for state handling.
+ * See functions/_lib/entity-working-relations.ts for state handling.
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { R2Bucket } from '@cloudflare/workers-types'
-import { saveRelations, type Link } from '~/_lib/person-working-relations.ts'
-import { onPerson, seenEtag } from '~/_lib/working-request.ts'
+import { saveRelations, type Link } from '~/_lib/entity-working-relations.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { parsePlace, PLACE_LABEL, stayFieldError, stayRefs, type StayInput } from '~/_lib/stays.ts'
 import { findInvalidRole } from '~/_lib/role-scopes.ts'
@@ -47,7 +47,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     })
   }
 
-  return onPerson(env, personSlug, async (person) => {
+  return onEntity(env, 'person', personSlug, async (person) => {
     const badRole = await findInvalidRole(env, 'stationed', stays.map(s => s.props.role))
     if (badRole) return json({ error: `Ukjent rolle for denne koblingen: ${badRole}` }, 400)
     const missing = await runCypher<{ ref: string }>(env, `

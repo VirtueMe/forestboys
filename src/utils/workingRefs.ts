@@ -93,7 +93,8 @@ function translate(ops: readonly BundleOp[], look: Look): Translated<BundleOp[]>
       case 'set-description': return [{ ...op, content: content(op.content, look, missing) }]
       case 'set-note': {
         const target = notedOnPage(op.note) ? ref(op.target, look, missing, true) : op.target
-        return [{ ...op, target, sections: op.sections.map(s => ({ ...s, content: content(s.content, look, missing) })) }]
+        const owner = op.owner === undefined ? {} : { owner: ref(op.owner, look, missing, true) }
+        return [{ ...op, ...owner, target, sections: op.sections.map(s => ({ ...s, content: content(s.content, look, missing) })) }]
       }
       case 'remove-description':
       case 'set-props':
@@ -128,6 +129,7 @@ export function referredKeys(ops: readonly BundleOp[], contents: readonly string
     if (op.op === 'set-description') for (const t of linkTargets(op.content)) out.add(t.slug)
     if (op.op === 'set-note') {
       if (notedOnPage(op.note)) { const node = parseNodeRef(op.target); if (node) out.add(node.key) }
+      if (op.owner) { const node = parseNodeRef(op.owner); if (node) out.add(node.key) }
       for (const s of op.sections) for (const t of linkTargets(s.content)) out.add(t.slug)
     }
   }

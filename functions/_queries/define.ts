@@ -20,8 +20,12 @@ export type ParamSchema = Record<string, ParamType>
 export type Access = 'public' | 'editor'
 
 export interface WorkingNames {
+  /** The kind of page the columns name; people when left out. */
+  kind?: 'unit'
   slug: string
   name: string
+  /** In a list of several kinds: the column and value of the rows that are this kind. */
+  only?: { column: string; value: string }
   /** A column with the birth year, shown after the name as the query itself shows it. */
   year?: string
   /** The query sorts by name, so the rows are sorted again once the copies' names are in. */
@@ -34,6 +38,9 @@ export interface WorkingNames {
 export const TARGET_NAMES: WorkingNames = { slug: 'targetSlug', name: 'targetName' }
 export const PERSON_NAMES: WorkingNames = { slug: 'slug', name: 'name' }
 export const CREW_NAMES: WorkingNames = { slug: 'personSlug', name: 'personName' }
+/** Units, in a list of targets and in a list of their own. */
+export const UNIT_TARGET_NAMES: WorkingNames = { ...TARGET_NAMES, kind: 'unit' }
+export const UNIT_NAMES: WorkingNames = { ...PERSON_NAMES, kind: 'unit' }
 
 export interface QueryDef {
   access: Access
@@ -47,10 +54,10 @@ export interface QueryDef {
    */
   draftRule?: { none: string }
   /**
-   * The columns that name a person. For an editor, a row whose page has a working copy gets the copy's name, and
+   * The columns that name a person or a unit. For an editor, a row whose page has a working copy gets the copy's name, and
    * `changed` when a published page has edits waiting (#543). A visitor's request never reads the copies.
    */
-  workingNames?: WorkingNames
+  workingNames?: WorkingNames | WorkingNames[]
   /** Lower than the endpoint's 50 000 rows / 20 s, for a query that should never need them. */
   maxRows?: number
   timeoutMs?: number

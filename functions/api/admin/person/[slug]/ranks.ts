@@ -18,8 +18,8 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { R2Bucket } from '@cloudflare/workers-types'
-import { saveRelations } from '~/_lib/person-working-relations.ts'
-import { onPerson, seenEtag } from '~/_lib/working-request.ts'
+import { saveRelations } from '~/_lib/entity-working-relations.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
 import { periodError } from '~/_lib/period.ts'
@@ -67,7 +67,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     },
   }))
 
-  return onPerson(env, slug, async (person) => {
+  return onEntity(env, 'person', slug, async (person) => {
     const known = await runCypher<{ slug: string }>(env, `MATCH (rk:Rank) WHERE rk.slug IN $wanted RETURN rk.slug AS slug`,
       { wanted: ranks.map(r => r.slug) }, 'Read')
     const unknown = ranks.map(r => r.slug).filter(s => !known.some(k => k.slug === s))

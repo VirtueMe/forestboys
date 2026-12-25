@@ -5,6 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { memoryR2 } from '~/_lib/memory-r2.ts'
 
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 'u', role: 'admin' })) }))
 const person       = await import('./person/[slug].ts')
@@ -32,7 +33,7 @@ type Handler = (c: never) => Promise<Response>
 const post = (handler: unknown, body: unknown) =>
   (handler as Handler)({
     request: new Request('https://x.example/', { method: 'POST', body: JSON.stringify(body) }),
-    env: { SESSION_SECRET: 's', ...env },
+    env: { SESSION_SECRET: 's', WORKING: memoryR2(), ...env },
     params: { slug: 'new' },
     waitUntil: () => {},
   } as never)

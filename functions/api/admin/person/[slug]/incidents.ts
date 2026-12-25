@@ -11,8 +11,8 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { R2Bucket } from '@cloudflare/workers-types'
-import { saveRelations } from '~/_lib/person-working-relations.ts'
-import { onPerson, seenEtag } from '~/_lib/working-request.ts'
+import { saveRelations } from '~/_lib/entity-working-relations.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
 
@@ -45,7 +45,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     }
   }
 
-  return onPerson(env, slug, async (person) => {
+  return onEntity(env, 'person', slug, async (person) => {
     const out = await saveRelations(env, env.WORKING, person, seenEtag(request), actorOf(guard), 'incidents',
       incidents.map(i => ({ label: 'Incident', slug: i.incidentSlug })))
     return 'error' in out ? out : { count: incidents.length, etag: out.etag }

@@ -13,8 +13,8 @@ import { requireAdmin } from './require-admin.ts'
 import { actorOf, updateEntity } from './entity-facade.ts'
 import { SECTION_SOURCES, sectionRows } from './section-statements.ts'
 import { parseSections } from './edge-note.ts'
-import { saveNote } from './person-working-relations.ts'
-import { onPerson, PERSON_HEADER, seenEtag } from './working-request.ts'
+import { saveNote } from './entity-working-relations.ts'
+import { onEntity, PERSON_HEADER, UNIT_HEADER, seenEtag } from './working-request.ts'
 import type { NoteName } from './bundle-validate.ts'
 import type { R2Bucket } from '@cloudflare/workers-types'
 import type { Neo4jEnv } from './neo4j.ts'
@@ -48,9 +48,20 @@ export const entityNoteHandler = (kind: EntityNoteKind): PagesFunction<Env> => a
 
   // From the person's own page it is saved to the working copy (#539).
   if (kind.ownerLabel === 'Person' && request.headers.has(PERSON_HEADER)) {
-    return onPerson(env, ownerSlug, async (person) => {
+    return onEntity(env, 'person', ownerSlug, async (person) => {
       const out = await saveNote(env, env.WORKING, person, seenEtag(request), actorOf(guard),
         kind.idKind as NoteName, `${kind.targetLabel}:${target}`, sections)
+      return 'error' in out ? out : { count: sections.length, etag: out.etag }
+    })
+  }
+
+  // From a unit's page it is saved to the unit's copy (#583): the note is still the person's.
+  const unitPage = request.headers.get(UNIT_HEADER)
+  if (kind.ownerLabel === 'Person' && kind.targetLabel === 'Unit' && unitPage) {
+    if (unitPage !== target) return json({ error: `Notatet gjelder en annen avdeling enn siden: ${target}` }, 400)
+    return onEntity(env, 'unit', unitPage, async (unit) => {
+      const out = await saveNote(env, env.WORKING, unit, seenEtag(request), actorOf(guard),
+        kind.idKind as NoteName, `Unit:${target}`, sections, ownerSlug)
       return 'error' in out ? out : { count: sections.length, etag: out.etag }
     })
   }

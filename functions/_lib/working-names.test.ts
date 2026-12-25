@@ -27,6 +27,14 @@ describe('decorateNames', () => {
     expect(list).toEqual([{ slug: 'a', name: 'Ada Ny', changed: true }, { slug: 'b', name: 'Bo' }, { slug: 'c', name: 'Cid' }])
   })
 
+  it('in a list of several kinds, names only the rows of the copy\'s kind (#583)', async () => {
+    vi.mocked(listWorkingCopies).mockResolvedValue([{ ...copy('1', 'Ny enhet'), kind: 'unit' }, copy('2', 'En person')])
+    vi.mocked(runCypher).mockResolvedValue([{ id: '1', slug: 'x', state: 'published' }])
+    const list = [{ slug: 'x', name: 'Organisasjon', label: 'Organization' }, { slug: 'x', name: 'Enhet', label: 'Unit' }]
+    await decorateNames(env, bucket, list, { ...columns, kind: 'unit', only: { column: 'label', value: 'Unit' } })
+    expect(list.map(r => r.name)).toEqual(['Organisasjon', 'Ny enhet'])
+  })
+
   it('asks the graph nothing when there is no copy, and the store nothing when there is no row', async () => {
     vi.mocked(listWorkingCopies).mockResolvedValue([])
     await decorateNames(env, bucket, rows(), columns)

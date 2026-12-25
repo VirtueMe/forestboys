@@ -5,17 +5,19 @@
       :slug="slug"
       :saved="unit"
       :create-mode="createMode"
+      :send="send"
       @saved="out => emit('savedScalar', out)"
       @created="onScalarCreated"
     />
 
-    <PageSlugEditor v-if="!createMode" kind="unit" :slug="slug" />
+    <PageSlugEditor v-if="!createMode" kind="unit" :slug="slug" :send="send" :pending="pendingSlug" />
 
     <DescriptionEditor
       ref="descEditor"
       :saved="savedSections"
       :endpoint="`/api/admin/unit/${encodeURIComponent(slug)}/sections`"
       :hide-save="createMode"
+      :send="send"
       :initial-dirty-draft="pendingDescription?.sections"
       :external-error="pendingDescription?.error ?? null"
       @saved="sections => emit('savedSections', sections)"
@@ -26,6 +28,8 @@
     <template v-if="!createMode">
       <RelationListEditor
         :parent-slug="slug"
+        :send="send"
+        :changes-at="isCourse ? 'attendees' : 'members'"
         :entries="personEntries"
         :targets="personTargets"
         :strategy="personStrategy"
@@ -66,6 +70,7 @@ import type { Section } from '@/components/SectionsEditor.vue'
 import type { UnitNode } from '@/composables/useUnitData.ts'
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
 import { authFetch } from '@/composables/useAuth.ts'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 import { stashPendingDescription, type PendingDescription } from '@/composables/usePendingDescription.ts'
 
 const props = defineProps<{
@@ -76,6 +81,9 @@ const props = defineProps<{
   personTargets:  RelationTarget[]
   createMode?:    boolean
   pendingDescription?: PendingDescription | null
+  /** How the editors save: to the working copy (#583). */
+  send?:          Send
+  pendingSlug?:   string | null
 }>()
 
 const emit = defineEmits<{

@@ -1,16 +1,19 @@
 /**
- * PATCH /api/admin/unit/:slug/members — replace MEMBER_OF edges from the
- * Unit side. Mirror of /api/admin/person/:slug/memberships.
+ * PATCH /api/admin/unit/:slug/members — save the Unit's members (MEMBER_OF)
+ * to its working copy (#583). Mirror of /api/admin/person/:slug/memberships.
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { saveEdgeSet } from '~/_lib/edge-set.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { saveRelations } from '~/_lib/entity-working-relations.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
 import { findInvalidRole } from '~/_lib/role-scopes.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING:        R2Bucket
 }
 
 interface MemberInput {
@@ -49,26 +52,18 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     return json({ error: (e as Error).message }, 502)
   }
 
-  try {
-    const res = await saveEdgeSet(env, {
-      actor: actorOf(guard), via: 'editor',
-      anchor: { label: 'Unit', slug }, rel: 'MEMBER_OF', direction: 'in', targetLabel: 'Person',
-      items: members.map((m, i) => ({
-        slug:  m.personSlug,
+  return onEntity(env, 'unit', slug, async (unit) => {
+    const out = await saveRelations(env, env.WORKING, unit, seenEtag(request), actorOf(guard), 'members',
+      members.map(m => ({
+        label: 'Person', slug: m.personSlug,
         props: {
-          order:     i + 1,
           role:      typeof m.role      === 'string' ? m.role      : null,
           startDate: typeof m.startDate === 'string' ? m.startDate : null,
           endDate:   typeof m.endDate   === 'string' ? m.endDate   : null,
         },
-      })),
-    })
-    if (res === 'missing') return json({ error: 'Finnes ikke: unit ' + slug }, 404)
-
-    return json({ ok: true, count: members.length })
-  } catch (e) {
-    return json({ error: (e as Error).message }, 502)
-  }
+      })))
+    return 'error' in out ? out : { count: members.length, etag: out.etag }
+  })
 }
 
 function json(data: unknown, status = 200): Response {

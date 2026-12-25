@@ -15,12 +15,17 @@
  *    (multi-author/recordedDate). Rendered read-only by the ViewPane
  *    until a future migration converts them to HAS_CONTENT.
  */
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { readQuery } from './useNeo4j.ts'
+import { mayEdit } from './useAuth.ts'
+import { useWorkingCopy, type WorkingView } from './useWorkingCopy.ts'
 import { core, partsOf, PART } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { EventListItem } from '@/utils/eventList.ts'
+import { layMembers, layRelations } from '@/utils/layRelations.ts'
+import { UnitMembersStrategy, UnitAttendeesStrategy } from '@/components/relation/strategies.ts'
+import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
 
 export interface UnitNode {
   name:          string
@@ -117,7 +122,20 @@ function rowToSection(r: SectionRow): Section {
   }
 }
 
-export function useUnitData() {
+/** The saved fields, by the name the page has for them. */
+const FIELDS = {
+  name: 'canonicalName', formalName: 'formalName', color: 'color',
+  country: 'country', foundedDate: 'foundedDate', dissolvedDate: 'dissolvedDate',
+} as const
+
+/** `working: false` leaves the saved, unpublished edits out: a proposal preview shows the published unit. */
+export function useUnitData(options: { working?: boolean } = {}) {
+  const working     = useWorkingCopy('unit')
+  const withWorking = options.working !== false
+  /** The editor's list: a course's attendees, else the unit's own members. */
+  const personEntries = ref<RelationEntry[]>([])
+  const personTargets = ref<RelationTarget[]>([])
+
   const unit               = ref<UnitNode | null>(null)
   const savedSections      = ref<Section[]>([])
   const legacyDescriptions = ref<LegacyDescription[]>([])
@@ -129,7 +147,39 @@ export function useUnitData() {
   const externalRefs       = ref<UnitExternalRef[]>([])
   const galleryImages      = ref<SlideImage[]>([])
 
+  /** An editor sees the unit as it was last saved (#583). */
+  function lay(view: WorkingView) {
+    if (!unit.value) return
+    const saved = Object.fromEntries(Object.entries(FIELDS)
+      .filter(([, prop]) => prop in view.props)
+      .map(([field, prop]) => [field, view.props[prop].to]))
+    unit.value = { ...unit.value, ...saved }
+    if (view.sections) savedSections.value = view.sections
+    const list = unit.value.type === 'course' ? 'attendees' : 'members'
+    const published = personEntries.value
+    const order = view.order?.[list]
+    personEntries.value = layRelations(published, list, view.links ?? [], view.notes ?? [], order)
+    if (list === 'members') members.value = layMembers(members.value, published, personEntries.value, order)
+  }
+
+  // Who is signed in may be known only after the page has loaded.
+  let shown = ''
+  watch(mayEdit, async (may) => {
+    const slug = shown
+    if (!may || !withWorking || !unit.value || !slug || working.state.slug === slug) return
+    try {
+      const view = await working.load(slug)
+      if (shown === slug) lay(view)
+    } catch (e) {
+      console.error('[useUnitData] working copy', e)
+    }
+  })
+
   function resetUnit() {
+    working.reset()
+    shown = ''
+    personEntries.value      = []
+    personTargets.value      = []
     unit.value               = null
     savedSections.value      = []
     legacyDescriptions.value = []
@@ -151,13 +201,26 @@ export function useUnitData() {
       }
       return []
     }
+    shown = slug
+    // Asked alongside the rest. Without it the editor would save from the published unit, so its failure shuts editing.
+    const viewP = withWorking && mayEdit() ? Promise.allSettled([working.load(slug)]) : null
+
+    // The editor's list: which one depends on the unit's type, so it follows the unit query.
+    const unitQ = readQuery<UnitNode>('unit.bySlug', { slug })
+    const listP = Promise.allSettled([unitQ.then(async rows => {
+      if (!rows[0]) return { entries: [], targets: [] }
+      const strategy = rows[0].type === 'course' ? UnitAttendeesStrategy : UnitMembersStrategy
+      const [entries, targets] = await Promise.all([strategy.fetchEntries(slug), strategy.fetchTargets()])
+      return { entries, targets }
+    })])
+
     // The unit query decides whether the page exists; the rest may fail on their own (src/utils/settled.ts, #514).
     const [
       unitS, sectionS, legacyS,
       parentS, subUnitS, memberS,
       eventS, courseS, refS, galleryS,
     ] = await Promise.allSettled([
-      readQuery<UnitNode>('unit.bySlug', { slug }),
+      unitQ,
       // HAS_CONTENT sections — editor model, mirror of Org/Person.
       readQuery<SectionRow>('unit.sections', { slug }),
       // Legacy ABOUT descriptions — read-only stack from
@@ -203,12 +266,27 @@ export function useUnitData() {
 
     savedSections.value      = part(PART.description, sectionS, []).map(rowToSection)
     legacyDescriptions.value = part(PART.archive, legacyS, [])
+    const [listS] = await listP
+    // A list that did not load shuts editing: saved as it is, it would take everyone off.
+    const list = part('medlemmer', listS, { entries: [], targets: [] })
+    personEntries.value      = list.entries
+    personTargets.value      = list.targets
     unit.value               = unitRows[0] ?? null
+    // Who is signed in may have become known while the queries ran, before there was a unit for the watch to act on.
+    const late = !viewP && withWorking && mayEdit() ? Promise.allSettled([working.load(slug)]) : viewP
+    if (late) {
+      const [viewS] = await late
+      if (viewS.status === 'fulfilled') lay(viewS.value)
+      else failed.push('lagrede endringer')
+    }
 
     return failed
   }
 
   return {
+    working,
+    personEntries,
+    personTargets,
     // Refs
     unit,
     savedSections,
