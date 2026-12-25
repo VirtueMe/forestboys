@@ -6,6 +6,8 @@
       <p v-if="meta" class="event-meta">{{ meta }}</p>
     </div>
 
+    <FailedParts v-if="allFailed.length" :parts="allFailed" @retry="retry" />
+
     <AdminViewTabs
       v-if="isAdmin" v-model="mode"
       kind="event"
@@ -31,7 +33,7 @@
       :data="relationsData"
       :demote-blockers="demoteBlockers"
       @saved-scalar="onSavedScalar"
-      @kind-flipped="() => loadEvent(props.event.slug)"
+      @kind-flipped="() => loadEditor(props.event.slug)"
       @slug-changed="newSlug => emit('event-renamed', { from: props.event.slug, to: newSlug })"
       @saved-sections="sections => savedSections = sections"
     />
@@ -157,15 +159,22 @@ import type { EventRelationsData } from './event/EventRelations.vue'
 import { useAuth } from '../composables/useAuth.ts'
 import { usePlaceRoute } from '../composables/usePlaceRoute.ts'
 import { useEventData } from '../composables/useEventData.ts'
+import { provideFailedParts } from '../composables/useFailedParts.ts'
+import FailedParts from './FailedParts.vue'
 import { useEntityBundles } from '../composables/useEntityBundles.ts'
 
-const props = defineProps<{ event: IdbEventDetail }>()
+const props = defineProps<{
+  event:        IdbEventDetail
+  /** What the read view (`event`) could not load. */
+  failedParts?: string[]
+}>()
 const emit  = defineEmits<{
   'select-event-slug': [slug: string]
   'select-date':       [date: string]
   // Rename, not navigation: the parent must re-key its caches before the
   // URL changes, or the new slug resolves to nothing.
   'event-renamed':     [move: { from: string; to: string }]
+  'retry':             []
 }>()
 
 const { user } = useAuth()
@@ -196,7 +205,31 @@ const {
   demoteBlockers,
   loadEvent,
 } = eventData
-watch(() => props.event.slug, (slug) => { if (slug) void loadEvent(slug) }, { immediate: true })
+
+// The editors' own lists. They are replaced only when a load is done, so a retry does not open the edit mode meanwhile.
+const editorFailed = ref<string[]>([])
+let currentLoad = 0
+async function loadEditor(slug: string): Promise<void> {
+  const mine = ++currentLoad
+  let failed: string[]
+  try {
+    failed = await loadEvent(slug)
+  } catch (e) {
+    console.error('[EventPanel]', e)
+    failed = ['redigeringsdata']
+  }
+  if (mine === currentLoad) editorFailed.value = failed
+}
+watch(() => props.event.slug, (slug) => { if (slug) void loadEditor(slug) }, { immediate: true })
+
+// A part that failed comes back empty: it is named, and nothing may be saved from it (#530).
+const allFailed = computed(() => [...new Set([...(props.failedParts ?? []), ...(isAdmin.value ? editorFailed.value : [])])])
+provideFailedParts(() => allFailed.value)
+
+function retry() {
+  emit('retry')
+  void loadEditor(props.event.slug)
+}
 
 const slugRef = computed(() => props.event.slug)
 const bundlesPanel = useEntityBundles({

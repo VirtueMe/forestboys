@@ -2,7 +2,9 @@
   <div class="outline-detail">
     <div v-if="loading" class="status">Laster…</div>
 
-    <div v-else-if="!item" class="status">Oppføring ikke funnet.</div>
+    <LoadError v-else-if="loadError !== null" :detail="loadError" @retry="retry" />
+
+    <div v-else-if="!item" class="status" data-testid="not-found">Oppføring ikke funnet.</div>
 
     <template v-else>
       <!-- Header -->
@@ -10,6 +12,8 @@
         <RouterLink to="/registre" class="back-link">&#x2039; Tilbake</RouterLink>
         <h1 class="item-title">{{ item.canonicalName }}</h1>
       </div>
+
+      <FailedParts v-if="failedParts.length" :parts="failedParts" @retry="retry" />
 
       <AdminViewTabs
         v-if="isAdmin"
@@ -112,6 +116,10 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { aliasRedirect } from '../utils/aliasRedirect.ts'
 import { useDetailSlug } from '@/composables/useDetailSlug.ts'
 import { useOutlineData } from '../composables/useOutlineData.ts'
+import { provideFailedParts } from '../composables/useFailedParts.ts'
+import { errorText } from '../utils/settled.ts'
+import LoadError from '../components/LoadError.vue'
+import FailedParts from '../components/FailedParts.vue'
 import { OutlineDataKey } from '../composables/proposalDataInjection.ts'
 import { useEntityBundles } from '../composables/useEntityBundles.ts'
 import { authFetch, useAuth } from '../composables/useAuth.ts'
@@ -159,21 +167,40 @@ const loading = ref(true)
 const peopleEntries = ref<RelationEntry[]>([])
 const personTargets  = ref<RelationTarget[]>([])
 
+// What failed to load, for the tabs below: no editor may save from a part that is missing (#530).
+const failedParts = ref<string[]>([])
+provideFailedParts(() => failedParts.value)
+const loadError = ref<string | null>(null)
+let currentLoad = 0
+
 async function load(slug: string): Promise<void> {
+  const mine = ++currentLoad
   loading.value = true
+  loadError.value = null
+  failedParts.value = []
   resetOutline()
   peopleEntries.value = []
   try {
-    await loadOutline(slug)
+    const failed = await loadOutline(slug)
+    if (mine !== currentLoad) return
     // A slug that finds nothing may be the old address of an outline that was renamed (#96).
     if (!item.value && await followAlias()) return
     if (isAdmin.value && item.value) {
       void loadOpenBundles(slug)
-      void loadPeople(slug)
+      // Awaited: the people editor must not open on a list still loading.
+      if (!await loadPeople(slug)) failed.push('personer i redigering')
     }
+    if (mine === currentLoad) failedParts.value = failed
+  } catch (e) {
+    console.error('[OutlineDetail]', e)
+    if (mine === currentLoad) loadError.value = errorText(e)
   } finally {
-    loading.value = false
+    if (mine === currentLoad) loading.value = false
   }
+}
+
+function retry(): void {
+  void load(detailSlug.value)
 }
 
 /** Go where an old address leads now; false when it is no old address. This page is not a `DetailPage`, which does this itself. */
@@ -185,14 +212,18 @@ async function followAlias(): Promise<boolean> {
   return true
 }
 
-async function loadPeople(slug: string): Promise<void> {
+/** False when the editor's lists could not be read. */
+async function loadPeople(slug: string): Promise<boolean> {
   try {
     const [entries, targets] = await Promise.all([OutlineMentionsStrategy.fetchEntries(slug), OutlineMentionsStrategy.fetchTargets()])
     peopleEntries.value = entries
     personTargets.value = targets
-  } catch {
+    return true
+  } catch (e) {
+    console.error('[OutlineDetail] people', e)
     peopleEntries.value = []
     personTargets.value = []
+    return false
   }
 }
 

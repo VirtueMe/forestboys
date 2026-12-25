@@ -7,6 +7,7 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
+import { PART, softPartsOf } from '@/utils/settled.ts'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { ExternalRef } from '@/components/person/PersonExternalRefs.vue'
@@ -51,18 +52,26 @@ export function useOutlineData() {
     galleryImages.value = []
   }
 
-  async function loadOutline(slug: string): Promise<void> {
+  // A load that is overtaken (the reader went on to another outline) writes nothing.
+  let current = 0
+
+  /** Throws when the outline itself could not be read (#530); otherwise returns the names of the parts that failed. */
+  async function loadOutline(slug: string): Promise<string[]> {
+    const mine = ++current
     if (slug === 'new') {
       outline.value = { slug: '', canonicalName: '', sanityRev: null }
-      return
+      return []
     }
+    const failed: string[] = []
+    const soft = softPartsOf(failed)
     const [outlineRows, descRows, mentionRows, refRows, imageRows] = await Promise.all([
       readQuery<OutlineNode>('outline.bySlug', { slug }),
-      readQuery<SectionRow>('outline.sections', { slug }),
-      readQuery<OutlineMention>('outline.mentions', { slug }),
-      readQuery<OutlineExternalRef>('outline.references', { slug }),
-      readQuery<{ url: string; caption: string | null }>('outline.gallery', { slug }),
+      soft(PART.description, readQuery<SectionRow>('outline.sections', { slug }), []),
+      soft('omtalte personer', readQuery<OutlineMention>('outline.mentions', { slug }), []),
+      soft(PART.links, readQuery<OutlineExternalRef>('outline.references', { slug }), []),
+      soft(PART.gallery, readQuery<{ url: string; caption: string | null }>('outline.gallery', { slug }), []),
     ])
+    if (mine !== current) return []
     outline.value       = outlineRows[0] ?? null
     savedSections.value = descRows.map(rowToSection)
     mentions.value      = mentionRows
@@ -72,6 +81,7 @@ export function useOutlineData() {
     galleryImages.value = imageRows
       .filter(r => !!r.url && !seen.has(r.url) && seen.add(r.url))
       .map(r => ({ url: r.url, caption: r.caption }))
+    return failed
   }
 
   return {

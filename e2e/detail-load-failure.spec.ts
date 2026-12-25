@@ -7,7 +7,7 @@ import { PAGES, type PageTarget } from './pages.ts'
  * query from their recording; a route registered after that wins, so a test can make one named query fail and leave the rest
  * as recorded.
  *
- * The seven kinds built on `DetailPage`. The event page has its own shell (#530).
+ * The seven kinds built on `DetailPage`, then the event and outline pages, which have their own shells (#530).
  */
 const KINDS = ['person', 'station', 'location', 'organization', 'unit', 'equipment', 'transport']
 const DETAIL = PAGES.filter(p => KINDS.includes(p.kind))
@@ -131,4 +131,126 @@ test.describe('a detail page that could not load', () => {
     await expect(page.getByRole('button', { name: 'Forhåndsvisning', exact: true })).toHaveClass(/active/)
     await expect(page.getByRole('button', { name: 'Rediger', exact: true })).not.toHaveClass(/active/)
   })
+})
+
+test.describe('the event page that could not load (#530)', () => {
+  const target = PAGES.find(p => p.kind === 'event')!
+
+  test('says «kunne ikke laste» and never «ikke funnet» when the event query fails, and a retry loads it', async ({ page }) => {
+    const failing = new Set(['event.head'])
+    await replayPage(page, target)
+    await failQueries(page, failing)
+    await page.goto(target.path)
+
+    await expect(page.getByTestId('load-error')).toContainText('Kunne ikke laste siden')
+    await expect(page.getByTestId('not-found')).toHaveCount(0)
+
+    failing.clear()
+    await page.getByRole('button', { name: 'Prøv igjen' }).click()
+    await expect(page.locator('.event-title', { hasText: target.title }).first()).toBeVisible()
+    await expect(page.getByTestId('load-error')).toHaveCount(0)
+  })
+
+  test('names the part that failed, keeps the page, and a retry fills it in', async ({ page }) => {
+    const failing = new Set(['event.operationLinks'])
+    await replayPage(page, target)
+    await failQueries(page, failing)
+    await page.goto(target.path)
+
+    await expect(page.getByTestId('failed-parts')).toContainText('Dette kunne ikke lastes: lenker')
+    await expect(page.getByTestId('load-error')).toHaveCount(0)
+
+    failing.clear()
+    await page.getByTestId('failed-parts').getByRole('button', { name: 'Prøv igjen' }).click()
+    await expect(page.getByTestId('failed-parts')).toHaveCount(0)
+  })
+
+  // One part of the read view, and one list only the editor reads.
+  for (const [query, part] of [['event.operationLinks', 'lenker'], ['relation.operationUnits', 'avdelinger']]) {
+    test(`an admin cannot open the edit mode while ${query} is missing, and can once it has loaded`, async ({ page }) => {
+      const failing = new Set([query])
+      await replayPage(page, target, { as: 'admin' })
+      await failQueries(page, failing)
+      await page.goto(target.path)
+
+      const tab = page.getByRole('button', { name: 'Rediger', exact: true })
+      await expect(page.getByTestId('failed-parts')).toContainText(part)
+      await expect(tab).toBeDisabled()
+
+      failing.clear()
+      await page.getByTestId('failed-parts').getByRole('button', { name: 'Prøv igjen' }).click()
+      await expect(tab).toBeEnabled()
+    })
+  }
+
+  test('a slug that is no event is still «fant ikke», and a lookup that fails is not', async ({ page }) => {
+    const failing = new Set<string>()
+    await replayPage(page, target)
+    await failQueries(page, failing)
+    await page.goto('/events/finnes-ikke-zz')
+    await expect(page.getByText('Fant ikke «finnes-ikke-zz».')).toBeVisible()
+    await expect(page.getByTestId('load-error')).toHaveCount(0)
+
+    failing.add('slug.resolve')
+    await page.goto('/events/finnes-heller-ikke-zz')
+    await expect(page.getByTestId('load-error')).toBeVisible()
+    await expect(page.getByText('Fant ikke «')).toHaveCount(0)
+  })
+})
+
+test.describe('the outline page that could not load (#530)', () => {
+  /** No outline is recorded (#158), so the queries are answered here. `asked` lists the names, for the alias lookup. */
+  async function outline(page: Page, failing: Set<string>, asked: string[] = [], as: 'visitor' | 'admin' = 'visitor') {
+    await replayPage(page, PAGES.find(p => p.kind === 'event')!, { as })
+    await page.route('**/api/neo4j/read', route => {
+      const { name, params } = route.request().postDataJSON() as { name: string; params?: { slug?: string } }
+      asked.push(name)
+      if (failing.has(name)) return route.fulfill({ status: 500, json: { error: `${name} failed` } })
+      const rows = name === 'outline.bySlug' && params?.slug === 'zz-oversikt'
+        ? [{ slug: 'zz-oversikt', canonicalName: 'Oversikt ZZ', sanityRev: null }]
+        : []
+      return route.fulfill({ json: { rows } })
+    })
+  }
+  const title = (page: Page) => page.getByRole('heading', { name: 'Oversikt ZZ' })
+
+  test('says «kunne ikke laste» without an alias lookup when the outline query fails, and a retry loads it', async ({ page }) => {
+    const failing = new Set(['outline.bySlug'])
+    const asked: string[] = []
+    await outline(page, failing, asked)
+    await page.goto('/outlines/zz-oversikt')
+
+    await expect(page.getByTestId('load-error')).toContainText('Kunne ikke laste siden')
+    await expect(page.getByTestId('not-found')).toHaveCount(0)
+    expect(asked).not.toContain('slug.aliasTarget')
+
+    failing.clear()
+    await page.getByRole('button', { name: 'Prøv igjen' }).click()
+    await expect(title(page)).toBeVisible()
+  })
+
+  test('still says «ikke funnet» for a slug with no row, after asking for an alias', async ({ page }) => {
+    const asked: string[] = []
+    await outline(page, new Set(), asked)
+    await page.goto('/outlines/finnes-ikke-zz')
+    await expect(page.getByTestId('not-found')).toBeVisible()
+    expect(asked).toContain('slug.aliasTarget')
+  })
+
+  for (const [query, part] of [['outline.mentions', 'omtalte personer'], ['relation.outlineMentions', 'personer i redigering']]) {
+    test(`keeps the page and shuts the edit mode while ${query} is missing`, async ({ page }) => {
+      const failing = new Set([query])
+      await outline(page, failing, [], 'admin')
+      await page.goto('/outlines/zz-oversikt')
+
+      await expect(title(page)).toBeVisible()
+      await expect(page.getByTestId('failed-parts')).toContainText(part)
+      const tab = page.getByRole('button', { name: 'Rediger', exact: true })
+      await expect(tab).toBeDisabled()
+
+      failing.clear()
+      await page.getByTestId('failed-parts').getByRole('button', { name: 'Prøv igjen' }).click()
+      await expect(tab).toBeEnabled()
+    })
+  }
 })

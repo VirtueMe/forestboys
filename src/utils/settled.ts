@@ -21,6 +21,8 @@ export const PART = {
   archive:     'beskrivelse (arkiv)',
   events:      'hendelser',
   people:      'personer',
+  place:       'sted',
+  base:        'base',
 } as const
 export type PartName = typeof PART[keyof typeof PART]
 
@@ -41,6 +43,13 @@ export function partsOf(failed: string[]) {
     if (!failed.includes(label)) failed.push(label)
     return fallback
   }
+}
+
+/** `partsOf` for a query not yet settled: awaits it, and answers `fallback` when it fails. */
+export function softPartsOf(failed: string[]) {
+  const part = partsOf(failed)
+  return async <T>(label: string, query: Promise<T>, fallback: T): Promise<T> =>
+    part(label, (await Promise.allSettled([query]))[0], fallback)
 }
 
 /** The text of an error, for a message: an `Error`'s own, or whatever else was thrown. */

@@ -1,18 +1,10 @@
 <template>
   <div class="detail-page" :class="pageClass">
     <div v-if="loading" class="status">Laster…</div>
-    <div v-else-if="loadError !== null" class="status" role="alert" data-testid="load-error">
-      <p class="status-title">Kunne ikke laste siden.</p>
-      <p class="status-text">Det kan være nettet eller tjenesten. Prøv igjen om litt.</p>
-      <p v-if="isEditor && loadError" class="status-detail">{{ loadError }}</p>
-      <button type="button" class="retry" @click="retry">Prøv igjen</button>
-    </div>
+    <LoadError v-else-if="loadError !== null" :detail="loadError" @retry="retry" />
     <div v-else-if="notFound" class="status" data-testid="not-found">{{ notFoundText ?? 'Ikke funnet.' }}</div>
     <template v-else>
-      <div v-if="failedParts?.length" class="notice" role="status" data-testid="failed-parts">
-        <span>Dette kunne ikke lastes: {{ failedParts.join(', ') }}.<template v-if="canEdit"> Redigering er slått av til alt er lastet.</template></span>
-        <button type="button" class="retry" @click="retry">Prøv igjen</button>
-      </div>
+      <FailedParts v-if="failedParts.length" :parts="failedParts" @retry="retry" />
       <slot></slot>
     </template>
     <SaveRow v-if="!loading && loadError === null && !notFound" />
@@ -39,13 +31,14 @@
  *   :notFound — boolean / computed  — true when the current slug has no match
  *   :pageClass — string             — extra class for page-specific styles
  */
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useDetailSlug } from '@/composables/useDetailSlug.ts'
 import { aliasRedirect } from '@/utils/aliasRedirect.ts'
 import { errorText } from '@/utils/settled.ts'
 import { provideFailedParts } from '@/composables/useFailedParts.ts'
-import { currentRole, mayEdit } from '@/composables/useAuth.ts'
+import LoadError from '@/components/LoadError.vue'
+import FailedParts from '@/components/FailedParts.vue'
 import { mayLeave, provideSaveRegistry } from '@/composables/useSaveRegistry.ts'
 import SaveRow from '@/components/SaveRow.vue'
 
@@ -86,11 +79,6 @@ const detailSlug = useDetailSlug()
 const loading    = ref(false)
 /** The text of the error when the load threw; null when it did not. An empty string is still a failure. */
 const loadError  = ref<string | null>(null)
-/** Who sees the text of the error: anyone who works on the pages. */
-const isEditor   = computed(() => { const r = currentRole(); return r === 'editor' || r === 'admin' })
-/** Who is told that editing is off: whoever has the edit mode to lose. */
-const canEdit    = computed(() => mayEdit())
-
 // A load that is overtaken (the reader went on to another page, or pressed retry) must not write its result: a late failure
 // would put «kunne ikke laste» over a page that loaded.
 let current = 0
@@ -168,35 +156,4 @@ watch([() => props.notFound, loading, loadError], async ([missing, busy, failed]
   font-size: var(--size-label);
   color: var(--muted);
 }
-.status p { margin: 0 0 var(--space-sm); }
-.status-title { font-weight: 600; color: var(--ink); }
-.status-detail { font-family: var(--font-mono); font-size: var(--size-caps); overflow-wrap: anywhere; }
-
-.notice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm) var(--space-md);
-  margin: var(--space-md) 0;
-  padding: var(--space-sm) var(--space-md);
-  background: var(--paper-raised);
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-  font-family: var(--font-sans);
-  font-size: var(--size-label);
-  color: var(--ink-soft);
-}
-
-.retry {
-  font: inherit;
-  min-height: 32px;
-  padding: var(--space-xs) var(--space-md);
-  color: var(--ink);
-  background: var(--paper-raised);
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-  cursor: pointer;
-}
-.retry:hover { border-color: var(--focus); color: var(--focus); }
-.retry:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 </style>
