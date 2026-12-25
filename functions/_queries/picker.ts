@@ -6,8 +6,8 @@
 
 import { defineQueries, type QueryDef } from './define.ts'
 
-function picker(cypher: string): QueryDef {
-  return { access: 'editor', params: {}, cypher }
+function picker(cypher: string, more: Pick<QueryDef, 'workingNames'> = {}): QueryDef {
+  return { access: 'editor', params: {}, cypher, ...more }
 }
 
 const PERSON_NAME = "p.canonicalName + CASE WHEN p.birthYear IS NOT NULL THEN ' (' + toString(p.birthYear) + ')' ELSE '' END"
@@ -15,8 +15,8 @@ const PERSON_NAME = "p.canonicalName + CASE WHEN p.birthYear IS NOT NULL THEN ' 
 export const pickerQueries = defineQueries('picker', {
   persons: picker(`
       MATCH (p:Person)
-      RETURN p.slug AS slug, ${PERSON_NAME} AS name
-      ORDER BY p.canonicalName`),
+      RETURN p.slug AS slug, ${PERSON_NAME} AS name, p.birthYear AS birthYear
+      ORDER BY p.canonicalName`, { workingNames: { slug: 'slug', name: 'name', year: 'birthYear', sort: true } }),
   units: picker(`
       MATCH (u:Unit)
       RETURN u.slug AS slug, u.canonicalName AS name
@@ -70,7 +70,7 @@ export const pickerQueries = defineQueries('picker', {
       RETURN e.slug AS slug, trim(e.canonicalName) AS name
       ORDER BY name`),
   // The «@» of the text editor: people whose name contains what was typed (the editor sends at least two letters).
-  personSearch: { access: 'editor', params: { q: 'string' }, cypher: `
+  personSearch: { access: 'editor', params: { q: 'string' }, workingNames: { slug: 'slug', name: 'name', search: { param: 'q', limit: 12 } }, cypher: `
       MATCH (p:Person)
       WHERE toLower(p.canonicalName) CONTAINS toLower($q)
       RETURN p.slug AS slug, p.canonicalName AS name
