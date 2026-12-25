@@ -16,11 +16,12 @@ import { runCypher, Neo4jError, type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { resolveUser, type UserEnv } from '~/_lib/current-user.ts'
 import { getQuery } from '~/_queries/registry.ts'
 import { ParamError, validateParams } from '~/_queries/define.ts'
+import { decorateNames } from '~/_lib/working-names.ts'
 
 const MAX_ROWS = 50_000
 const TIMEOUT  = 20_000
 
-type Env = Neo4jEnv & UserEnv
+type Env = Neo4jEnv & UserEnv & { WORKING: R2Bucket }
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const missing = (['NEO4J_URI', 'NEO4J_USERNAME', 'NEO4J_PASSWORD'] as const).filter(k => !env[k])
@@ -55,6 +56,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('query timed out')), timeout) }),
     ])
     if (rows.length > maxRows) return json({ error: `more than ${maxRows} rows` }, 413)
+    if (isEditor && query.workingNames) await decorateNames(env, env.WORKING, rows, query.workingNames)
     return json({ rows })
   } catch (e) {
     if (e instanceof Neo4jError) return json({ error: e.message, code: e.code }, e.code.startsWith('Neo.ClientError') ? 400 : 502)

@@ -6,9 +6,11 @@ vi.mock('~/_lib/neo4j.ts', () => ({
   Neo4jError: class Neo4jError extends Error { constructor(m: string, public code: string) { super(m) } },
 }))
 vi.mock('~/_lib/current-user.ts', () => ({ resolveUser: vi.fn() }))
+vi.mock('~/_lib/working-names.ts', () => ({ decorateNames: vi.fn() }))
 vi.mock('~/_queries/registry.ts', () => {
   const q: Record<string, NamedQuery> = {
     'test.pub': { name: 'test.pub', access: 'public', params: { id: 'string' }, cypher: 'RETURN $id, $drafts' },
+    'test.names': { name: 'test.names', access: 'public', params: {}, cypher: 'RETURN 1', workingNames: { slug: 's', name: 'n' } },
     'test.ed': { name: 'test.ed', access: 'editor', params: {}, cypher: 'RETURN 1' },
     'test.small': { name: 'test.small', access: 'public', params: {}, cypher: 'RETURN 1', maxRows: 1, timeoutMs: 20 },
   }
@@ -18,6 +20,7 @@ vi.mock('~/_queries/registry.ts', () => {
 import { onRequestPost } from './read.ts'
 import { runCypher, Neo4jError } from '~/_lib/neo4j.ts'
 import { resolveUser } from '~/_lib/current-user.ts'
+import { decorateNames } from '~/_lib/working-names.ts'
 
 const env = { NEO4J_URI: 'x', NEO4J_USERNAME: 'x', NEO4J_PASSWORD: 'x', SESSION_SECRET: 's' }
 
@@ -90,6 +93,14 @@ describe('POST /api/neo4j/read', () => {
     expect((await call({ name: 'test.small' })).res.status).toBe(413)
     vi.mocked(runCypher).mockReturnValue(new Promise(() => {}))
     expect((await call({ name: 'test.small' })).res.status).toBe(504)
+  })
+
+  it('reads working copies for an editor only, and only for a query that names people', async () => {
+    for (const role of [undefined, 'pending', 'denied']) await call({ name: 'test.names' }, role)
+    await call({ name: 'test.ed' }, 'editor')
+    expect(decorateNames).not.toHaveBeenCalled()
+    await call({ name: 'test.names' }, 'editor')
+    expect(decorateNames).toHaveBeenCalledTimes(1)
   })
 
   it('a Neo4j client error is 400, a server error 502', async () => {

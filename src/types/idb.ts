@@ -68,6 +68,8 @@ export interface IdbStation {
 export interface IdbPerson {
   _id: string
   state?: EntityState
+  /** Edits waiting on a published page, in an editor's list (#543). */
+  changed?: boolean
   name: string
   slug: string
   secretName?: string

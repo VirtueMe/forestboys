@@ -42,10 +42,10 @@ export const sitecacheQueries = defineQueries('sitecache', {
              [(s)-[:HAS_NAME]->(n:Name) | n.value] AS names,
              [e IN events WHERE e IS NOT NULL] AS events`),
 
-  people: withEvents('(p:Person)', 'p', '-[:INVOLVED_IN|PARTICIPATED_IN]->', `
+  people: { workingNames: { slug: 'slug', name: 'name' }, ...withEvents('(p:Person)', 'p', '-[:INVOLVED_IN|PARTICIPATED_IN]->', `
       RETURN coalesce(p.sanityId, p.id) AS _id, p.slug AS slug, p.canonicalName AS name,
              coalesce(p.state, 'published') AS state, p.secretName AS secretName, p.home AS home, p.birthYear AS birthYear,
-             [e IN events WHERE e IS NOT NULL] AS events`),
+             [e IN events WHERE e IS NOT NULL] AS events`) },
 
   transport: withEvents('(t:Transport)', 't', '<-[:USED]-', `
       RETURN coalesce(t.sanityId, t.id) AS _id, t.slug AS slug, t.canonicalName AS name,

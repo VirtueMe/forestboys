@@ -23,6 +23,7 @@ const attendances = await import('./[slug]/attendances.ts')
 const operations  = await import('./[slug]/operations.ts')
 const stays       = await import('./[slug]/stays.ts')
 const stayNote    = await import('../stay-note/[stayId].ts')
+const { decorateNames } = await import('~/_lib/working-names.ts')
 
 const E = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
 const ENABLED = E.NEO4J_TEST === '1'
@@ -98,6 +99,12 @@ describe.skipIf(!ENABLED)('the person editor writes through the entity facade, a
     expect((await call(person.onRequestPatch, 'PATCH', { slug: `${P}nobody` }, { home: 'x' })).status).toBe(404)
   })
 
+  it('a list row of a draft gets the copy\'s name and no mark: there is nothing published to differ from (#543)', async () => {
+    const rows: Record<string, unknown>[] = [{ slug, name: null }]
+    await decorateNames(env, WORKING as unknown as R2Bucket, rows, { slug: 'slug', name: 'name' })
+    expect(rows).toEqual([{ slug, name: 'Berit' }])
+  })
+
   it('a save made from an older copy is refused and changes nothing', async () => {
     const res = await call(person.onRequestPatch, 'PATCH', { slug }, { home: 'Stale' }, '0')
     expect(res.status).toBe(409)
@@ -113,6 +120,24 @@ describe.skipIf(!ENABLED)('the person editor writes through the entity facade, a
     expect(after).toMatchObject({ home: 'Bergen', ref: 'admin-edit', state: 'published' })
     expect(after.texts).toEqual([BLOCKS('utkast')])
     expect(await view()).toMatchObject({ pending: false, sections: null })
+  })
+
+  it('a published page with edits waiting is marked in a list (#543)', async () => {
+    await save({ home: 'Voss' })
+    const rows: Record<string, unknown>[] = [{ slug, name: 'Berit' }]
+    await decorateNames(env, WORKING as unknown as R2Bucket, rows, { slug: 'slug', name: 'name' })
+    expect(rows).toEqual([{ slug, name: 'Berit', changed: true }])
+    await call(working.onRequestDelete, 'DELETE', { slug }, {}, await etag())
+  })
+
+  it('a discarded name does not come back with the next save (#543)', async () => {
+    await save({ canonicalName: 'Forkastet' })
+    await call(working.onRequestDelete, 'DELETE', { slug }, {}, await etag())
+    await saveText([BLOCKS('bare tekst')])
+    const rows: Record<string, unknown>[] = [{ slug, name: 'Berit' }]
+    await decorateNames(env, WORKING as unknown as R2Bucket, rows, { slug: 'slug', name: 'name' })
+    expect(rows).toEqual([{ slug, name: 'Berit', changed: true }])
+    await call(working.onRequestDelete, 'DELETE', { slug }, {}, await etag())
   })
 
   it('a value set back to the published one leaves nothing to publish', async () => {

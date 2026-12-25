@@ -154,7 +154,7 @@ async function buildCache(): Promise<IdbCache> {
   ] = await Promise.all([
     readQuery<{ _id: string; state?: EntityState; slug: string; title: string; lat: number; lng: number; events: IncidentRow[] }>('sitecache.locations'),
     readQuery<{ _id: string; state?: EntityState; slug: string; title: string; type: string | null; names: string[]; lat: number; lng: number; events: IncidentRow[] }>('sitecache.stations'),
-    readQuery<{ _id: string; state?: EntityState; slug: string; name: string; secretName: string | null; home: string | null; birthYear: number | null; events: IncidentRow[] }>('sitecache.people'),
+    readQuery<{ _id: string; state?: EntityState; slug: string; name: string; secretName: string | null; home: string | null; birthYear: number | null; events: IncidentRow[]; changed?: boolean }>('sitecache.people'),
     readQuery<{ _id: string; state?: EntityState; slug: string; name: string; type: string | null; unit: string | null; regser: string | null; reserve: string | null; events: IncidentRow[] }>('sitecache.transport'),
     // Lean events — for the global event list (timeline, filters, etc.).
     readQuery<IncidentRow>('sitecache.events'),
@@ -198,7 +198,7 @@ async function buildCache(): Promise<IdbCache> {
         events: s.events.map(toIdbEvent),
       })),
     people: rawPeople.map(p => ({
-      _id: p._id, state: p.state, name: p.name, slug: p.slug,
+      _id: p._id, state: p.state, changed: p.changed, name: p.name, slug: p.slug,
       secretName: p.secretName ?? undefined,
       home: p.home ?? undefined,
       birthYear: p.birthYear ?? undefined,

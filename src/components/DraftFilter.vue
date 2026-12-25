@@ -1,12 +1,12 @@
 <template>
   <div v-if="available" class="draft-filter" role="group" aria-label="Status" data-testid="draft-filter">
     <button
-      v-for="o in DRAFT_FILTER_OPTIONS"
+      v-for="o in options"
       :key="o.value"
       type="button"
       class="opt"
-      :class="{ active: chosen === o.value }"
-      :aria-pressed="chosen === o.value"
+      :class="{ active: shown === o.value }"
+      :aria-pressed="shown === o.value"
       :data-testid="`draft-filter-${o.value}`"
       @click="chosen = o.value"
     >
@@ -16,11 +16,14 @@
 </template>
 
 <script setup lang="ts">
-/** The status filter of a list: Alle / Utkast / Publiserte. Only an editor or admin gets it (#373). */
+/** The status filter of a list: Alle / Utkast / Publiserte, and Endret where the list marks it. Editors and admins only (#373). */
+import { computed } from 'vue'
 import { useDraftFilter } from '@/composables/useDraftFilter.ts'
 import { DRAFT_FILTER_OPTIONS } from '@/utils/draftFilter.ts'
 
-const { chosen, available } = useDraftFilter()
+const props = defineProps<{ changes?: boolean }>()
+const { chosen, available, active: shown } = useDraftFilter({ changes: props.changes })
+const options = computed(() => DRAFT_FILTER_OPTIONS.filter(o => props.changes || o.value !== 'changed'))
 </script>
 
 <style scoped>

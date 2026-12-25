@@ -30,6 +30,11 @@ export interface QueryDef {
    * test accepts that instead.
    */
   draftRule?: { none: string }
+  /**
+   * The columns that name a person. For an editor, a row whose page has a working copy gets the copy's name, and
+   * `changed` when a published page has edits waiting (#543). A visitor's request never reads the copies.
+   */
+  workingNames?: { slug: string; name: string }
   /** Lower than the endpoint's 50 000 rows / 20 s, for a query that should never need them. */
   maxRows?: number
   timeoutMs?: number

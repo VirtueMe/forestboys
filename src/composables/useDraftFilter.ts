@@ -9,10 +9,12 @@ import type { EntityState } from '../types/idb.ts'
 
 const chosen = ref<DraftFilter>('all')
 
-export function useDraftFilter() {
+/** `changes`: the list marks edits waiting (#543). One that does not shows everything when «Endret» is chosen. */
+export function useDraftFilter({ changes = false }: { changes?: boolean } = {}) {
   const { user } = useAuth()
   const available = computed(() => user.value?.role === 'admin' || user.value?.role === 'editor')
-  const active    = computed<DraftFilter>(() => available.value ? chosen.value : 'all')
+  const active    = computed<DraftFilter>(() =>
+    !available.value || (chosen.value === 'changed' && !changes) ? 'all' : chosen.value)
 
   return {
     chosen,
@@ -20,7 +22,7 @@ export function useDraftFilter() {
     active,
     /** True when the filter hides something: the lists then say «Viser X av Y». */
     narrowing: computed(() => active.value !== 'all'),
-    apply: <T extends { state?: EntityState }>(rows: T[]): T[] => applyDraftFilter(rows, active.value),
+    apply: <T extends { state?: EntityState; changed?: boolean }>(rows: T[]): T[] => applyDraftFilter(rows, active.value),
     reset: () => { chosen.value = 'all' },
   }
 }
