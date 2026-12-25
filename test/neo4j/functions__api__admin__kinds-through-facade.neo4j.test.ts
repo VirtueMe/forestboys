@@ -1,0 +1,1 @@
+../../functions/api/admin/kinds-through-facade.neo4j.test.ts
