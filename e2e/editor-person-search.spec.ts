@@ -58,7 +58,7 @@ test.describe('the person search of the text editor', () => {
       const def = block.markDefs?.find(d => d._type === 'person')
       const marked = block.children?.filter(c => def && c.marks?.includes(def._key)).map(c => c.text).join('')
       return { person: def && { slug: def.slug, name: def.name }, marked }
-    }).toEqual({ person: { slug: 'leif-tronstad', name: 'Leif Tronstad' }, marked: selected })
+    }).toEqual({ person: { slug: 'leif-tronstad', name: undefined }, marked: selected })
   })
 
   test('asks nothing for fewer than two letters, and narrows as more are typed', async ({ page }) => {

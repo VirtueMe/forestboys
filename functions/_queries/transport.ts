@@ -1,6 +1,6 @@
 /** Transport queries: the Transport page (useTransportData). The crew list (TransportCrewStrategy) is #383. */
 
-import { citedSectionsOf, defineQueries, visible } from './define.ts'
+import { citedSectionsOf, CREW_NAMES, defineQueries, visible } from './define.ts'
 
 export const transportQueries = defineQueries('transport', {
   // canonicalName from new model; fall back to legacy `name` on pre-migration nodes so the page renders
@@ -39,6 +39,7 @@ export const transportQueries = defineQueries('transport', {
   // CrewAssignment is not an entity and has no draft state; the person and the event have.
   eventCrew: {
     access: 'public',
+    workingNames: CREW_NAMES,
     params: { slug: 'string' },
     cypher: `
       MATCH (p:Person)-[:SERVED_AS]->(a:CrewAssignment)-[:ABOARD]->(t:Transport {slug: $slug}), (a)-[:ON_EVENT]->(e)

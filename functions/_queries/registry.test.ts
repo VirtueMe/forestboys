@@ -53,3 +53,14 @@ describe('sectionsOf', () => {
     expect(() => sectionsOf('Source', 'id}) RETURN 1 //')).toThrow()
   })
 })
+
+describe('person names and working copies (#543)', () => {
+  // A new list of people that forgot would show a draft with no name (#542).
+  it('every query that returns a person\'s name says which columns, so an editor gets the copy\'s', () => {
+    const names = /\bp\.canonicalName( \+[^\n]*?)? AS (name|targetName|personName)\b/
+    const forgot = [...QUERIES.values()]
+      .filter(q => q.cypher.includes('(p:Person') && names.test(q.cypher) && !q.workingNames && q.name !== 'person.bySlug')
+      .map(q => q.name)
+    expect(forgot).toEqual([])
+  })
+})

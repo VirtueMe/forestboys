@@ -4,7 +4,7 @@
  * pick one. The relation lists (people, sub-events, places, transport) are #383.
  */
 
-import { defineQueries, sectionsOf, visible, type QueryDef } from './define.ts'
+import { PERSON_NAMES, defineQueries, sectionsOf, visible, type QueryDef } from './define.ts'
 
 const KINDS = { operation: 'Operation', incident: 'Incident' } as const
 
@@ -50,6 +50,7 @@ function eventPage(label: string): Record<string, QueryDef> {
     // person is not listed to a visitor.
     people: {
       access: 'public',
+      workingNames: PERSON_NAMES,
       params: { slug: 'string' },
       cypher: `
       MATCH (p:Person)-[r:INVOLVED_IN|PARTICIPATED_IN]->(e:\`${label}\` {slug: $slug})
