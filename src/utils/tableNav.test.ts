@@ -78,7 +78,7 @@ describe('growing the table', () => {
 
   it('counts the columns of the widest row', () => {
     expect(columnsOf(tableOf())).toBe(2)
-    expect(columnsOf(table('t') as TreeNode)).toBe(1)
+    expect(columnsOf(table('t'))).toBe(1)
   })
 
   it('makes a row of empty cells, each with one empty paragraph, as wide as asked and never less than one', () => {
@@ -163,7 +163,7 @@ describe('structure edits', () => {
     })
 
     it('refuses the only row, and a row that is not there', () => {
-      expect(deleteRow(table('t', row('r', cell('c', p('x')))) as TreeNode, 0, 0)).toBeNull()
+      expect(deleteRow(table('t', row('r', cell('c', p('x')))), 0, 0)).toBeNull()
       expect(deleteRow(tableOf(), 9, 0)).toBeNull()
     })
   })
@@ -208,7 +208,7 @@ describe('structure edits', () => {
     })
 
     it('refuses the only column', () => {
-      expect(deleteColumn(table('t', row('r', cell('c', p('x')))) as TreeNode, 0, 0)).toBeNull()
+      expect(deleteColumn(table('t', row('r', cell('c', p('x')))), 0, 0)).toBeNull()
     })
   })
 })

@@ -293,7 +293,7 @@ interface GalleryItem { url?: string | null; caption?: string | null }
 function imageUrl(img: GalleryItem | undefined): string {
   return img?.url ?? ''
 }
-const currentImageUrl     = computed(() => imageUrl(props.event.gallery?.[currentImageIndex.value] as GalleryItem))
+const currentImageUrl     = computed(() => imageUrl(props.event.gallery?.[currentImageIndex.value]))
 const currentImageCaption = computed(() => (props.event.gallery?.[currentImageIndex.value] as GalleryItem | undefined)?.caption ?? '')
 
 function prevImage() {

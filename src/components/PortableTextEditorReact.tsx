@@ -29,7 +29,7 @@ import { linkTextRange, selectionTextRange, splitMarks, type SpanPoint, type Tex
 import { findNode, siblingLists, walkBlocks, type PathSegment } from '@/utils/blockTree.ts'
 import { tablesFromClipboard } from '@/utils/pastedTable.ts'
 import { cellTexts, flatText, guessSeparator, linesOf, SEPARATORS, tableFromBlocks, type Separator, type TextBlock } from '@/utils/textTable.ts'
-import { listIndexes, type ListBlock } from '@/utils/listIndex.ts'
+import { listIndexes } from '@/utils/listIndex.ts'
 import { hasLinkMark, resolveLinkTarget, type SanityBlock } from '@/utils/portableText.ts'
 import {
   addColumn, addRow, cellAt, columnsOf, deleteColumn, deleteRow, emptyBlock, firstBlockOf, firstSpanKey, frameOf, isLastSibling, lastBlockOf, lastSpanOf, nextCell, noWrapOf, optionEdit, widthOf,
@@ -103,7 +103,7 @@ const styleTags: Record<string, string> = {
 function TextBlock(props: TextBlockRenderProps) {
   const { node, children, attributes, renderDefault } = props
   const editor = useEditor()
-  const index  = useEditorSelector(editor, snapshot => listIndexes(snapshot.context.value as ListBlock[]).get(node._key))
+  const index  = useEditorSelector(editor, snapshot => listIndexes(snapshot.context.value).get(node._key))
   const listed = node.listItem !== undefined && node.level !== undefined
   return renderDefault({
     ...props,

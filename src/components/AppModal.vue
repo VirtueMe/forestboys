@@ -8,7 +8,7 @@
             <button class="modal-close" aria-label="Lukk" @click="emit('update:modelValue', false)">✕</button>
           </div>
           <div class="modal-body">
-            <slot></slot>
+            <slot />
           </div>
         </div>
       </div>

@@ -18,7 +18,7 @@ describe('splitByAttended', () => {
   })
 
   it('counts a link without a role as stationed', () => {
-    const out = splitByAttended([link('a', null), link('b', undefined as unknown as null)], is)
+    const out = splitByAttended([link('a', null), link('b', undefined)], is)
     expect(out.attended).toEqual([])
     expect(out.stationed).toHaveLength(2)
   })

@@ -91,7 +91,7 @@
       @touchstart="onTouchStart"
       @touchend="onTouchEnd"
     >
-      <slot :page="page"></slot>
+      <slot :page="page" />
     </div>
   </aside>
 

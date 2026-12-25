@@ -5,7 +5,7 @@
     <div v-else-if="notFound" class="status" data-testid="not-found">{{ notFoundText ?? 'Ikke funnet.' }}</div>
     <template v-else>
       <FailedParts v-if="failedParts.length" :parts="failedParts" @retry="retry" />
-      <slot></slot>
+      <slot />
     </template>
     <SaveRow v-if="!loading && loadError === null && !notFound" />
   </div>

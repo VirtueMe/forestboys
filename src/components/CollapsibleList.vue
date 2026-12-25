@@ -6,7 +6,7 @@
       :role="boxed ? 'region' : undefined"
       :aria-label="boxed ? `${label}, ${count} rader` : undefined"
     >
-      <slot></slot>
+      <slot />
     </div>
     <button
       v-if="long"
