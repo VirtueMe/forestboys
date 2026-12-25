@@ -4,6 +4,7 @@
       {{ state === 'draft' ? 'Utkast' : 'Publisert' }}
     </span>
     <button
+      v-if="!(state === 'draft' && elsewhere)"
       type="button"
       class="publish-btn"
       :class="{ 'is-unpublish': state === 'published' }"
@@ -45,13 +46,15 @@
  * `PUT /api/admin/<kind>/<slug>/state`. Unpublishing asks first and says how many published pages
  * link here, because a visitor stops seeing those links. Renders nothing until the state is known.
  */
-import { ref, watch } from 'vue'
+import { inject, ref, watch } from 'vue'
+import { PublishElsewhereKey } from '@/composables/publishElsewhere.ts'
 import AppModal from '@/components/AppModal.vue'
 import { readQuery } from '@/composables/useNeo4j.ts'
 import { authFetch } from '@/composables/useAuth.ts'
 import type { EntityState as State } from '@/types/idb.ts'
 
 const props = defineProps<{ kind: string; slug: string }>()
+const elsewhere = inject(PublishElsewhereKey, ref(false))
 
 const state      = ref<State | null>(null)
 const busy       = ref(false)

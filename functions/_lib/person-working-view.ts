@@ -6,7 +6,7 @@
 import type { R2Bucket } from '@cloudflare/workers-types'
 import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { loadPageIndex } from './working-refs.ts'
-import { changeKey, loadCopy, personSections, type Person } from './person-working.ts'
+import { changeKey, isStub, loadCopy, personSections, type Person } from './person-working.ts'
 import { readNote } from './working-ops.ts'
 import { RELATION_GROUPS, type GroupName } from './person-working-relations.ts'
 import type { BundleOp, NoteName } from './bundle-validate.ts'
@@ -189,6 +189,8 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, person: Person) 
     // A draft has no published version to differ from.
     changes: person.props.state === 'draft' ? [] : changes,
     pending: hasChanges(copy),
+    // Never published (#542): there is nothing to discard to.
+    stub: isStub(person.props),
     editors: copy.editors,
     stamps: copy.stamps ?? {},
     props: soldier ? { ...props, type: { from: person.props.type ?? null, to: 'soldier' } } : props,

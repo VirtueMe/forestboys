@@ -24,6 +24,7 @@ const operations  = await import('./[slug]/operations.ts')
 const stays       = await import('./[slug]/stays.ts')
 const stayNote    = await import('../stay-note/[stayId].ts')
 const { decorateNames } = await import('~/_lib/working-names.ts')
+const { duplicatePerson, deletePersonStub } = await import('~/_lib/person-stub.ts')
 
 const E = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
 const ENABLED = E.NEO4J_TEST === '1'
@@ -72,6 +73,9 @@ describe.skipIf(!ENABLED)('the person editor writes through the entity facade, a
     const log = await changes(slug)
     expect(log).toHaveLength(1)
     expect(log[0]).toMatchObject({ action: 'created', via: 'editor', actor: 'zz-test-user', actorName: 'Test Editor' })
+    // The rest of these start from a draft whose fields are in the graph: published, then taken back.
+    expect((await call(publish.onRequestPost, 'POST', { slug }, {}, (await call(working.onRequestGet, 'GET', { slug }, null)).body.etag as string)).status).toBe(200)
+    await q(`MATCH (p:Person {slug: $s}) SET p.state = 'draft'`, { s: slug })
   })
 
   const view = async (of = slug) => (await call(working.onRequestGet, 'GET', { slug: of }, null)).body
@@ -334,5 +338,52 @@ describe.skipIf(!ENABLED)('the person editor writes through the entity facade, a
     expect((await publishIt()).body).toMatchObject({ ok: true, slug: to })
     expect([await at(slug), await at(to)]).toEqual([0, 1])
     expect(await q(`MATCH (:SlugAlias {slug: $s})-[:ALIAS_OF]->(p:Person) RETURN p.slug AS slug`, { s: slug })).toEqual([{ slug: to }])
+  })
+})
+
+describe.skipIf(!ENABLED)('a new and a duplicated person are a stub and a working copy, against the local Neo4j (#542)', () => {
+  const slug = `${P}ny`
+  beforeAll(cleanup)
+  afterAll(cleanup)
+
+  const node = (s: string) => q<{ p: Record<string, unknown> }>(`MATCH (p:Person {slug: $s}) RETURN properties(p) AS p`, { s }).then(r => r[0]?.p)
+  const view = async (of: string) => (await call(working.onRequestGet, 'GET', { slug: of }, null)).body
+
+  it('the stub holds no name; the copy holds the rest', async () => {
+    const made = await call(person.onRequestPost, 'POST', { slug: 'new' }, { slug, canonicalName: 'Nina', home: 'Oslo' })
+    expect(made.body).toMatchObject({ ok: true, slug })
+    expect(Object.keys(await node(slug)).sort()).toEqual(['id', 'slug', 'state'])
+    expect(await view(slug)).toMatchObject({ stub: true, pending: true, changes: [], etag: made.body.etag, props: { canonicalName: { to: 'Nina' }, home: { to: 'Oslo' } } })
+    expect((await call(person.onRequestPost, 'POST', { slug: 'new' }, { slug, canonicalName: 'Other' })).status).toBe(409)
+  })
+
+  it('cannot be discarded, nor its name taken back', async () => {
+    const etag = (await view(slug)).etag as string
+    expect((await call(working.onRequestDelete, 'DELETE', { slug }, {}, etag)).body).toMatchObject({ code: 'stub' })
+    expect((await call(person.onRequestPatch, 'PATCH', { slug }, { home: null }, etag)).status).toBe(200)
+  })
+
+  it('a duplicate of a stub takes what its copy holds, with an id of its own', async () => {
+    await call(sections.onRequestPatch, 'PATCH', { slug }, { sections: [{ order: 1, content: JSON.stringify([{ _type: 'block', _key: 'k', children: [{ _type: 'span', _key: 's', text: 'om Nina' }] }]) }] }, (await view(slug)).etag as string)
+    const out = await duplicatePerson(env, WORKING as unknown as R2Bucket, slug, { id: 'zz-test-user' }, `${slug}-kopi`)
+    expect(out).toMatchObject({ ok: true, slug: `${slug}-kopi`, sections: 1 })
+    expect((await node(`${slug}-kopi`)).id).not.toBe((await node(slug)).id)
+    expect(await node(`${slug}-kopi`)).not.toHaveProperty('canonicalName')
+    expect(await view(`${slug}-kopi`)).toMatchObject({ props: { canonicalName: { to: 'Nina (kopi)' } } })
+  })
+
+  it('the first publish writes the copy onto the stub', async () => {
+    const res = await call(publish.onRequestPost, 'POST', { slug }, {}, (await view(slug)).etag as string)
+    expect(res.body).toMatchObject({ ok: true })
+    expect(await node(slug)).toMatchObject({ canonicalName: 'Nina', state: 'published', type: 'civilian' })
+    expect(await view(slug)).toMatchObject({ stub: false, pending: false })
+  })
+
+  it('deleting a stub removes the node and its copy', async () => {
+    const copy = `${slug}-kopi`
+    const id = (await node(copy)).id as string
+    expect(await deletePersonStub(env, WORKING as unknown as R2Bucket, copy, id, { id: 'zz-test-user' })).toBe(true)
+    expect(await node(copy)).toBeUndefined()
+    expect(WORKING.keys(`working/person/${id}`)).toEqual([])
   })
 })

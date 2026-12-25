@@ -57,6 +57,14 @@ export async function personSections(env: Neo4jEnv, slug: string): Promise<Requi
   return rows.map(r => ({ ...r, order: Number(r.order) }))
 }
 
+/**
+ * A page that has never been published is a stub (#542): a draft with no name in the graph, everything it holds being in
+ * its working copy. So there is nothing to discard to, and nothing to publish without a name.
+ */
+export const isStub = (props: Record<string, unknown>): boolean => props.state === 'draft' && !props.canonicalName
+
+const STUB_DISCARD: WorkingFailure = { code: 'stub', status: 409, error: 'Siden har aldri vært publisert. Slett den i stedet.' }
+
 /** The copy as it is, with the ETag to write the next one on. */
 export async function loadCopy(bucket: R2Bucket, person: Person): Promise<Stored> {
   const stored = await readWorkingCopy(bucket, 'person', person.id)
@@ -189,6 +197,7 @@ export function saveSections(env: Neo4jEnv, bucket: R2Bucket, person: Person, et
 export async function discardCopy(bucket: R2Bucket, person: Person, etag: string | null): Promise<{ etag: string | null } | WorkingFailure> {
   const stored = await loadCopy(bucket, person)
   if (stored.etag !== etag || publishing(stored.copy)) return moved(stored)
+  if (isStub(person.props)) return STUB_DISCARD
   if (!hasChanges(stored.copy)) return { etag }
   const written = await writeWorkingCopy(bucket, emptied(stored.copy), etag)
   return written ? { etag: written } : moved(await loadCopy(bucket, person))
@@ -204,6 +213,8 @@ const NOTE_OF: Record<string, string> = {
 
 /** Take one change out of the copy, by the key the page was given; `rank` is the known rank, both its links. */
 export function undoChange(bucket: R2Bucket, person: Person, etag: string | null, actor: Actor, key: string) {
+  // The name is all a stub is found by: it is changed, not taken back.
+  if (key === 'prop:canonicalName' && isStub(person.props)) return Promise.resolve(STUB_DISCARD)
   return savePersonOps(bucket, person, etag, actor, (copy) => {
     const goes = new Set([key])
     for (const op of copy.ops) {
@@ -237,6 +248,8 @@ function forApply(ops: BundleOp[], person: Person): ApplyOp[] {
   // A known rank makes the person a soldier, unless an editor has chosen the type.
   const ranked = ops.some(o => o.op === 'add-edge' && o.type === 'RANK')
   if (ranked && !set?.props.type && person.props.type_sourceRef !== 'admin-edit' && person.props.type !== 'soldier') mark('type', 'soldier')
+  // A stub has no type: a new person is a civilian until a rank or an editor says otherwise.
+  if (isStub(person.props) && !person.props.type && !set?.props.type && !ranked) mark('type', 'civilian')
   if (person.props.state === 'draft') mark('state', 'published')
   const rest = ops.filter(o => o !== set)
   const props = { ...set?.props, ...extra }
@@ -253,6 +266,9 @@ export async function publishCopy(
   if (stored.etag !== etag || publishing(stored.copy)) return moved(stored)
   const { copy } = stored
   if (!hasChanges(copy)) return { code: 'nothing', error: 'Det er ingenting å publisere', status: 409 }
+  if (isStub(person.props) && !copy.ops.some(o => o.op === 'set-props' && o.props.canonicalName?.to)) {
+    return { code: 'name', error: 'Siden trenger et navn før den kan publiseres.', status: 409 }
+  }
 
   const at = new Date().toISOString()
   const locked = await writeWorkingCopy(bucket, { ...copy, publishing: at }, etag)

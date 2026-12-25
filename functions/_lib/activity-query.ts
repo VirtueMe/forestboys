@@ -90,7 +90,7 @@ async function describe(env: ActivityEnv, rows: readonly ChangeRow[]): Promise<E
     const found = await runCypher<{ label: string; slug: string; title: string | null }>(env, `
       MATCH (n) WHERE n.slug IN $slugs AND any(l IN labels(n) WHERE l IN $kinds)
       RETURN [l IN labels(n) WHERE l IN $kinds][0] AS label, n.slug AS slug,
-             coalesce(n.canonicalName, n.title, n.codeName, n.name) AS title`, { slugs, kinds }, 'Read')
+             coalesce(n.canonicalName, n.title, n.codeName, n.name, n.slug) AS title`, { slugs, kinds }, 'Read')
     for (const f of found) live.set(`${f.label}:${f.slug}`, f.title)
   }
 

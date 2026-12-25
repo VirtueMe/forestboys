@@ -13,6 +13,8 @@ import type { Editor } from '@/utils/workingCopy.ts'
 export interface WorkingView {
   etag:     string | null
   pending:  boolean
+  /** Never published: nothing to discard to. */
+  stub?:    boolean
   editors:  Editor[]
   props:    Record<string, { from: unknown; to: unknown }>
   /** The whole description as it would be published; null when the copy does not touch it. */
@@ -36,11 +38,11 @@ const newSlugOf = (v: WorkingView): string | null => {
 }
 
 export function useWorkingCopy(kind: 'person') {
-  const state = reactive({ slug: '', etag: null as string | null, pending: false, editors: [] as Editor[], changes: [] as Change[], newSlug: null as string | null })
+  const state = reactive({ slug: '', etag: null as string | null, pending: false, stub: false, editors: [] as Editor[], changes: [] as Change[], newSlug: null as string | null })
   const base = (slug: string) => `/api/admin/${kind}/${encodeURIComponent(slug)}`
 
   function reset() {
-    Object.assign(state, { slug: '', etag: null, pending: false, editors: [], changes: [], newSlug: null })
+    Object.assign(state, { slug: '', etag: null, pending: false, stub: false, editors: [], changes: [], newSlug: null })
   }
 
   async function read(slug: string): Promise<WorkingView> {
@@ -50,7 +52,7 @@ export function useWorkingCopy(kind: 'person') {
   }
 
   const take = (slug: string, v: WorkingView) =>
-    Object.assign(state, { slug, etag: v.etag, pending: v.pending, editors: v.editors, changes: v.changes ?? [], newSlug: newSlugOf(v) })
+    Object.assign(state, { slug, etag: v.etag, pending: v.pending, stub: !!v.stub, editors: v.editors, changes: v.changes ?? [], newSlug: newSlugOf(v) })
 
   async function load(slug: string): Promise<WorkingView> {
     state.slug = slug

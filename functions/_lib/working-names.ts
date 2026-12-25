@@ -12,8 +12,16 @@ import type { WorkingNames } from '../_queries/define.ts'
 /**
  * Decorate `rows` in place. The copies are read from their metadata alone, and their pages found by id, as a copy is
  * keyed by it. A store that cannot be read leaves the rows as the graph has them: a list without marks beats no list.
+ * A stub has no name in the graph (#542), so a row still without one is given its slug: the pages sort and search by it.
  */
 export async function decorateNames(
+  env: Neo4jEnv, bucket: R2Bucket, rows: Record<string, unknown>[], columns: WorkingNames, params: Record<string, unknown> = {},
+): Promise<void> {
+  await fromCopies(env, bucket, rows, columns, params)
+  for (const row of rows) row[columns.name] ??= row[columns.slug]
+}
+
+async function fromCopies(
   env: Neo4jEnv, bucket: R2Bucket, rows: Record<string, unknown>[], columns: WorkingNames, params: Record<string, unknown> = {},
 ): Promise<void> {
   const { search } = columns

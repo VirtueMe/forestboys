@@ -136,7 +136,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   saved:   [updates: SaveResponse]
-  created: [slug: string]
+  created: [slug: string, etag: string | null]
 }>()
 
 const empty: ScalarDraft = { canonicalName: '', secretName: '', birthYear: '', home: '', type: 'civilian', slug: '' }
@@ -254,13 +254,13 @@ async function save() {
           type:          f.type,
         }),
       })
-      const out = await res.json().catch(() => ({})) as { slug?: string; error?: string }
+      const out = await res.json().catch(() => ({})) as { slug?: string; etag?: string; error?: string }
       if (!res.ok) {
         error.value = out.error ?? `HTTP ${res.status}`
         if (res.status === 409) slugEditable.value = true
         return
       }
-      emit('created', out.slug ?? f.slug.trim())
+      emit('created', out.slug ?? f.slug.trim(), out.etag ?? null)
       return
     }
 
