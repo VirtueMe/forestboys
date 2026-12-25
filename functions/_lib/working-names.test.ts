@@ -35,6 +35,27 @@ describe('decorateNames', () => {
     expect(listWorkingCopies).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the birth year after the name, and sorts again', async () => {
+    vi.mocked(listWorkingCopies).mockResolvedValue([copy('1', 'Åse')])
+    vi.mocked(runCypher).mockResolvedValue([{ id: '1', slug: 'a', state: 'published', birthYear: 1920 }])
+    const list: Record<string, unknown>[] = [{ slug: 'a', name: 'Ada (1920)', birthYear: 1920 }, { slug: 'c', name: 'Cid' }]
+    await decorateNames(env, bucket, list, { ...columns, year: 'birthYear', sort: true })
+    expect(list.map(r => r.name)).toEqual(['Cid', 'Åse (1920)'])
+  })
+
+  it('a search finds a page by its copy\'s name, also when the graph found none, and keeps to the limit', async () => {
+    vi.mocked(listWorkingCopies).mockResolvedValue([copy('1', 'Kari Ny'), copy('2', 'Per')])
+    vi.mocked(runCypher).mockResolvedValue([{ id: '1', slug: 'a', state: 'draft' }, { id: '2', slug: 'b', state: 'published' }])
+    const spec = { ...columns, search: { param: 'q', limit: 1 } }
+    const none: Record<string, unknown>[] = []
+    await decorateNames(env, bucket, none, spec, { q: 'ny' })
+    expect(none).toEqual([{ slug: 'a', name: 'Kari Ny' }])
+
+    const full: Record<string, unknown>[] = [{ slug: 'z', name: 'Anny' }]
+    await decorateNames(env, bucket, full, spec, { q: 'NY' })
+    expect(full).toEqual([{ slug: 'z', name: 'Anny' }])
+  })
+
   it('leaves the rows as they are when the store cannot be read', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(listWorkingCopies).mockRejectedValue(new Error('down'))

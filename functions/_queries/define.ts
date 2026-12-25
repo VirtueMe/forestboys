@@ -19,6 +19,17 @@ export type ParamSchema = Record<string, ParamType>
 
 export type Access = 'public' | 'editor'
 
+export interface WorkingNames {
+  slug: string
+  name: string
+  /** A column with the birth year, shown after the name as the query itself shows it. */
+  year?: string
+  /** The query sorts by name, so the rows are sorted again once the copies' names are in. */
+  sort?: boolean
+  /** A search: a page whose working copy's name matches the parameter is a hit too, within the same limit. */
+  search?: { param: string; limit: number }
+}
+
 export interface QueryDef {
   access: Access
   /** Every parameter the request may send. Anything else is refused. */
@@ -34,7 +45,7 @@ export interface QueryDef {
    * The columns that name a person. For an editor, a row whose page has a working copy gets the copy's name, and
    * `changed` when a published page has edits waiting (#543). A visitor's request never reads the copies.
    */
-  workingNames?: { slug: string; name: string }
+  workingNames?: WorkingNames
   /** Lower than the endpoint's 50 000 rows / 20 s, for a query that should never need them. */
   maxRows?: number
   timeoutMs?: number
