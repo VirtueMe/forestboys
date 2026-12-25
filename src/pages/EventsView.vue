@@ -40,6 +40,8 @@
       Lenken peker på noe som ikke finnes, eller som er skrevet på en måte vi ikke kjenner igjen. Her er alle hendelsene.
     </div>
 
+    <LoadError v-if="slugError !== null" :detail="slugError" @retry="lookUpSlug" />
+
     <!-- Timeline — always visible -->
     <div class="timeline-wrap">
       <EventTimeline
@@ -54,11 +56,14 @@
     <!-- Detail panel -->
     <div v-if="isDetail" class="panels">
       <div v-if="loadingDetail" class="status">Laster hendelse…</div>
-      <div v-else-if="detailError" class="status error">Hendelsen ble ikke funnet.</div>
+      <LoadError v-else-if="detailError !== null" :detail="detailError" @retry="retryDetail" />
+      <div v-else-if="detailMissing" class="status error" data-testid="not-found">Hendelsen ble ikke funnet.</div>
       <EventPanel
         v-else-if="visibleDetail"
         :event="visibleDetail"
+        :failed-parts="failedParts"
         class="panel"
+        @retry="retryDetail"
         @select-event-slug="slug => router.push(`/events/${slug}`)"
         @event-renamed="({ from, to }) => { renameEvent(from, to); router.replace(`/events/${to}`) }"
         @select-date="openDateModal"
@@ -129,6 +134,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter, RouterLink, onBeforeRouteUpdate } from 'vue-router'
 import { eventHash, useEventsContext } from '../composables/useEventsContext.ts'
 import EventPanel from '../components/EventPanel.vue'
+import LoadError from '../components/LoadError.vue'
 import DraftBadge from '../components/DraftBadge.vue'
 import DraftFilter from '../components/DraftFilter.vue'
 import AppModal   from '../components/AppModal.vue'
@@ -171,6 +177,7 @@ const {
   org, districts, setOrg, setDistricts, availableDistricts, allOrgs,
   districtColorMap, searchQuery, hasFilter, resetFilters,
   filteredEvents, visibleDetail, loadingDetail, detailError, renameEvent, slugNotFound,
+  slugError, lookUpSlug, detailMissing, failedParts, retryDetail,
   orgColor,
 } = useEventsContext()
 

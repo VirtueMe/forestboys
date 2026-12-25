@@ -42,7 +42,8 @@ export function useProposalEventData(bundleId: string, entityId: string) {
   const slug    = computed(() => idMatch?.[2] ?? null)
   const kind    = idMatch?.[1].toLowerCase() === 'operation' ? 'operation' : 'incident'
 
-  async function loadPreview(): Promise<void> {
+  /** Failures are shown as the preview's error, so the page gets no parts to name. */
+  async function loadPreview(): Promise<string[]> {
     _proposal.value.loading = true
     _proposal.value.error   = null
     try {
@@ -67,7 +68,8 @@ export function useProposalEventData(bundleId: string, entityId: string) {
         live.savedSections.value = synthesizeSectionsFromModifyOps(payload)
         await loadLinks(emptyEventLinks())
       } else {
-        await live.loadEvent(slug.value)
+        const failed = await live.loadEvent(slug.value)
+        if (failed.length) throw new Error(`Dette kunne ikke lastes: ${failed.join(', ')}`)
         applyModifyBlockOps(payload, live.savedSections.value)
         applyScalarOps(payload)
         await loadLinks(await liveLinks(slug.value))
@@ -77,6 +79,7 @@ export function useProposalEventData(bundleId: string, entityId: string) {
     } finally {
       _proposal.value.loading = false
     }
+    return []
   }
 
   /** The event's links in the graph: what its page loaded, and the two it does not (district, parent operation). */

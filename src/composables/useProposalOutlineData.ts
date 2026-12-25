@@ -32,7 +32,8 @@ export function useProposalOutlineData(bundleId: string, entityId: string) {
     return m ? m[1] : null
   })
 
-  async function loadPreview(): Promise<void> {
+  /** Failures are shown as the preview's error, so the page gets no parts to name. */
+  async function loadPreview(): Promise<string[]> {
     _proposal.value.loading = true
     _proposal.value.error   = null
     try {
@@ -55,7 +56,8 @@ export function useProposalOutlineData(bundleId: string, entityId: string) {
         }
         live.savedSections.value = synthesizeSectionsFromModifyOps(payload)
       } else {
-        await live.loadOutline(slug.value)
+        const failed = await live.loadOutline(slug.value)
+        if (failed.length) throw new Error(`Dette kunne ikke lastes: ${failed.join(', ')}`)
         applyModifyBlockOps(payload, live.savedSections.value)
       }
     } catch (e) {
@@ -63,6 +65,7 @@ export function useProposalOutlineData(bundleId: string, entityId: string) {
     } finally {
       _proposal.value.loading = false
     }
+    return []
   }
 
   async function accept(message: string | null = null) {

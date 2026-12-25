@@ -10,9 +10,10 @@
  */
 import { ref, computed } from 'vue'
 import { readQuery } from './useNeo4j.ts'
+import { PART, softPartsOf } from '@/utils/settled.ts'
 import { toEventLinks, type EventLink } from './useEventsList.ts'
 import type { Section } from '@/components/SectionsEditor.vue'
-import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
+import type { RelationEntry, RelationStrategy, RelationTarget } from '@/components/relation/RelationStrategy.ts'
 import {
   PersonInvolvementStrategy, PersonParticipationStrategy,
   SubIncidentsStrategy, SubOperationsStrategy, OperationIncidentsStrategy,
@@ -105,10 +106,6 @@ export function useEventData() {
   const atStationEntries     = ref<RelationEntry[]>([])
   const atStationTargets     = ref<RelationTarget[]>([])
 
-  const personStrategy = computed(() =>
-    event.value?.kind === 'operation' ? PersonParticipationStrategy : PersonInvolvementStrategy,
-  )
-
   /** Edges that block a kind flip from Operation → Incident. Surfaced as
    *  an (i) marker so admins know what they need to detach (or force) before
    *  a demote. Empty when current kind is 'incident' (promotion has no
@@ -160,106 +157,99 @@ export function useEventData() {
     atStationTargets.value     = []
   }
 
-  async function loadEvent(slug: string): Promise<void> {
+  // A load that is overtaken (the reader went on to another event) writes nothing.
+  let current = 0
+
+  /**
+   * Throws when the event itself could not be read (#530). Otherwise returns the names of the parts that failed: they come
+   * back empty, so nothing may be saved from them. `event` is set last, so no editor opens on lists still loading.
+   */
+  async function loadEvent(slug: string): Promise<string[]> {
+    const mine = ++current
     if (slug === 'new') {
       event.value = { slug: '', kind: 'incident', canonicalName: '', date: null }
-      return
+      return []
     }
     const rows = await readQuery<{ kind: EventKind; name: string | null; date: string | null }>('event.bySlug', { slug })
+    if (mine !== current) return []
     const row = rows[0]
     if (!row) {
       event.value = null
-      return
-    }
-    event.value = {
-      slug,
-      kind:          row.kind,
-      canonicalName: row.name ?? slug,
-      date:          row.date,
+      return []
     }
 
+    const failed: string[] = []
+    const soft = softPartsOf(failed)
+    const persons = row.kind === 'operation' ? PersonParticipationStrategy : PersonInvolvementStrategy
     // The label is part of the query's name (event.operationSections, event.incidentSections, …).
     const q = (what: string) => `event.${row.kind}${what}`
-    const [descRows, persons, personTargetsList, locFromRows, locToRows, stFromRows, stToRows, galleryRows, linkRows] = await Promise.all([
-      readQuery<SectionRow>(q('Sections'), { slug }),
-      personStrategy.value.fetchEntries(slug),
-      personStrategy.value.fetchTargets(),
-      readQuery<EventLocationRef>(q('FromLocation'), { slug }),
-      readQuery<EventLocationRef>(q('ToLocation'), { slug }),
-      readQuery<EventStationRef>(q('FromStation'), { slug }),
-      readQuery<EventStationRef>(q('ToStation'), { slug }),
-      readQuery<EventGalleryImage>(q('Gallery'), { slug }),
-      readQuery<{ id: string | null; title: string | null; url: string | null }>(q('Links'), { slug }),
+    const read = <T>(label: string, what: string) => soft(label, readQuery<T>(q(what), { slug }), [])
+    const list = (label: string, strategy: RelationStrategy) => [
+      soft(label, strategy.fetchEntries(slug), []),
+      soft(label, strategy.fetchTargets(), []),
+    ] as const
+
+    const [descRows, locFromRows, locToRows, stFromRows, stToRows, galleryRows, linkRows] = await Promise.all([
+      read<SectionRow>(PART.description, 'Sections'),
+      read<EventLocationRef>(PART.place, 'FromLocation'),
+      read<EventLocationRef>(PART.place, 'ToLocation'),
+      read<EventStationRef>(PART.base, 'FromStation'),
+      read<EventStationRef>(PART.base, 'ToStation'),
+      read<EventGalleryImage>(PART.gallery, 'Gallery'),
+      read<{ id: string | null; title: string | null; url: string | null }>(PART.links, 'Links'),
     ])
+    const [pe, pt, te, tt] = await Promise.all([
+      ...list(PART.people, persons),
+      ...list('transportmidler', EventTransportCrewStrategy),
+    ])
+    const incident = row.kind === 'incident' ? await Promise.all([
+      ...list(PART.events, SubIncidentsStrategy),
+      ...list(PART.events, IncidentInOperationStrategy),
+      ...list(PART.place, IncidentAtLocationStrategy),
+      ...list(PART.base, IncidentAtStationStrategy),
+    ]) : null
+    const operation = row.kind === 'operation' ? await Promise.all([
+      ...list(PART.events, SubOperationsStrategy),
+      ...list(PART.events, OperationIncidentsStrategy),
+      ...list('organisasjoner', OperationOrganizationsStrategy),
+      ...list('avdelinger', OperationUnitsStrategy),
+      ...list(PART.place, OperationFromLocationStrategy),
+      ...list(PART.place, OperationToLocationStrategy),
+      ...list(PART.base, OperationFromStationStrategy),
+      ...list(PART.base, OperationToStationStrategy),
+    ]) : null
+    if (mine !== current) return []
+
     savedSections.value = descRows.map(rowToSection)
-    personEntries.value = persons
-    personTargets.value = personTargetsList
     locationFrom.value  = locFromRows[0] ?? null
     locationTo.value    = locToRows[0]   ?? null
     stationFrom.value   = stFromRows[0]  ?? null
     stationTo.value     = stToRows[0]    ?? null
     gallery.value       = galleryRows
     links.value         = toEventLinks(linkRows)
-    ;[transportEntries.value, transportTargets.value] = await Promise.all([
-      EventTransportCrewStrategy.fetchEntries(slug),
-      EventTransportCrewStrategy.fetchTargets(),
-    ])
-
-    if (row.kind === 'incident') {
-      const [se, st, ie, it, atL, atLT, atS, atST] = await Promise.all([
-        SubIncidentsStrategy.fetchEntries(slug),
-        SubIncidentsStrategy.fetchTargets(),
-        IncidentInOperationStrategy.fetchEntries(slug),
-        IncidentInOperationStrategy.fetchTargets(),
-        IncidentAtLocationStrategy.fetchEntries(slug),
-        IncidentAtLocationStrategy.fetchTargets(),
-        IncidentAtStationStrategy.fetchEntries(slug),
-        IncidentAtStationStrategy.fetchTargets(),
-      ])
-      subIncidentEntries.value = se
-      subIncidentTargets.value = st
-      inOperationEntries.value = ie
-      inOperationTargets.value = it
-      atLocationEntries.value  = atL
-      atLocationTargets.value  = atLT
-      atStationEntries.value   = atS
-      atStationTargets.value   = atST
-    } else {
-      const [so, sot, oi, oit, oe, ot, ue, ut, fL, fLT, tL, tLT, fS, fST, tS, tST] = await Promise.all([
-        SubOperationsStrategy.fetchEntries(slug),
-        SubOperationsStrategy.fetchTargets(),
-        OperationIncidentsStrategy.fetchEntries(slug),
-        OperationIncidentsStrategy.fetchTargets(),
-        OperationOrganizationsStrategy.fetchEntries(slug),
-        OperationOrganizationsStrategy.fetchTargets(),
-        OperationUnitsStrategy.fetchEntries(slug),
-        OperationUnitsStrategy.fetchTargets(),
-        OperationFromLocationStrategy.fetchEntries(slug),
-        OperationFromLocationStrategy.fetchTargets(),
-        OperationToLocationStrategy.fetchEntries(slug),
-        OperationToLocationStrategy.fetchTargets(),
-        OperationFromStationStrategy.fetchEntries(slug),
-        OperationFromStationStrategy.fetchTargets(),
-        OperationToStationStrategy.fetchEntries(slug),
-        OperationToStationStrategy.fetchTargets(),
-      ])
-      subOperationEntries.value  = so
-      subOperationTargets.value  = sot
-      opIncidentEntries.value    = oi
-      opIncidentTargets.value    = oit
-      orgEntries.value           = oe
-      orgTargets.value           = ot
-      unitEntries.value          = ue
-      unitTargets.value          = ut
-      fromLocationEntries.value  = fL
-      fromLocationTargets.value  = fLT
-      toLocationEntries.value    = tL
-      toLocationTargets.value    = tLT
-      fromStationEntries.value   = fS
-      fromStationTargets.value   = fST
-      toStationEntries.value     = tS
-      toStationTargets.value     = tST
+    ;[personEntries.value, personTargets.value, transportEntries.value, transportTargets.value] = [pe, pt, te, tt]
+    if (incident) {
+      ;[
+        subIncidentEntries.value, subIncidentTargets.value,
+        inOperationEntries.value, inOperationTargets.value,
+        atLocationEntries.value,  atLocationTargets.value,
+        atStationEntries.value,   atStationTargets.value,
+      ] = incident
     }
+    if (operation) {
+      ;[
+        subOperationEntries.value, subOperationTargets.value,
+        opIncidentEntries.value,   opIncidentTargets.value,
+        orgEntries.value,          orgTargets.value,
+        unitEntries.value,         unitTargets.value,
+        fromLocationEntries.value, fromLocationTargets.value,
+        toLocationEntries.value,   toLocationTargets.value,
+        fromStationEntries.value,  fromStationTargets.value,
+        toStationEntries.value,    toStationTargets.value,
+      ] = operation
+    }
+    event.value = { slug, kind: row.kind, canonicalName: row.name ?? slug, date: row.date }
+    return failed
   }
 
   return {

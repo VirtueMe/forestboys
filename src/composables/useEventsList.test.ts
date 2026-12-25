@@ -29,7 +29,7 @@ describe('fetchEventDetailFromNeo4j: Nyttige lenker', () => {
         { id: 'src:2', title: 'Hartivg Kiran 9 april ', url: 'https://www.nb.no/items/47d82876b74ba5ff3aecc814f6a7912b' },
       ],
     })
-    const detail = await fetchEventDetailFromNeo4j('nrk-1')
+    const detail = (await fetchEventDetailFromNeo4j('nrk-1'))?.detail
     expect(detail?.links).toEqual([
       { _key: 'src:1', sourceId: 'src:1', title: 'BBC Homeservice Artil 1940', link: 'https://genome.ch.bbc.co.uk/schedules/service_home_service/1940-04-09' },
       { _key: 'src:2', sourceId: 'src:2', title: 'Hartivg Kiran 9 april', link: 'https://www.nb.no/items/47d82876b74ba5ff3aecc814f6a7912b' },
@@ -38,12 +38,12 @@ describe('fetchEventDetailFromNeo4j: Nyttige lenker', () => {
 
   it('has no links, not an empty list, when the event is referenced nowhere', async () => {
     graph({ links: [] })
-    expect((await fetchEventDetailFromNeo4j('nrk-1'))?.links).toBeUndefined()
+    expect((await fetchEventDetailFromNeo4j('nrk-1'))?.detail.links).toBeUndefined()
   })
 
   it('keeps a link that has no title, so the panel can show its address', async () => {
     graph({ links: [{ id: null, title: null, url: 'https://example.org/a' }, { id: 's', title: '   ', url: 'https://example.org/b' }] })
-    const links = (await fetchEventDetailFromNeo4j('nrk-1'))?.links
+    const links = (await fetchEventDetailFromNeo4j('nrk-1'))?.detail.links
     expect(links).toEqual([
       { _key: 'https://example.org/a', title: undefined, link: 'https://example.org/a' },
       { _key: 's', sourceId: 's', title: undefined, link: 'https://example.org/b' },

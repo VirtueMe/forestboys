@@ -5,6 +5,7 @@ import { cacheVersion } from './cacheFreshness.ts'
 import { useDraftFilter } from './useDraftFilter.ts'
 import { useEventsList, fetchEventDetailFromNeo4j } from './useEventsList.ts'
 import { resolveSlug } from '../utils/slugResolver.ts'
+import { errorText } from '../utils/settled.ts'
 import type { IdbEvent, IdbEventDetail } from '../types/idb.ts'
 
 // ── Fallback colour maps ──────────────────────────────────────────────────────
@@ -86,18 +87,25 @@ export function useEventsContext() {
   // where the link meant to go, or, when no single page fits, say it was not found
   // instead of quietly showing the whole list.
   const slugNotFound = ref<string | null>(null)
-  watch([() => route.params.slug, () => route.hash, loading], async ([slug, hash, isLoading]) => {
+  /** The text of the error when the slug could not be looked up (#530): not the same as «not found». */
+  const slugError = ref<string | null>(null)
+
+  async function lookUpSlug(): Promise<void> {
+    const { slug } = route.params
     slugNotFound.value = null
-    if (typeof slug !== 'string' || !slug || hash === '#new' || isLoading || slugEvent.value) return
+    slugError.value = null
+    if (typeof slug !== 'string' || !slug || route.hash === '#new' || loading.value || slugEvent.value) return
     try {
       const hit = await resolveSlug(slug)
       if (route.params.slug !== slug) return          // the reader went elsewhere meanwhile
       if (hit && hit.path !== route.path) void router.replace({ path: hit.path, query: route.query })
       else if (!hit) slugNotFound.value = slug
-    } catch {
-      if (route.params.slug === slug) slugNotFound.value = slug
+    } catch (e) {
+      console.error('[events] slug lookup', e)
+      if (route.params.slug === slug) slugError.value = errorText(e)
     }
-  }, { immediate: true })
+  }
+  watch([() => route.params.slug, () => route.hash, loading], () => { void lookUpSlug() }, { immediate: true })
 
   // ── List filter state (URL-synced) ────────────────────────────────────────
   const selectedOrg       = ref((route.query.org as string) ?? '')
@@ -221,7 +229,11 @@ export function useEventsContext() {
   // ── Event detail fetch ────────────────────────────────────────────────────
   const detailCache  = reactive<Record<string, IdbEventDetail>>({})
   const fetchingSlug = ref<string | null>(null)
-  const detailError  = ref(false)
+  /** The open event could not be read (the text of the error), or the graph answered that there is none. */
+  const detailError   = ref<string | null>(null)
+  const detailMissing = ref(false)
+  /** What failed to load on its own, per held detail (#530). */
+  const detailFailed  = reactive<Record<string, string[]>>({})
 
   const visibleDetail = computed<IdbEventDetail | null>(() =>
     visibleEvent.value ? detailCache[visibleEvent.value.slug] ?? null : null,
@@ -231,27 +243,44 @@ export function useEventsContext() {
     !!visibleEvent.value && !visibleDetail.value && fetchingSlug.value === visibleEvent.value.slug,
   )
 
+  const failedParts = computed(() => (visibleEvent.value ? detailFailed[visibleEvent.value.slug] ?? [] : []))
+
+  // A load that is overtaken (by a retry, or another event) says nothing about what is on screen.
+  let currentLoad = 0
+
   /** `force` reloads even when the detail is already held (after an admin save). */
   async function loadDetail(event: IdbEvent, force = false): Promise<void> {
     // The slug as it is now: a rename changes `event.slug` in place (renameEvent), and an answer for the old slug that
     // arrives after it must not be taken for an answer about the new one (#96).
     const slug = event.slug
-    if (detailCache[slug] && !force) return
-    fetchingSlug.value = slug
-    detailError.value  = false
-    const stale = () => visibleEvent.value?.slug !== slug
+    if (detailCache[slug] && !detailFailed[slug]?.length && !force) return
+    const mine = ++currentLoad
+    fetchingSlug.value  = slug
+    detailError.value   = null
+    detailMissing.value = false
+    const stale = () => mine !== currentLoad || visibleEvent.value?.slug !== slug
     try {
-      const detail = await fetchEventDetailFromNeo4j(slug)
-      if (!detail) { if (!stale()) detailError.value = true; return }
-      detailCache[slug] = detail
-    } catch {
-      if (!stale()) detailError.value = true
+      const loaded = await fetchEventDetailFromNeo4j(slug)
+      if (!loaded) { if (!stale()) detailMissing.value = true; return }
+      detailCache[slug]  = loaded.detail
+      detailFailed[slug] = loaded.failed
+    } catch (e) {
+      console.error('[events] detail', e)
+      if (!stale()) detailError.value = errorText(e)
     } finally {
-      if (fetchingSlug.value === slug) fetchingSlug.value = null
+      if (fetchingSlug.value === slug && mine === currentLoad) fetchingSlug.value = null
     }
   }
 
-  watch(visibleEvent, (event) => { detailError.value = false; if (event) void loadDetail(event) }, { immediate: true })
+  function retryDetail(): void {
+    if (visibleEvent.value) void loadDetail(visibleEvent.value, true)
+  }
+
+  watch(visibleEvent, (event) => {
+    detailError.value   = null
+    detailMissing.value = false
+    if (event) void loadDetail(event)
+  }, { immediate: true })
 
   // An admin saved something: drop the details held for other events and
   // reload the open one in place (the old text stays up until the new arrives).
@@ -275,6 +304,8 @@ export function useEventsContext() {
     if (cached) {
       detailCache[newSlug] = { ...cached, slug: newSlug, _id: newSlug }
       delete detailCache[oldSlug]
+      detailFailed[newSlug] = detailFailed[oldSlug] ?? []
+      delete detailFailed[oldSlug]
     }
   }
 
@@ -286,6 +317,11 @@ export function useEventsContext() {
     isDetail,
     slugEvent,
     slugNotFound,
+    slugError,
+    lookUpSlug,
+    detailMissing,
+    failedParts,
+    retryDetail,
     visibleEvent,
     // filter API (single surface, mode-aware internally)
     org,

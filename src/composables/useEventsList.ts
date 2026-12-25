@@ -10,6 +10,7 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
+import { PART, softPartsOf } from '../utils/settled.ts'
 import type { EntityState, IdbEvent, IdbEventDetail } from '../types/idb.ts'
 
 interface EventRow {
@@ -81,11 +82,12 @@ export function toEventLinks(rows: { id: string | null; title: string | null; ur
 /**
  * One-shot Neo4j detail fetch for a single Incident/Operation slug,
  * shaped as IdbEventDetail so EventPanel can consume it without
- * conditional rendering. Returns null when the node doesn't exist.
+ * conditional rendering. Returns null when the node doesn't exist, and throws when that
+ * could not be asked (#530). Any other query may fail on its own: `failed` names it.
  *
  * Used as a fallback when Sanity-IDB has no entry for the slug.
  */
-export async function fetchEventDetailFromNeo4j(slug: string): Promise<IdbEventDetail | null> {
+export async function fetchEventDetailFromNeo4j(slug: string): Promise<{ detail: IdbEventDetail; failed: string[] } | null> {
   const headRows = await readQuery<{
     kind: 'operation' | 'incident'
     title: string | null
@@ -103,16 +105,19 @@ export async function fetchEventDetailFromNeo4j(slug: string): Promise<IdbEventD
   const op = head.kind === 'operation'
   const q = (what: string) => `event.${head.kind}${what}`
   const none = Promise.resolve([] as { slug: string; title: string }[])
+  const failed: string[] = []
+  const soft = softPartsOf(failed)
+  const read = <T>(label: string, name: string) => soft(label, readQuery<T>(name, { slug }), [])
 
   const [descRows, locFromRows, locToRows, stFromRows, stToRows, peopleRows, galleryRows, linkRows] = await Promise.all([
-    readQuery<{ content: string | null }>(q('Sections'), { slug }),
-    readQuery<{ slug: string; title: string }>(op ? q('FromLocation') : 'event.incidentAtLocation', { slug }),
-    op ? readQuery<{ slug: string; title: string }>(q('ToLocation'), { slug }) : none,
-    readQuery<{ slug: string; title: string }>(op ? q('FromStation') : 'event.incidentAtStation', { slug }),
-    op ? readQuery<{ slug: string; title: string }>(q('ToStation'), { slug }) : none,
-    readQuery<{ slug: string; name: string }>(q('People'), { slug }),
-    readQuery<{ id: string; url: string | null; caption: string | null }>(q('Gallery'), { slug }),
-    readQuery<{ id: string | null; title: string | null; url: string | null }>(q('Links'), { slug }),
+    read<{ content: string | null }>(PART.description, q('Sections')),
+    read<{ slug: string; title: string }>(PART.place, op ? q('FromLocation') : 'event.incidentAtLocation'),
+    op ? read<{ slug: string; title: string }>(PART.place, q('ToLocation')) : none,
+    read<{ slug: string; title: string }>(PART.base, op ? q('FromStation') : 'event.incidentAtStation'),
+    op ? read<{ slug: string; title: string }>(PART.base, q('ToStation')) : none,
+    read<{ slug: string; name: string }>(PART.people, q('People')),
+    read<{ id: string; url: string | null; caption: string | null }>(PART.gallery, q('Gallery')),
+    read<{ id: string | null; title: string | null; url: string | null }>(PART.links, q('Links')),
   ])
 
   // Synthesize PT description blocks from the Description content
@@ -134,7 +139,7 @@ export async function fetchEventDetailFromNeo4j(slug: string): Promise<IdbEventD
     caption: g.caption,
   }))
 
-  return {
+  const detail = {
     _id:          slug,
     title:        head.title ?? slug,
     slug,
@@ -152,4 +157,5 @@ export async function fetchEventDetailFromNeo4j(slug: string): Promise<IdbEventD
     links:        links.length      ? links      : undefined,
     thumbnailUrl: gallery[0]?.url ?? undefined,
   } as IdbEventDetail
+  return { detail, failed }
 }
