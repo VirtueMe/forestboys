@@ -6,10 +6,10 @@ import { reactive } from 'vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { KnownRank } from '@/components/person/types.ts'
-import type { Change, LinkChange, NoteChange } from '@/utils/relationChanges.ts'
-import type { Editor } from '@/utils/workingCopy.ts'
+import type { Change, LinkChange, NoteChange, RelationList } from '@/utils/relationChanges.ts'
+import type { Editor, WorkingKind } from '@/utils/workingCopy.ts'
 
-/** What `GET /api/admin/person/:slug/working` answers. */
+/** What `GET /api/admin/<kind>/:slug/working` answers. */
 export interface WorkingView {
   etag:     string | null
   pending:  boolean
@@ -24,6 +24,8 @@ export interface WorkingView {
   /** The rank the person would be known by; null when the copy does not touch it. */
   knownRank: KnownRank | null
   changes:  Change[]
+  /** The slugs of an ordered list the copy changes, in the order publishing would leave. */
+  order?:   Partial<Record<RelationList, string[]>>
 }
 
 export type Send = typeof authFetch
@@ -37,7 +39,10 @@ const newSlugOf = (v: WorkingView): string | null => {
   return typeof to === 'string' ? to : null
 }
 
-export function useWorkingCopy(kind: 'person') {
+/** As the server reads it (functions/_lib/working-request.ts). */
+const PAGE_HEADER = { person: 'X-Working-Person', unit: 'X-Working-Unit' }
+
+export function useWorkingCopy(kind: WorkingKind) {
   const state = reactive({ slug: '', etag: null as string | null, pending: false, stub: false, editors: [] as Editor[], changes: [] as Change[], newSlug: null as string | null })
   const base = (slug: string) => `/api/admin/${kind}/${encodeURIComponent(slug)}`
 
@@ -65,8 +70,8 @@ export function useWorkingCopy(kind: 'person') {
   const call = (url: string, init: RequestInit) => {
     const headers = new Headers(init.headers ?? {})
     if (state.etag) headers.set('X-Working-Etag', state.etag)
-    // Says the save is this person's page's: the note endpoints are used from other pages too.
-    headers.set('X-Working-Person', state.slug)
+    // Says the save is this page's: the note endpoints are used from other pages too.
+    headers.set(PAGE_HEADER[kind], state.slug)
     return authFetch(url, { ...init, headers })
   }
 

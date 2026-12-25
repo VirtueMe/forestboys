@@ -14,8 +14,8 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { R2Bucket } from '@cloudflare/workers-types'
-import { saveNote } from '~/_lib/person-working-relations.ts'
-import { onPerson, PERSON_HEADER, seenEtag } from '~/_lib/working-request.ts'
+import { saveNote } from '~/_lib/entity-working-relations.ts'
+import { onEntity, PERSON_HEADER, seenEtag } from '~/_lib/working-request.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import { RANK_NOTE, parseSections, writeEdgeNote } from '~/_lib/edge-note.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
@@ -35,7 +35,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   // From the person's own page it is saved to the working copy (#539).
   const personSlug = request.headers.get(PERSON_HEADER)
   if (personSlug) {
-    return onPerson(env, personSlug, async (person) => {
+    return onEntity(env, 'person', personSlug, async (person) => {
       const out = await saveNote(env, env.WORKING, person, seenEtag(request), actorOf(guard), 'rank', String(params.entryId), sections)
       return 'error' in out ? out : { count: sections.length, etag: out.etag }
     })

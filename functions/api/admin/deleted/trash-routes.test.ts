@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 'u', name: 'Jan', role: 'admin' })) }))
 vi.mock('~/_lib/sitemap.ts', () => ({ invalidateSitemap: vi.fn(() => Promise.resolve()) }))
-vi.mock('~/_lib/person-working.ts', () => ({ findPerson: vi.fn(() => Promise.resolve(null)), isStub: (p: { state?: string; canonicalName?: string }) => p.state === 'draft' && !p.canonicalName }))
+vi.mock('~/_lib/entity-working.ts', () => ({ findEntity: vi.fn(() => Promise.resolve(null)), isStub: (p: { state?: string; canonicalName?: string }) => p.state === 'draft' && !p.canonicalName }))
 vi.mock('~/_lib/person-stub.ts', () => ({ deletePersonStub: vi.fn(), stubName: vi.fn(() => Promise.resolve('Berit')) }))
 vi.mock('~/_lib/trash.ts', async () => {
   const real = await vi.importActual<typeof import('~/_lib/trash.ts')>('~/_lib/trash.ts')
@@ -20,9 +20,9 @@ type Ctx = (c: never) => Promise<Response>
 const call = (h: unknown, params: Record<string, string>, method = 'GET', query = '') =>
   (h as Ctx)({ request: new Request(`https://x/api${query}`, { method }), env: { PROPOSALS: {} }, params, waitUntil: () => {} } as never)
 
-const { findPerson } = await import('~/_lib/person-working.ts')
+const { findEntity } = await import('~/_lib/entity-working.ts')
 const { deletePersonStub } = await import('~/_lib/person-stub.ts')
-const stub = { id: '1', slug: 'berit', props: { state: 'draft' } }
+const stub = { kind: 'person' as const, id: '1', slug: 'berit', props: { state: 'draft' } }
 
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(requireAdmin).mockResolvedValue({ id: 'u', name: 'Jan', role: 'admin' } as never) })
 
@@ -42,7 +42,7 @@ describe('/api/admin/<kind>/<slug>/delete', () => {
 
   it('a person never published goes without the trash, and the dialog is told so (#542)', async () => {
     vi.mocked(trash.planDelete).mockResolvedValue({ kind: 'person', name: 'berit', blockers: [] } as never)
-    vi.mocked(findPerson).mockResolvedValueOnce(stub).mockResolvedValueOnce(stub)
+    vi.mocked(findEntity).mockResolvedValueOnce(stub).mockResolvedValueOnce(stub)
     expect(await (await call(del.onRequestGet, { kind: 'person', slug: 'berit' })).json()).toMatchObject({ plan: { name: 'Berit', neverPublished: true } })
     expect(await (await call(del.onRequestPost, { kind: 'person', slug: 'berit' }, 'POST')).json()).toEqual({ ok: true, trash: null })
     expect(deletePersonStub).toHaveBeenCalledTimes(1)

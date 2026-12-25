@@ -1,15 +1,18 @@
 /**
- * PATCH /api/admin/unit/:slug/attendees — replace ATTENDED edges from the
- * Unit side. Mirror of /api/admin/person/:slug/attendances.
+ * PATCH /api/admin/unit/:slug/attendees — save the course's attendees (ATTENDED)
+ * to its working copy (#583). Mirror of /api/admin/person/:slug/attendances.
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
-import { saveEdgeSet } from '~/_lib/edge-set.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { saveRelations } from '~/_lib/entity-working-relations.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING:        R2Bucket
 }
 
 interface AttendeeInput {
@@ -48,22 +51,18 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     const course = await runCypher(env, `MATCH (u:Unit {slug: $slug, type: 'course'}) RETURN u.slug AS slug`, { slug }, 'Read')
     if (!course.length) return json({ error: 'Not a course' }, 400)
 
-    const res = await saveEdgeSet(env, {
-      actor: actorOf(guard), via: 'editor',
-      anchor: { label: 'Unit', slug }, rel: 'ATTENDED', direction: 'in', targetLabel: 'Person',
-      items: attendees.map((a, i) => ({
-        slug:  a.personSlug,
-        props: {
-          order:     i + 1,
-          startDate: typeof a.startDate === 'string' ? a.startDate : null,
-          endDate:   typeof a.endDate   === 'string' ? a.endDate   : null,
-          passed:    typeof a.passed    === 'boolean' ? a.passed    : null,
-        },
-      })),
+    return onEntity(env, 'unit', slug, async (unit) => {
+      const out = await saveRelations(env, env.WORKING, unit, seenEtag(request), actorOf(guard), 'attendees',
+        attendees.map(a => ({
+          label: 'Person', slug: a.personSlug,
+          props: {
+            startDate: typeof a.startDate === 'string' ? a.startDate : null,
+            endDate:   typeof a.endDate   === 'string' ? a.endDate   : null,
+            passed:    typeof a.passed    === 'boolean' ? a.passed    : null,
+          },
+        })))
+      return 'error' in out ? out : { count: attendees.length, etag: out.etag }
     })
-    if (res === 'missing') return json({ error: 'Finnes ikke: unit ' + slug }, 404)
-
-    return json({ ok: true, count: attendees.length })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
   }

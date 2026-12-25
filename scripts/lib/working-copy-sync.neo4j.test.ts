@@ -29,7 +29,7 @@ describe.skipIf(!ENABLED)('the working copies a sync drops', () => {
     if (!/\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(uri)) throw new Error(`NEO4J_URI points at ${uri}: this test only runs against localhost`)
     driver = neo4j.driver(uri, neo4j.auth.basic(E.NEO4J_USERNAME ?? '', E.NEO4J_PASSWORD ?? ''))
     await run(`CREATE (a:Person {slug: $p + 'a', id: $p + 'a', sanityId: $p + 'sa'}), (b:Person {slug: $p + 'b', id: $p + 'b', sanityId: $p + 'sb'}),
-               (u:Unit {slug: $p + 'u', sanityId: $p + 'su'}), (b)-[:MEMBER_OF]->(u)`)
+               (u:Unit {slug: $p + 'u', id: $p + 'u', sanityId: $p + 'su'}), (b)-[:MEMBER_OF]->(u)`)
   })
   afterAll(async () => {
     await run(`MATCH (n) WHERE n.slug STARTS WITH $p DETACH DELETE n`)
@@ -58,6 +58,12 @@ describe.skipIf(!ENABLED)('the working copies a sync drops', () => {
     const copies = await touched({ people: [`${P}sa`, `${P}sb`] }, false)
     await copies.drop()
     expect([copies.slugs.length, held.size]).toEqual([2, 2])
+  })
+
+  it('drops the copy of a unit written to, and of one that loses a member', async () => {
+    held.add(workingKey('unit', `${P}u`))
+    expect((await touched({ units: [`${P}su`] }, false)).slugs).toEqual([`${P}u`])
+    expect((await touched({ removed: [{ label: 'Person', ids: [`${P}sb`] }] }, false)).slugs).toEqual([`${P}b`, `${P}u`])
   })
 
   it('a run that changes nobody does not ask the store', async () => {

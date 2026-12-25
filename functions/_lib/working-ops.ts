@@ -73,6 +73,13 @@ export async function readNote(env: Neo4jEnv, slug: string, name: NoteName, targ
   return rows.map(r => ({ ...r, order: Number(r.order) }))
 }
 
+/** The slug of the person a `set-note` op is the note of: the op's `owner`, else the entity it is on. */
+export function noteOwner(op: SetNoteOp, kind: string, slug: string): string {
+  if (op.owner) return op.owner.slice(op.owner.indexOf(':') + 1)
+  if (kind !== 'Person') throw new Error(`set-note: ${kind}:${slug} is not a Person`)
+  return slug
+}
+
 /** The link with this id, made or moved to these ends. A moved link keeps what it carried. */
 export function keyedEdgeStatement(a: string, b: string, type: string, parameters: Record<string, unknown>): CypherStatement {
   return {

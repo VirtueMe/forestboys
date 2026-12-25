@@ -18,7 +18,7 @@ export const WORKING_PREFIX = 'working/'
  * The kinds that have working copies, spelled as the admin endpoints spell them (`/api/admin/person/…`). The key is built
  * from it, so one spelling: `Person` would be a second copy of the same entity. A kind is added when its editors save here.
  */
-export type WorkingKind = 'person'
+export type WorkingKind = 'person' | 'unit'
 
 export const workingKey = (kind: WorkingKind, id: string) => `${WORKING_PREFIX}${kind}/${encodeURIComponent(id)}.json`
 

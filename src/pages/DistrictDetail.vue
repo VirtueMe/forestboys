@@ -1,5 +1,6 @@
 <template>
   <DetailPage
+    ref="detail"
     :load="loadUnit"
     :reset="resetUnit"
     :not-found="!unit"
@@ -16,7 +17,8 @@
         :parents="parents"
       />
 
-      <AdminViewTabs v-model="mode" kind="unit" :proposal-count="bundlesPanel.openBundles.value.length" />
+      <AdminViewTabs :key="published" v-model="mode" kind="unit" :proposal-count="bundlesPanel.openBundles.value.length" />
+      <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
 
       <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
         <BundleReviewPanel
@@ -39,6 +41,8 @@
         :person-targets="personTargets"
         :create-mode="isCreate"
         :pending-description="pendingDescription"
+        :send="working.send"
+        :pending-slug="working.state.newSlug"
         @saved-scalar="onScalarSaved"
         @saved-sections="onSectionsSaved"
         @created="onCreated"
@@ -61,9 +65,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch, inject } from 'vue'
+import { computed, ref, useTemplateRef, inject, provide } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useUnitData, type UnitNode } from '../composables/useUnitData.ts'
-import { UnitDataKey } from '../composables/proposalDataInjection.ts'
+import { provideChangeMarks } from '../composables/useChangeMarks.ts'
+import { PublishElsewhereKey } from '../composables/publishElsewhere.ts'
+import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import { UnitDataKey, ProposalPreviewKey } from '../composables/proposalDataInjection.ts'
 import { useAuth } from '../composables/useAuth.ts'
 import { useEntityBundles } from '../composables/useEntityBundles.ts'
 import BundleReviewPanel from '../components/BundleReviewPanel.vue'
@@ -75,8 +83,6 @@ import UnitHeader      from '../components/district/UnitHeader.vue'
 import UnitEditPane    from '../components/district/UnitEditPane.vue'
 import UnitViewPane    from '../components/district/UnitViewPane.vue'
 import type { UnitDraft } from '../components/district/UnitScalarEditor.vue'
-import { UnitMembersStrategy, UnitAttendeesStrategy } from '../components/relation/strategies.ts'
-import type { RelationEntry, RelationTarget } from '../components/relation/RelationStrategy.ts'
 
 const { slug: unitSlug, isCreate, mode, pendingDescription, onCreated, clearPending } =
   useDetailCreateMode({ kind: 'unit', pathPrefix: '/district' })
@@ -100,30 +106,33 @@ const {
   parents, subUnits, courses, members, events,
   externalRefs, galleryImages,
   loadUnit, resetUnit,
+  working,
+  personEntries, personTargets,
 } = inject(UnitDataKey, () => useUnitData(), true)
 
-// Members editor uses a strategy that depends on whether the Unit is a
-// training course (Deltakere) or a regular unit (Medlemmer). The
-// composable doesn't know which, so the page loads it after `unit` is
-// hydrated.
-const personEntries  = ref<RelationEntry[]>([])
-const personTargets  = ref<RelationTarget[]>([])
-const personStrategy = computed(() => (unit.value?.type === 'course' ? UnitAttendeesStrategy : UnitMembersStrategy))
+const route  = useRoute()
+const router = useRouter()
+const isProposalPreview = inject(ProposalPreviewKey, false)
+const detail = useTemplateRef<{ refresh(): Promise<void> }>('detail')
 
-watch([unitSlug, () => unit.value?.type], async ([slug]) => {
-  if (!slug || slug === 'new' || !unit.value) {
-    personEntries.value = []; personTargets.value = []; return
-  }
-  try {
-    const [entries, targets] = await Promise.all([
-      personStrategy.value.fetchEntries(slug),
-      personStrategy.value.fetchTargets(),
-    ])
-    personEntries.value = entries
-    personTargets.value = targets
-  } catch {
-    personEntries.value = []; personTargets.value = []
-  }
+/** Remounts the header after a publish, which may have published a draft. */
+const published = ref(0)
+async function onWorkingDone(slug: string) {
+  published.value++
+  if (slug !== unitSlug.value) await router.replace({ path: `/district/${slug}`, query: route.query, hash: route.hash })
+  else await detail.value?.refresh()
+}
+
+provide(PublishElsewhereKey, computed(() => !isProposalPreview && working.state.pending))
+
+provideChangeMarks({
+  changes: () => isProposalPreview ? [] : working.state.changes,
+  async undo(key) {
+    const refused = await working.undo(key)
+    // Someone else's save refuses the undo: the page then shows theirs.
+    if (!refused || refused.moved) await detail.value?.refresh()
+    return refused?.error ?? null
+  },
 })
 
 // EditPane exposes scalar + description drafts so the header + Beskrivelse

@@ -175,3 +175,57 @@ test.describe('a person with a working copy', () => {
     await expect(page.getByText('Redigering er slått av')).not.toHaveCount(0)
   })
 })
+
+// A unit's saves go to a working copy too (#583).
+test.describe('a unit with a working copy', () => {
+  const unit = PAGES.find(p => p.kind === 'unit')!
+  const api = `/api/admin/unit/${unit.slug}`
+
+  test('a save and a publish carry the version, and the changes are marked', async ({ page }) => {
+    const calls: [string, string, string | null, string | null][] = []
+    let country: string | null = null
+    await replayPage(page, unit, { as: 'admin' })
+    await page.route(new RegExp(`${api}(/working|/publish|/members)?$`), async route => {
+      const request = route.request()
+      const path = new URL(request.url()).pathname
+      const method = request.method()
+      if (method === 'GET' && path === `${api}/working`) {
+        const pending = country !== null
+        return route.fulfill({ json: {
+          etag: pending ? 'e2' : null, pending, editors: pending ? [EDITOR] : [], stamps: {}, sections: null, notes: [], knownRank: null,
+          props: pending ? { country: { from: null, to: country } } : {},
+          links: pending ? [{ list: 'members', action: 'add', targetSlug: 'kari', targetName: 'Kari Medlem', edgeId: null, fields: {} }] : [],
+          changes: pending ? [
+            { key: 'prop:country', at: 'field', target: 'country', action: 'change', label: 'Land', published: null, by: EDITOR },
+            { key: 'edge:MEMBER_OF:Person:k', at: 'members', target: 'kari', action: 'add', label: 'Kari Medlem', published: null, by: EDITOR },
+          ] : [],
+        } })
+      }
+      if (method === 'GET') return route.fallback()
+      calls.push([method, path, request.headers()['x-working-etag'] ?? null, request.headers()['x-working-unit'] ?? null])
+      if (method === 'PATCH') {
+        country = (request.postDataJSON() as { country: string }).country
+        return route.fulfill({ json: { ok: true, etag: 'e2', country } })
+      }
+      country = null
+      return route.fulfill({ json: { ok: true, etag: 'e3', slug: unit.slug } })
+    })
+    await page.goto(unit.path)
+    await page.getByRole('button', { name: 'Rediger', exact: true }).click()
+
+    await page.locator('#edit-unit-country').fill('England')
+    await saveAll(page).click()
+    await expect(bar(page)).toContainText('Kari Redaktør')
+
+    // On reload the saved field and member are laid over the published page, each marked.
+    await page.reload()
+    await page.getByRole('button', { name: 'Rediger', exact: true }).click()
+    await expect(page.locator('#edit-unit-country')).toHaveValue('England')
+    await expect(page.getByText('Kari Medlem').first()).toBeVisible()
+    await expect(page.getByTestId('change-mark')).toHaveCount(2)
+
+    await bar(page).getByTestId('publish-changes-btn').click()
+    await expect(bar(page)).toHaveCount(0)
+    expect(calls).toEqual([['PATCH', api, null, unit.slug], ['POST', `${api}/publish`, 'e2', unit.slug]])
+  })
+})

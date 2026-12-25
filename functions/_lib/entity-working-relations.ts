@@ -1,0 +1,223 @@
+/**
+ * An entity's relations and their notes, saved to the working copy (#539, #583). The editors send a whole list, or a whole note:
+ * what differs from the published graph becomes ops, and what is as published is no op, so setting something back takes
+ * the change out of the copy.
+ */
+
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { runCypher, type Neo4jEnv } from './neo4j.ts'
+import { loadPageIndex } from './working-refs.ts'
+import { noteSha, readNote } from './working-ops.ts'
+import { KINDS, findEntity, loadCopy, otherEnd, saveOps, selfRef, type Entity, type WorkingFailure } from './entity-working.ts'
+import type { WorkingKind } from '../../src/utils/workingCopy.ts'
+import type { Actor } from './entity-facade.ts'
+import type { BundleOp, NoteName, SetNoteOp } from './bundle-validate.ts'
+import { contentToIds, referredKeys, toIds } from '../../src/utils/workingRefs.ts'
+
+interface Group {
+  /** The kind whose page holds the list. */
+  kind:    WorkingKind
+  /** The link leads to the page, not from it: a unit's members. */
+  inbound?: boolean
+  /** The editor sets the order of the list, kept as `order` on the link. */
+  ordered?: boolean
+  type:    string
+  labels:  string[]
+  /** Narrows the targets of the list, as Cypher on `t`. */
+  where?:  string
+  /** Several links to one target, told apart by their own id. */
+  keyed?:  boolean
+  fields:  string[]
+  /** What a link that is new, or changed, is marked with. */
+  created: Record<string, unknown>
+  changed: Record<string, unknown>
+}
+
+const ADMIN_EDGE = { state: 'verified', sourceRef: 'admin-edit' }
+const VERIFIED = { state: 'verified' }
+
+export const RELATION_GROUPS = {
+  memberships: { kind: 'person', type: 'MEMBER_OF', labels: ['Unit'], where: "coalesce(t.type, '') <> 'course'", fields: ['role', 'startDate', 'endDate'], created: ADMIN_EDGE, changed: {} },
+  attendances: { kind: 'person', type: 'ATTENDED', labels: ['Unit'], where: "t.type = 'course'", fields: ['startDate', 'endDate', 'passed'], created: ADMIN_EDGE, changed: {} },
+  operations:  { kind: 'person', type: 'PARTICIPATED_IN', labels: ['Operation'], fields: [], created: ADMIN_EDGE, changed: {} },
+  incidents:   { kind: 'person', type: 'INVOLVED_IN', labels: ['Incident'], fields: [], created: ADMIN_EDGE, changed: {} },
+  stays:       { kind: 'person', type: 'STATIONED_AT', labels: ['Location', 'Station'], keyed: true, fields: ['role', 'startDate', 'endDate', 'sourceRefs'], created: VERIFIED, changed: VERIFIED },
+  ranks:       { kind: 'person', type: 'HELD_RANK', labels: ['Rank'], keyed: true, fields: ['from', 'to', 'acting', 'sourceRefs'], created: VERIFIED, changed: VERIFIED },
+  rank:        { kind: 'person', type: 'RANK', labels: ['Rank'], fields: [], created: ADMIN_EDGE, changed: {} },
+  members:     { kind: 'unit', inbound: true, ordered: true, type: 'MEMBER_OF', labels: ['Person'], fields: ['role', 'startDate', 'endDate'], created: ADMIN_EDGE, changed: {} },
+  attendees:   { kind: 'unit', inbound: true, ordered: true, type: 'ATTENDED', labels: ['Person'], fields: ['startDate', 'endDate', 'passed'], created: ADMIN_EDGE, changed: {} },
+} satisfies Record<string, Group>
+
+export type GroupName = keyof typeof RELATION_GROUPS
+
+/** One link as the editor holds it. */
+export interface Link {
+  label:   string
+  slug:    string
+  edgeId?: string
+  props?:  Record<string, unknown>
+}
+
+type EdgeOp = Extract<BundleOp, { op: 'add-edge' | 'remove-edge' }>
+
+interface LiveLink { label: string; slug: string; edgeId: string | null; props: Record<string, unknown>; name: string | null }
+
+// An unset value and an empty list are the same as the graph not holding the property, and so is «not acting». «Not
+// passed» is an answer of its own.
+const plain = (field: string, v: unknown) =>
+  JSON.stringify(v === undefined || (field === 'acting' && v === false) || (Array.isArray(v) && !v.length) ? null : v)
+
+/** The list in the graph; an ordered one in the order the page shows it (functions/_queries/relation.ts). */
+export async function liveLinks(env: Neo4jEnv, entity: Entity, name: GroupName): Promise<LiveLink[]> {
+  const group: Group = RELATION_GROUPS[name]
+  const [a, b] = group.inbound ? ['<-', '-'] : ['-', '->']
+  return runCypher<LiveLink>(env, `
+    MATCH (:${KINDS[group.kind].label} {slug: $slug})${a}[r:\`${group.type}\`]${b}(t:${group.labels.join('|')})
+    ${group.where ? `WHERE ${group.where}` : ''}
+    RETURN labels(t)[0] AS label, t.slug AS slug, r.id AS edgeId, properties(r) AS props, t.canonicalName AS name
+    ${group.ordered ? 'ORDER BY coalesce(r.order, 999), r.startDate, name' : ''}`, { slug: entity.slug }, 'Read')
+}
+
+/** The targets of the list that are there, as `Label:slug`. */
+async function there(env: Neo4jEnv, group: Group, links: Link[]): Promise<Set<string>> {
+  if (!links.length) return new Set()
+  const rows = await runCypher<{ ref: string }>(env, `
+    MATCH (t:${group.labels.join('|')}) WHERE t.slug IN $slugs ${group.where ? `AND ${group.where}` : ''}
+    RETURN labels(t)[0] + ':' + t.slug AS ref`, { slugs: links.map(l => l.slug) }, 'Read')
+  return new Set(rows.map(r => r.ref))
+}
+
+const keyOf = (group: Group, ref: string, edgeId: string | null | undefined) => group.keyed ? edgeId ?? ref : ref
+
+/**
+ * The `order` of each link sent, by key, when the editor's order is not the published one. A list left in its order keeps
+ * what the graph holds, so saving it marks nothing; one added at the end gets the next number, if the list has numbers.
+ */
+function orders(live: LiveLink[], keys: string[], keyOfLive: (l: LiveLink) => string): Map<string, number | null> {
+  const published = live.map(keyOfLive)
+  const kept = published.filter(k => keys.includes(k))
+  const added = keys.filter(k => !published.includes(k))
+  if ([...kept, ...added].join('\n') !== keys.join('\n')) return new Map(keys.map((k, i) => [k, i + 1]))
+  const held = new Map(live.map(l => [keyOfLive(l), typeof l.props.order === 'number' ? l.props.order : null]))
+  const numbers = [...held.values()].filter((n): n is number => n !== null)
+  let next = numbers.length ? Math.max(...numbers) : null
+  return new Map(keys.map(k => [k, held.has(k) ? held.get(k)! : next === null ? null : ++next]))
+}
+
+function edgeOps(group: Group, entity: Entity, live: LiveLink[], links: Link[]): EdgeOp[] {
+  const self = `${KINDS[entity.kind].label}:${entity.slug}`
+  const ends = (other: string) => group.inbound ? { from: other, to: self } : { from: self, to: other }
+  const liveKey = (l: LiveLink) => keyOf(group, `${l.label}:${l.slug}`, l.edgeId)
+  const published = new Map<string, LiveLink[]>()
+  for (const l of live) published.set(liveKey(l), [...(published.get(liveKey(l)) ?? []), l])
+  const asSent = new Map(links.map(l => [keyOf(group, `${l.label}:${l.slug}`, l.edgeId), l]))
+  const fields = group.ordered ? [...group.fields, 'order'] : group.fields
+  const order = group.ordered ? orders(live, [...asSent.keys()], liveKey) : null
+  const pick = (props: Record<string, unknown>) => Object.fromEntries(fields.map(f => [f, props[f] ?? null]))
+  const ids = (edgeId: string | null | undefined) => group.keyed && edgeId ? { edgeId } : {}
+
+  const removed = [...published].flatMap(([key, [l]]): EdgeOp[] => asSent.has(key) ? []
+    : [{ op: 'remove-edge', type: group.type, ...ends(`${l.label}:${l.slug}`), ...ids(l.edgeId), was: pick(l.props) }])
+
+  const added = [...asSent].flatMap(([key, link]): EdgeOp[] => {
+    const to = `${link.label}:${link.slug}`
+    const held = published.get(key)
+    const sent = pick({ ...link.props, ...(order ? { order: order.get(key) } : {}) })
+    const unchanged = held?.some(l => `${l.label}:${l.slug}` === to && fields.every(f => plain(f, l.props[f]) === plain(f, sent[f])))
+    if (unchanged) return []
+    return [{
+      op: 'add-edge', type: group.type, ...ends(to), ...ids(link.edgeId),
+      props: { ...sent, ...(held ? group.changed : group.created) },
+      was: held ? pick(held[0].props) : null,
+    }]
+  })
+  // Removals first: the known rank is one link, taken away before the next is made.
+  return [...removed, ...added]
+}
+
+const opKey = (op: EdgeOp, self: string) => op.edgeId ?? otherEnd(op, self)
+
+/** Save one of the lists. Returns the link ids in the order sent, for the lists that have them. */
+export async function saveRelations(
+  env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor, name: GroupName, sent: Link[],
+): Promise<{ etag: string; ids: string[] } | WorkingFailure> {
+  const group: Group = RELATION_GROUPS[name]
+  const live = await liveLinks(env, entity, name)
+  const self = selfRef(entity)
+  const known = await there(env, group, sent)
+  let ids: string[] = []
+
+  const out = await saveOps(bucket, entity, etag, actor, async (copy) => {
+    const held = new Map(copy.ops.flatMap(o =>
+      (o.op === 'add-edge' || o.op === 'remove-edge') && o.type === group.type ? [[opKey(o, self), o] as const] : []))
+    // An id the page has not been given by us is not taken over: it could be another person's link.
+    const mine = new Set([...live.map(l => l.edgeId), ...[...held.values()].map(o => o.edgeId)])
+    const links = sent.filter(l => known.has(`${l.label}:${l.slug}`)).map(l => group.keyed
+      ? { ...l, edgeId: l.edgeId && mine.has(l.edgeId) ? l.edgeId : crypto.randomUUID() }
+      : { ...l, edgeId: undefined })
+    ids = links.flatMap(l => l.edgeId ? [l.edgeId] : [])
+
+    const draft = edgeOps(group, entity, live, links)
+    const translated = toIds(draft, await loadPageIndex(env, referredKeys(draft)))
+    if (translated.missing.length) throw new Error(`Mangler side-id: ${translated.missing.join(', ')}`)
+    const ops = (translated.value as EdgeOp[]).map(op => {
+      // What it was stays what it was at the first save: it is what publish checks the graph against.
+      const before = held.get(opKey(op, self))
+      return before && before.was !== undefined ? { ...op, was: before.was } : op
+    })
+    return { ops: [...copy.ops.filter(o => !((o.op === 'add-edge' || o.op === 'remove-edge') && o.type === group.type)), ...ops] }
+  })
+  return 'error' in out ? out : { etag: out.etag, ids }
+}
+
+export interface NoteSectionSave {
+  order:          number
+  content:        string
+  citations?:     { inline: boolean; sourceId: string }[]
+  sourcedFromId?: string | null
+}
+
+/** Whether there is something to write a note about: the page, or the link, in the graph or in the copy. */
+async function noteTarget(env: Neo4jEnv, bucket: R2Bucket, entity: Entity, note: NoteName, target: string): Promise<boolean> {
+  if (note !== 'stay' && note !== 'rank') {
+    const [label, slug] = [target.slice(0, target.indexOf(':')), target.slice(target.indexOf(':') + 1)]
+    const rows = await runCypher(env, `MATCH (t:\`${label}\` {slug: $slug}) RETURN t.slug AS slug`, { slug }, 'Read')
+    return rows.length > 0
+  }
+  const { type } = RELATION_GROUPS[note === 'stay' ? 'stays' : 'ranks']
+  const rows = await runCypher(env, `MATCH (:Person {slug: $slug})-[r:\`${type}\` {id: $target}]->() RETURN r.id AS id`, { slug: entity.slug, target }, 'Read')
+  if (rows.length) return true
+  const { copy } = await loadCopy(bucket, entity)
+  return copy.ops.some(o => o.op === 'add-edge' && o.type === type && o.edgeId === target)
+}
+
+/**
+ * Save the whole note on one relation; an empty list takes it away. `target`: `Label:slug`, or the link's id. A note
+ * belongs to a person: on a unit's page, `owner` is whose it is and `target` is the unit.
+ */
+export async function saveNote(
+  env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor,
+  note: NoteName, target: string, sections: NoteSectionSave[], owner?: string,
+): Promise<{ etag: string } | WorkingFailure> {
+  if (owner && !await findEntity(env, 'person', owner)) return { error: `Finnes ikke: Person:${owner}`, status: 404 }
+  if (sections.length && !await noteTarget(env, bucket, entity, note, target)) {
+    return { error: `Finnes ikke: ${target}`, status: 404 }
+  }
+  const live = await readNote(env, owner ?? entity.slug, note, target)
+  const sent = sections.map(s => ({ order: s.order, content: s.content, citations: s.citations ?? [], sourcedFromId: s.sourcedFromId ?? null }))
+  const draft: SetNoteOp = { op: 'set-note', note, target, ...(owner ? { owner: `Person:${owner}` } : {}), sections: sent, expectedSha: '' }
+  const ix = await loadPageIndex(env, referredKeys([draft], live.map(s => s.content)))
+  const published = live.map(s => ({ ...s, content: contentToIds(s.content, ix) }))
+  const translated = toIds([draft], ix)
+  if (translated.missing.length) throw new Error(`Mangler side-id: ${translated.missing.join(', ')}`)
+  const op = translated.value[0] as SetNoteOp
+
+  const [now, next] = await Promise.all([noteSha(published), noteSha(op.sections)])
+  const out = await saveOps(bucket, entity, etag, actor, (copy) => {
+    const mine = (o: BundleOp): o is SetNoteOp => o.op === 'set-note' && o.note === note && o.target === op.target && o.owner === op.owner
+    const before = copy.ops.find(mine)
+    const rest = copy.ops.filter(o => !mine(o))
+    return Promise.resolve({ ops: now === next ? rest : [...rest, { ...op, expectedSha: before?.expectedSha ?? now }] })
+  })
+  return 'error' in out ? out : { etag: out.etag }
+}

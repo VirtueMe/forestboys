@@ -33,7 +33,7 @@ import { deleteOwnedStatement } from '~/_lib/entity-owned.ts'
 import { DEMOTE_TO_INCIDENT, PROMOTE_TO_OPERATION } from '~/_lib/event-kind.ts'
 import { judgeStored, storedContents, type LinkProblem } from '~/_lib/link-guard.ts'
 import { setRecordStatusSafe } from '~/_lib/entity-records.ts'
-import { NOTE_KINDS, keyedEdgeStatement, noteSha, noteStatements, noteUpkeepStatements, readNote, readSources, sourceStatements, sourcesSha } from '~/_lib/working-ops.ts'
+import { NOTE_KINDS, keyedEdgeStatement, noteOwner, noteSha, noteStatements, noteUpkeepStatements, readNote, readSources, sourceStatements, sourcesSha } from '~/_lib/working-ops.ts'
 
 export { ENTITY_ID_RE, deleteOwnedStatement }
 export const BLOCK_PATH_RE = /^section\.([a-z0-9-]+)\.block\.([A-Za-z0-9_-]+)$/
@@ -213,7 +213,7 @@ export async function checkWorkingDrift(env: Neo4jEnv, entityId: string, ops: Bu
       if (actual !== op.expectedSourcesSha) drifted.push({ prop: `sources ${op.order}`, expected: op.expectedSourcesSha, actual })
     }
     if (op.op === 'set-note') {
-      const actual = await noteSha(await readNote(env, slug, op.note, op.target))
+      const actual = await noteSha(await readNote(env, noteOwner(op, kind, slug), op.note, op.target))
       if (actual !== op.expectedSha) drifted.push({ prop: `${op.note} note ${op.target}`, expected: op.expectedSha, actual })
     }
   }
@@ -522,8 +522,7 @@ export async function applyEntityOps(
       summary.appliedOps.push(`remove description ${op.order} on ${entityId}`)
     }
     if (op.op === 'set-note') {
-      if (kind !== 'Person') throw new Error(`set-note: ${entityId} is not a Person`)
-      txStatements.push(...noteStatements(slug, op))
+      txStatements.push(...noteStatements(noteOwner(op, kind, slug), op))
       summary.appliedOps.push(`${op.note} note ${op.target}`)
     }
   }

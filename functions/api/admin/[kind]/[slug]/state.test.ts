@@ -2,15 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('~/_lib/require-editor.ts', () => ({ requireEditor: vi.fn(() => Promise.resolve({ id: 'u', role: 'editor' })) }))
 vi.mock('~/_lib/entity-facade.ts', async (orig) => ({ ...(await orig<typeof import('~/_lib/entity-facade.ts')>()), updateEntity: vi.fn() }))
-vi.mock('~/_lib/person-working.ts', async (orig) => ({
-  ...(await orig<typeof import('~/_lib/person-working.ts')>()), hasWaitingCopy: vi.fn(() => Promise.resolve(false)), findPerson: vi.fn(() => Promise.resolve(null)),
+vi.mock('~/_lib/entity-working.ts', async (orig) => ({
+  ...(await orig<typeof import('~/_lib/entity-working.ts')>()), hasWaitingCopy: vi.fn(() => Promise.resolve(false)), findEntity: vi.fn(() => Promise.resolve(null)),
 }))
 vi.mock('~/_lib/sitemap.ts', () => ({ invalidateSitemap: vi.fn(() => Promise.resolve()) }))
 
 const { requireEditor } = await import('~/_lib/require-editor.ts')
 const { updateEntity } = await import('~/_lib/entity-facade.ts')
 const { invalidateSitemap } = await import('~/_lib/sitemap.ts')
-const { findPerson } = await import('~/_lib/person-working.ts')
+const { findEntity } = await import('~/_lib/entity-working.ts')
 const route = await import('./state.ts')
 
 type Ctx = (c: never) => Promise<Response>
@@ -54,7 +54,7 @@ describe('PUT /api/admin/<kind>/<slug>/state', () => {
   })
 
   it('does not publish a person that has no name yet (#542)', async () => {
-    vi.mocked(findPerson).mockResolvedValueOnce({ id: '1', slug: 'berit', props: { state: 'draft' } })
+    vi.mocked(findEntity).mockResolvedValueOnce({ kind: 'person' as const, id: '1', slug: 'berit', props: { state: 'draft' } })
     expect((await put('person', 'berit', { state: 'published' })).status).toBe(409)
     expect(updateEntity).not.toHaveBeenCalled()
   })

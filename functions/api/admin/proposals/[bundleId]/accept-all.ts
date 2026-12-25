@@ -39,7 +39,7 @@ import { refsNeededFirst } from '../../../../../src/utils/acceptOrder.ts'
 import { actorOf, recordEvent } from '~/_lib/bundle-events.ts'
 import { refreshRow } from '~/_lib/bundle-index.ts'
 import { setRecordStatusSafe } from '~/_lib/entity-records.ts'
-import { WAITING_COPY, hasWaitingCopy } from '~/_lib/person-working.ts'
+import { WAITING_COPY, hasWaitingCopy } from '~/_lib/entity-working.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string

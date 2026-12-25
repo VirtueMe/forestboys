@@ -1,6 +1,6 @@
 /** Unit queries: the Unit page (useUnitData). The relation lists (attendees, …) are #383. */
 
-import { PERSON_NAMES, defineQueries, visible } from './define.ts'
+import { PERSON_NAMES, UNIT_NAMES, defineQueries, visible } from './define.ts'
 
 /**
  * The unit's members with those of its sub-units (#355). The unit's own members come first, in the order the
@@ -106,6 +106,7 @@ export const unitQueries = defineQueries('unit', {
              coalesce(r.order, 999) AS \`order\`
       ORDER BY CASE WHEN r.description IS NOT NULL THEN 1 ELSE 0 END,
                \`order\`, name`,
+    workingNames: { ...UNIT_NAMES, only: { column: 'label', value: 'Unit' } },
   },
 
   // Sub-units — exclude training courses (own table below).
@@ -118,6 +119,7 @@ export const unitQueries = defineQueries('unit', {
         AND ${visible('u')} AND ${visible('child')}
       RETURN child.canonicalName AS name, child.slug AS slug
       ORDER BY name`,
+    workingNames: { ...UNIT_NAMES, sort: true },
   },
 
   // Members — with rank (skip Menig baseline) + status + edge meta.

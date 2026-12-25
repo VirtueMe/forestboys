@@ -8,7 +8,7 @@ import { PAGE_LABELS } from './page-id.ts'
 import { KIND_LABELS } from './duplicate.ts'
 import { labelExpr } from './entity-images.ts'
 import { contentSha } from './stable-sha.ts'
-import { noteSha, readNote, type NoteSection } from './working-ops.ts'
+import { noteOwner, noteSha, readNote, type NoteSection } from './working-ops.ts'
 import type { BundleOp } from './bundle-validate.ts'
 import type { WorkingCopy } from '../../src/utils/workingCopy.ts'
 import { contentToIds, pageIndex, referredKeys, toSlugs, type PageIndex, type PageRef } from '../../src/utils/workingRefs.ts'
@@ -56,24 +56,24 @@ export async function publishableOps(env: Neo4jEnv, copy: WorkingCopy): Promise<
   // One at a time: a removal of a gone page's link translates to nothing, and the rest must keep their own beside them.
   for (const held of copy.ops) {
     for (const op of toSlugs([held], first).value) {
-      if (op.op === 'set-note') notes.set(held, await readNote(env, self.slug, op.note, op.target))
+      if (op.op === 'set-note') notes.set(held, await readNote(env, noteOwner(op, self.label, self.slug), op.note, op.target))
     }
   }
   const contents = [...live.flatMap(d => d.content ? [d.content] : []), ...[...notes.values()].flat().map(s => s.content)]
   const ix = await loadPageIndex(env, referredKeys(copy.ops, contents))
 
-  const { value, missing } = toSlugs(copy.ops, ix)
+  const { missing } = toSlugs(copy.ops, ix)
   if (missing.length) return { ok: false, error: 'missing', missing }
 
-  const noteShas = new Map(await Promise.all(copy.ops.map(async (held): Promise<[string, string]> => {
-    const now = notes.get(held)
-    if (held.op !== 'set-note' || !now?.length) return ['', '']
-    const inIds = await noteSha(now.map(s => ({ ...s, content: contentToIds(s.content, ix) })))
-    return [`${held.note} ${held.expectedSha}`, inIds === held.expectedSha ? await noteSha(now) : held.expectedSha]
-  })))
-
-  const ops = await Promise.all(value.map(async (op): Promise<BundleOp> => {
-    if (op.op === 'set-note') return { ...op, expectedSha: noteShas.get(`${op.note} ${op.expectedSha}`) ?? op.expectedSha }
+  // One at a time, so each keeps its own beside it: a removal of a gone page's link translates to nothing.
+  const pairs = copy.ops.flatMap(held => toSlugs([held], ix).value.map(op => ({ held, op })))
+  const ops = await Promise.all(pairs.map(async ({ held, op }): Promise<BundleOp> => {
+    if (op.op === 'set-note') {
+      const now = notes.get(held)
+      if (held.op !== 'set-note' || !now?.length) return op
+      const inIds = await noteSha(now.map(s => ({ ...s, content: contentToIds(s.content, ix) })))
+      return inIds === held.expectedSha ? { ...op, expectedSha: await noteSha(now) } : op
+    }
     if (op.op !== 'set-description' && op.op !== 'remove-description') return op
     const now = live.find(d => Number(d.order) === op.order)?.content
     if (!now || await contentSha(contentToIds(now, ix)) !== op.expectedSha) return op

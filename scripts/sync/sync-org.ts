@@ -103,7 +103,11 @@ async function syncKind(kind: OrgKind, driver: ReturnType<typeof neo4jDriver>, e
     removed: deleted.map(g => g.slug),
   }, null, 2) + '\n')
 
-  const copies = await touchedCopies(driver, { removed: [{ label: kind.label, ids: deleted.map(g => g.sanityId) }] }, write)
+  const copies = await touchedCopies(driver, {
+    // A stamp alone changes nothing an editor could have edited.
+    units: kind.label === 'Unit' ? rows.filter(r => Object.keys(r.props).length).map(r => r.id) : [],
+    removed: [{ label: kind.label, ids: deleted.map(g => g.sanityId) }],
+  }, write)
 
   if (!write) return true
   if (errors.length) return false

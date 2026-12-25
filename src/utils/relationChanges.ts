@@ -3,7 +3,8 @@
  * page's own, as the functions read them too.
  */
 
-export type RelationList = 'memberships' | 'attendances' | 'operations' | 'incidents' | 'stays' | 'ranks'
+/** A person's lists, and a unit's: its members and attendees. */
+export type RelationList = 'memberships' | 'attendances' | 'operations' | 'incidents' | 'stays' | 'ranks' | 'members' | 'attendees'
 
 export interface LinkChange {
   list:       RelationList

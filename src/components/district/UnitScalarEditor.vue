@@ -2,6 +2,7 @@
   <section class="edit-section">
     <h2 class="edit-section-heading">{{ createMode ? 'Ny avdeling' : 'Avdeling' }}</h2>
 
+    <ChangeMarks at="field" target="canonicalName" />
     <div class="edit-row">
       <label class="edit-label" for="edit-unit-name">Navn</label>
       <input id="edit-unit-name" v-model="draft.name" class="edit-input" type="text" />
@@ -33,10 +34,12 @@
       </div>
     </div>
 
+    <ChangeMarks at="field" target="formalName" />
     <div class="edit-row">
       <label class="edit-label" for="edit-unit-formalName">Formelt navn</label>
       <input id="edit-unit-formalName" v-model="draft.formalName" class="edit-input" type="text" />
     </div>
+    <ChangeMarks at="field" target="color" />
     <div class="edit-row">
       <label class="edit-label" for="edit-unit-color">Farge</label>
       <div class="edit-color-row">
@@ -50,10 +53,12 @@
         <span v-if="draft.color" class="edit-color-swatch" :style="{ background: draft.color }"></span>
       </div>
     </div>
+    <ChangeMarks at="field" target="country" />
     <div class="edit-row">
       <label class="edit-label" for="edit-unit-country">Land</label>
       <input id="edit-unit-country" v-model="draft.country" class="edit-input" type="text" />
     </div>
+    <ChangeMarks at="field" target="foundedDate" />
     <div class="edit-row">
       <label class="edit-label" for="edit-unit-foundedDate">Etablert</label>
       <input
@@ -64,6 +69,7 @@
         placeholder="YYYY-MM-DD"
       />
     </div>
+    <ChangeMarks at="field" target="dissolvedDate" />
     <div class="edit-row">
       <label class="edit-label" for="edit-unit-dissolvedDate">Oppløst</label>
       <input
@@ -94,6 +100,7 @@
  * create; PATCH /api/admin/unit/:slug on edit.
  */
 import { ref, computed, watch } from 'vue'
+import ChangeMarks from '@/components/ChangeMarks.vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import { useSaveSection, throwingSave } from '@/composables/useSaveRegistry.ts'
 import { readQuery } from '@/composables/useNeo4j.ts'
@@ -115,6 +122,7 @@ const props = defineProps<{
   slug:        string
   saved:       UnitNode
   createMode?: boolean
+  send?:       typeof authFetch
 }>()
 
 const emit = defineEmits<{
@@ -254,7 +262,7 @@ async function save() {
     if (f.dissolvedDate !== b.dissolvedDate) body.dissolvedDate = f.dissolvedDate.trim() || null
     if (!Object.keys(body).length) { saving.value = false; return }
 
-    const res = await authFetch(`/api/admin/unit/${encodeURIComponent(props.slug)}`, {
+    const res = await (props.send ?? authFetch)(`/api/admin/unit/${encodeURIComponent(props.slug)}`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify(body),

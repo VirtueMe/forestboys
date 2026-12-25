@@ -15,7 +15,7 @@ import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import type { R2Bucket } from '@cloudflare/workers-types'
 import { actorOf } from '~/_lib/entity-facade.ts'
-import { findPerson, saveSections } from '~/_lib/person-working.ts'
+import { findEntity, saveSections } from '~/_lib/entity-working.ts'
 import { failed, seenEtag } from '~/_lib/working-request.ts'
 import { guardSections } from '~/_lib/link-guard.ts'
 import { guardHeadings } from '~/_lib/heading-guard.ts'
@@ -73,7 +73,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     const links = await guardSections(env, { labels: ['Person'], key: slug }, sections.map(s => s.content))
     if (links.blocked) return links.blocked
 
-    const person = await findPerson(env, slug)
+    const person = await findEntity(env, 'person', slug)
     if (!person) return json({ error: 'Person not found' }, 404)
     const out = await saveSections(env, env.WORKING, person, seenEtag(request), actorOf(guard), sections)
     if ('error' in out) return failed(out)

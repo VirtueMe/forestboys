@@ -65,6 +65,8 @@ export type NoteName = 'membership' | 'attendance' | 'incident' | 'operation' | 
 export interface SetNoteOp {
   op:       'set-note'
   note:     NoteName
+  /** The person whose note it is, `Person:<slug>`, when the copy is not theirs: saved on a unit's page. */
+  owner?:   string
   /** `Unit:<slug>` for a note about a page; the link's id for a stay or a rank. */
   target:   string
   /** The whole note; an empty list takes it away. */

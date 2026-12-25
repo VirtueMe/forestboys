@@ -7,7 +7,7 @@
  * The edge, the note edge and the label of each list are written here, never sent by a request: one query per list.
  */
 
-import { CREW_NAMES, TARGET_NAMES, defineQueries, visible, type QueryDef } from './define.ts'
+import { CREW_NAMES, TARGET_NAMES, UNIT_TARGET_NAMES, defineQueries, visible, type QueryDef } from './define.ts'
 
 const slug = { slug: 'string' } as const
 
@@ -58,14 +58,14 @@ const SECTIONS = '[x IN rawSections WHERE x IS NOT NULL] AS sections'
 
 /** A person's units with a note per edge (membership, course attendance). */
 function personUnits(opts: { edge: string; noteEdge: string; unitWhere: string; field: string }): QueryDef {
-  return entries(`
+  return { workingNames: UNIT_TARGET_NAMES, ...entries(`
       MATCH (p:Person {slug: $slug})-[m:${opts.edge}]->(u:Unit)
       WHERE ${opts.unitWhere} AND ${visible('p')} AND ${visible('u')}
       ${withNotes({ noteMatch: `(p)-[:${opts.noteEdge}]->(d:Description)-[:ABOUT_UNIT]->(u)`, carry: 'p, m, u', group: 'u, m' })}
       RETURN u.slug AS targetSlug, u.canonicalName AS targetName,
              m.startDate AS startDate, m.endDate AS endDate, m.${opts.field} AS ${opts.field},
              ${SECTIONS}
-      ORDER BY m.startDate, targetName`)
+      ORDER BY m.startDate, targetName`) }
 }
 
 /** The people of a unit or a course, in the order an editor set (#355); the ones without an order by date and name. */
@@ -169,7 +169,7 @@ export const relationQueries = defineQueries('relation', {
   unitMembers: unitPeople({ edge: 'MEMBER_OF', noteEdge: 'HAS_MEMBERSHIP_NOTE', field: 'role' }),
   unitAttendees: unitPeople({ edge: 'ATTENDED', noteEdge: 'HAS_ATTENDANCE_NOTE', field: 'passed' }),
   // The organization's units, in the order the editor set (#355): the position wins.
-  organizationUnits: entries(`
+  organizationUnits: { workingNames: UNIT_TARGET_NAMES, ...entries(`
       MATCH (u:Unit)-[r:PART_OF]->(o:Organization {slug: $slug})
       WHERE ${visible('u')} AND ${visible('o')}
       ${withNotes({ noteMatch: '(o)-[:HAS_MEMBER_UNIT_NOTE]->(d:Description)-[:ABOUT_UNIT]->(u)', carry: 'o, u, r', group: 'u, r' })}
@@ -178,7 +178,7 @@ export const relationQueries = defineQueries('relation', {
              r.role          AS role,
              r.order         AS \`order\`,
              ${SECTIONS}
-      ORDER BY coalesce(r.order, 999), targetName`),
+      ORDER BY coalesce(r.order, 999), targetName`) },
   organizationOperations: plain(
     '(op:Operation)-[:ORCHESTRATED_BY]->(t:Organization {slug: $slug})', 't',
     'op.slug AS targetSlug, op.codeName AS targetName, coalesce(op.date, op.startDate) AS startDate, op.endDate AS endDate',
@@ -210,9 +210,9 @@ export const relationQueries = defineQueries('relation', {
   operationOrganizations: plain(
     '(op:Operation {slug: $slug})-[:ORCHESTRATED_BY]->(t:Organization)', 'op',
     't.slug AS targetSlug, t.canonicalName AS targetName', 'targetName'),
-  operationUnits: plain(
+  operationUnits: { workingNames: { ...UNIT_TARGET_NAMES, sort: true }, ...plain(
     '(t:Unit)-[:PARTICIPATED_IN]->(op:Operation {slug: $slug})', 'op',
-    't.slug AS targetSlug, t.canonicalName AS targetName', 'targetName'),
+    't.slug AS targetSlug, t.canonicalName AS targetName', 'targetName') },
   operationFromLocation: place('Operation', 'FROM', 'Location'),
   operationToLocation: place('Operation', 'TO', 'Location'),
   operationFromStation: place('Operation', 'FROM_STATION', 'Station'),

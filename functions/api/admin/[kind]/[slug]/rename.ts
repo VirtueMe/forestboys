@@ -4,7 +4,7 @@
  * which renames with its other fields (api/admin/event/<slug>).
  *
  * Body: { slug: string }  →  { ok, slug, descriptions, links, skipped }
- * From a person's own page (`X-Working-Person`) it is saved to the working copy instead, and done by publishing (#539):
+ * From a person's or a unit's own page (`X-Working-Person`, `X-Working-Unit`) it is saved to the working copy instead, and done by publishing (#539):
  * →  { ok, saved: true, etag }
  * 409 when the slug is taken, or a bundle (for an outline also a bot job) is open for the page.
  */
@@ -16,8 +16,9 @@ import { renameSlug } from '~/_lib/slug-rename.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
 import { checkRename } from '~/_lib/rename-block.ts'
 import { renameLabel } from '~/_lib/rename-label.ts'
-import { saveProps } from '~/_lib/person-working.ts'
-import { onPerson, PERSON_HEADER, seenEtag } from '~/_lib/working-request.ts'
+import { KINDS, saveProps } from '~/_lib/entity-working.ts'
+import { onEntity, pageHeader, seenEtag } from '~/_lib/working-request.ts'
+import type { WorkingKind } from '../../../../../src/utils/workingCopy.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string
@@ -37,15 +38,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   if (!body || typeof body.slug !== 'string') return json({ error: 'slug required' }, 400)
 
   const to = body.slug
-  if (label === 'Person' && request.headers.has(PERSON_HEADER)) {
+  const working = (Object.keys(KINDS) as WorkingKind[]).find(k => KINDS[k].label === label && request.headers.has(pageHeader(k)))
+  if (working) {
     const bucket = env.PROPOSALS
-    return onPerson(env, from, async (person) => {
+    return onEntity(env, working, from, async (entity) => {
       // Set back to the published address, it is no change: there is nothing to ask about.
       if (to !== from) {
         const check = await checkRename(env, bucket, { label, from, to })
         if ('error' in check) return json({ error: check.error }, check.status)
       }
-      const out = await saveProps(env.WORKING, person, seenEtag(request), actorOf(guard), { slug: to })
+      const out = await saveProps(env.WORKING, entity, seenEtag(request), actorOf(guard), { slug: to })
       return 'error' in out ? out : { saved: true, etag: out.etag }
     })
   }

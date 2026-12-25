@@ -9,7 +9,6 @@ import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 'zz-test-user', name: 'Test Editor', role: 'admin' })) }))
 const unit         = await import('./unit/[slug]/index.ts')
-const unitSec      = await import('./unit/[slug]/sections.ts')
 const organization = await import('./organization/[slug]/index.ts')
 const orgSec       = await import('./organization/[slug]/sections.ts')
 const station      = await import('./station/[slug]/index.ts')
@@ -61,7 +60,8 @@ interface Kind {
   sections: unknown
 }
 const KINDS: Kind[] = [
-  { name: 'unit',         label: 'Unit',          create: unit.onRequestPost,         createBody: slug => ({ slug, canonicalName: 'A' }), patch: unit.onRequestPatch,         patchBody: { name: 'B', color: 'red' },   patchedName: 'color',         sections: unitSec.onRequestPatch },
+  // A unit's editors save to the working copy (#583): unit/unit-editor.neo4j.test.ts. Only its create writes the graph.
+  { name: 'unit',         label: 'Unit',          create: unit.onRequestPost,         createBody: slug => ({ slug, canonicalName: 'A' }), patch: null,                        patchBody: {},                          patchedName: '',              sections: null },
   { name: 'organization', label: 'Organization',  create: organization.onRequestPost, createBody: slug => ({ slug, name: 'A' }),          patch: organization.onRequestPatch, patchBody: { name: 'B', country: 'NO' },  patchedName: 'country',       sections: orgSec.onRequestPatch },
   { name: 'station',      label: 'Station',       create: station.onRequestPost,      createBody: slug => ({ slug, canonicalName: 'A' }), patch: station.onRequestPatch,      patchBody: { name: 'B', type: 'safehouse' }, patchedName: 'type',    sections: stationSec.onRequestPatch },
   { name: 'transport',    label: 'Transport',     create: transport.onRequestPost,    createBody: slug => ({ slug, canonicalName: 'A' }), patch: transport.onRequestPatch,    patchBody: { name: 'B', unit: 'x' },      patchedName: 'unit',          sections: transportSec.onRequestPatch },
@@ -98,6 +98,7 @@ describe.skipIf(!ENABLED)('the editors of every kind write through the entity fa
         expect((await call(k.patch, 'PATCH', { slug: `${slug}-none` }, k.patchBody)).status).toBe(404)
       }
 
+      if (!k.sections) return
       const before = (await changes(id)).length
       expect((await call(k.sections, 'PATCH', { slug }, secs(2))).body).toMatchObject({ ok: true, count: 2 })
       expect((await call(k.sections, 'PATCH', { slug }, secs(1))).body).toMatchObject({ ok: true, count: 1 })

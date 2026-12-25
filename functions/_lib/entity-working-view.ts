@@ -1,14 +1,14 @@
 /**
- * A Person's working copy as the editor's page lays it over the published person (#539): links and notes by the slugs the
+ * A working copy as the editor's page lays it over the published page (#539, #583): links and notes by the slugs the
  * page uses, targets and sources with their names.
  */
 
 import type { R2Bucket } from '@cloudflare/workers-types'
 import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { loadPageIndex } from './working-refs.ts'
-import { changeKey, isStub, loadCopy, personSections, type Person } from './person-working.ts'
+import { KINDS, changeKey, entitySections, isStub, loadCopy, otherEnd, selfRef, type Entity } from './entity-working.ts'
 import { readNote } from './working-ops.ts'
-import { RELATION_GROUPS, type GroupName } from './person-working-relations.ts'
+import { RELATION_GROUPS, liveLinks, type GroupName } from './entity-working-relations.ts'
 import type { BundleOp, NoteName } from './bundle-validate.ts'
 import type { Change, LinkChange, NoteChange, RelationList } from '../../src/utils/relationChanges.ts'
 import { blocksToText } from '../../src/utils/portableText.ts'
@@ -17,18 +17,20 @@ import { referredKeys, toSlugs } from '../../src/utils/workingRefs.ts'
 
 type EdgeOp = Extract<BundleOp, { op: 'add-edge' | 'remove-edge' }>
 
-const NOTE_LISTS: Record<NoteName, RelationList> = {
-  membership: 'memberships', attendance: 'attendances', incident: 'incidents', operation: 'operations', stay: 'stays', rank: 'ranks',
+const NOTE_LISTS: Partial<Record<string, Partial<Record<NoteName, RelationList>>>> = {
+  person: { membership: 'memberships', attendance: 'attendances', incident: 'incidents', operation: 'operations', stay: 'stays', rank: 'ranks' },
+  unit:   { membership: 'members', attendance: 'attendees' },
 }
 
-const groupOf = (type: string) => (Object.keys(RELATION_GROUPS) as GroupName[]).find(g => RELATION_GROUPS[g].type === type)!
+const groupOf = (kind: string, type: string) =>
+  (Object.keys(RELATION_GROUPS) as GroupName[]).find(g => RELATION_GROUPS[g].kind === kind && RELATION_GROUPS[g].type === type)!
 
 interface Target { ref: string; name: string | null; tier: number | null; startDate: string | null; endDate: string | null }
 
 async function targets(env: Neo4jEnv, refs: string[]): Promise<Map<string, Target>> {
   if (!refs.length) return new Map()
   const rows = await runCypher<Target>(env, `
-    MATCH (t:Unit|Operation|Incident|Location|Station|Rank) WHERE labels(t)[0] + ':' + t.slug IN $refs
+    MATCH (t:Person|Unit|Operation|Incident|Location|Station|Rank) WHERE labels(t)[0] + ':' + t.slug IN $refs
     RETURN labels(t)[0] + ':' + t.slug AS ref,
            CASE WHEN t:Operation THEN t.codeName ELSE coalesce(t.canonicalName, t.title) END AS name,
            t.tier AS tier,
@@ -60,6 +62,7 @@ async function withSources(env: Neo4jEnv, sections: Sourced[]) {
 
 const FIELD_LABELS: Record<string, string> = {
   canonicalName: 'Navn', slug: 'Adresse', secretName: 'Dekknavn', birthYear: 'Fødselsår', home: 'Hjemsted', type: 'Type',
+  formalName: 'Formelt navn', color: 'Farge', country: 'Land', foundedDate: 'Etablert', dissolvedDate: 'Oppløst',
 }
 const VALUE_LABELS: Record<string, string> = { civilian: 'Sivil', soldier: 'Soldat', true: 'ja', false: 'nei' }
 
@@ -74,17 +77,21 @@ const textOf = (content: string): string => {
 /** A link's published properties in one line, the period as a period. */
 const wasText = (was: Record<string, unknown> | null | undefined): string | null => {
   if (!was) return null
+  // A link's place in the list is said by itself, when the place is what changed.
   const { startDate, endDate, from, to, ...rest } = was
+  delete rest.order
   const period = [asText(startDate ?? from), asText(endDate ?? to)]
   const parts = [period.some(Boolean) ? period.map(d => d ?? '').join('–') : null, ...Object.values(rest).map(asText)]
   return parts.filter(Boolean).join(', ') || null
 }
 
-export async function copyView(env: Neo4jEnv, bucket: R2Bucket, person: Person) {
-  const { copy, etag } = await loadCopy(bucket, person)
+export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) {
+  const { copy, etag } = await loadCopy(bucket, entity)
+  const self = selfRef(entity)
+  const slugSelf = `${KINDS[entity.kind].label}:${entity.slug}`
   const props = copy.ops.find((o): o is Extract<BundleOp, { op: 'set-props' }> => o.op === 'set-props')?.props ?? {}
   const described = copy.ops.some(o => o.op === 'set-description' || o.op === 'remove-description')
-  const live = described ? await personSections(env, person.slug) : []
+  const live = described ? await entitySections(env, entity) : []
   const ix = await loadPageIndex(env, referredKeys(copy.ops, live.map(s => s.content)))
   // One at a time, so each keeps its own beside it: a removal of a gone page's link translates to nothing.
   const held = new Map<BundleOp, BundleOp>()
@@ -97,7 +104,7 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, person: Person) 
   }
 
   const edges = ops.filter((o): o is EdgeOp => o.op === 'add-edge' || o.op === 'remove-edge')
-  const at = await targets(env, edges.map(o => o.to))
+  const at = await targets(env, edges.map(o => otherEnd(o, slugSelf)))
   const links: LinkChange[] = []
   let knownRank = null
   const changes: Change[] = []
@@ -109,13 +116,14 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, person: Person) 
     was && typeof was.role === 'string' ? { ...was, role: roles.get(was.role) ?? was.role } : was
   // The stamps and the undo go by the copy's own keys, which name pages by id.
   const stamped = (op: BundleOp) => {
-    const key = changeKey(held.get(op) ?? op)
+    const key = changeKey(held.get(op) ?? op, self)
     return { key, by: by(copy, key) }
   }
   for (const op of edges) {
-    const list = groupOf(op.type)
-    const [label, slug] = [op.to.slice(0, op.to.indexOf(':')), op.to.slice(op.to.indexOf(':') + 1)]
-    const target = at.get(op.to)
+    const list = groupOf(entity.kind, op.type)
+    const other = otherEnd(op, slugSelf)
+    const [label, slug] = [other.slice(0, other.indexOf(':')), other.slice(other.indexOf(':') + 1)]
+    const target = at.get(other)
     const name = target?.name ?? slug
     if (list === 'rank') {
       // The known rank is one choice: its removal and its new link are marked, and undone, as one.
@@ -129,7 +137,7 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, person: Person) 
       if (op.op === 'add-edge') knownRank = { rankSlug: slug, rankName: name, tier: target?.tier ?? null, state: 'verified', sourceRef: 'admin-edit' }
       continue
     }
-    const { from, to, ...rest } = op.op === 'add-edge' ? op.props ?? {} : {}
+    const { from, to, order, ...rest } = op.op === 'add-edge' ? op.props ?? {} : {}
     const fields = {
       ...rest,
       // The rank history holds its period as `from`/`to`; an event's dates are the event's own.
@@ -139,7 +147,10 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, person: Person) 
     delete (fields as Record<string, unknown>).sourceRef
     const action = op.op === 'remove-edge' ? 'remove' : op.was ? 'change' : 'add'
     const targetSlug = list === 'stays' ? `${label.toLowerCase()}:${slug}` : slug
-    changes.push({ ...stamped(op), at: list, target: op.edgeId ?? targetSlug, action, label: name, published: wasText(named(op.was)) })
+    const moved = action === 'change' && order !== undefined && order !== op.was?.order
+    const place = moved && typeof op.was?.order === 'number' ? `plass ${op.was.order}` : null
+    const published = [place, wasText(named(op.was))].filter(Boolean).join(', ') || null
+    changes.push({ ...stamped(op), at: list, target: op.edgeId ?? targetSlug, action, label: name, published })
     links.push({
       list,
       action,
@@ -152,17 +163,23 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, person: Person) 
 
   const noteOps = ops.filter((o): o is Extract<BundleOp, { op: 'set-note' }> => o.op === 'set-note')
   const sourced = await withSources(env, [...byOrder.values(), ...noteOps.flatMap(o => o.sections)])
+  // The row a note is on: the link's id, else the page at the other end of it.
+  const noteKey = (o: (typeof noteOps)[number]) => {
+    if (o.note === 'stay' || o.note === 'rank') return o.target
+    const ref = o.owner ?? o.target
+    return ref.slice(ref.indexOf(':') + 1)
+  }
+  const noteSlug = (o: (typeof noteOps)[number]) => o.owner ? o.owner.slice(o.owner.indexOf(':') + 1) : entity.slug
   const notes: NoteChange[] = noteOps.map(o => ({
-    list: NOTE_LISTS[o.note],
-    key:  o.note === 'stay' || o.note === 'rank' ? o.target : o.target.slice(o.target.indexOf(':') + 1),
+    list: NOTE_LISTS[entity.kind]![o.note]!,
+    key:  noteKey(o),
     sections: sourced(o.sections),
   }))
 
   for (const o of noteOps) {
-    const published = await readNote(env, person.slug, o.note, o.target)
-    const key = o.note === 'stay' || o.note === 'rank' ? o.target : o.target.slice(o.target.indexOf(':') + 1)
+    const published = await readNote(env, noteSlug(o), o.note, o.target)
     changes.push({
-      ...stamped(o), at: NOTE_LISTS[o.note], target: key,
+      ...stamped(o), at: NOTE_LISTS[entity.kind]![o.note]!, target: noteKey(o),
       action: !o.sections.length ? 'remove' : published.length ? 'change' : 'add',
       label: 'Beskrivelse', published: published.map(x => textOf(x.content ?? '[]')).join('\n') || null,
     })
@@ -179,24 +196,46 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, person: Person) 
     })
   }
 
-  // Publishing makes a ranked person a soldier (person-working.ts): shown now, and undone with the rank.
+  // Publishing makes a ranked person a soldier (entity-working.ts): shown now, and undone with the rank.
   const ranked = edges.find(o => o.type === 'RANK' && o.op === 'add-edge')
-  const soldier = !!ranked && !props.type && person.props.type_sourceRef !== 'admin-edit' && person.props.type !== 'soldier'
-  if (soldier) changes.push({ key: 'rank', by: stamped(ranked).by, at: 'field', target: 'type', action: 'change', label: 'Type', published: asText(person.props.type) })
+  const soldier = !!ranked && !props.type && entity.props.type_sourceRef !== 'admin-edit' && entity.props.type !== 'soldier'
+  if (soldier) changes.push({ key: 'rank', by: stamped(ranked).by, at: 'field', target: 'type', action: 'change', label: 'Type', published: asText(entity.props.type) })
+
+  // An ordered list that changed is sent in its new order, as publishing would leave it.
+  const order: Partial<Record<RelationList, string[]>> = {}
+  for (const name of Object.keys(RELATION_GROUPS) as GroupName[]) {
+    const group = RELATION_GROUPS[name]
+    if (group.kind !== entity.kind || !('ordered' in group)) continue
+    const mine = edges.filter(o => o.type === group.type)
+    if (!mine.length) continue
+    const rows = new Map((await liveLinks(env, entity, name)).map(l => [l.slug, { order: l.props.order, start: l.props.startDate, name: l.name }]))
+    for (const op of mine) {
+      const ref = otherEnd(op, slugSelf)
+      const slug = ref.slice(ref.indexOf(':') + 1)
+      if (op.op === 'remove-edge') rows.delete(slug)
+      else rows.set(slug, { order: op.props?.order, start: op.props?.startDate, name: at.get(ref)?.name ?? slug })
+    }
+    const place = (v: unknown) => typeof v === 'number' ? v : 999
+    const text = (v: unknown) => typeof v === 'string' ? v : '\uffff'
+    order[name as RelationList] = [...rows]
+      .sort(([, a], [, b]) => place(a.order) - place(b.order) || text(a.start).localeCompare(text(b.start)) || text(a.name).localeCompare(text(b.name)))
+      .map(([slug]) => slug)
+  }
 
   return {
     etag,
     // A draft has no published version to differ from.
-    changes: person.props.state === 'draft' ? [] : changes,
+    changes: entity.props.state === 'draft' ? [] : changes,
     pending: hasChanges(copy),
     // Never published (#542): there is nothing to discard to.
-    stub: isStub(person.props),
+    stub: isStub(entity.props),
     editors: copy.editors,
     stamps: copy.stamps ?? {},
-    props: soldier ? { ...props, type: { from: person.props.type ?? null, to: 'soldier' } } : props,
+    props: soldier ? { ...props, type: { from: entity.props.type ?? null, to: 'soldier' } } : props,
     sections: described ? sourced([...byOrder.values()]) : null,
     links,
     notes,
     knownRank,
+    order,
   }
 }

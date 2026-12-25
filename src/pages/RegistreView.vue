@@ -227,7 +227,7 @@ const allEntries = computed<Entry[]>(() => {
     })),
     ...neoUnits.value.map(u => ({
       type: 'district', label: 'Avdeling',
-      name: u.name, slug: u.slug, state: u.state, route: `/district/${u.slug}`,
+      name: u.name, slug: u.slug, state: u.state, changed: u.changed, route: `/district/${u.slug}`,
     })),
     ...neoStations.value.map(s => ({
       type: 'station', label: 'Stasjon',

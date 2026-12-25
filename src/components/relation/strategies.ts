@@ -353,8 +353,8 @@ export const UnitMembersStrategy: RelationStrategy = {
     const rows = await readQuery<PersonMemberRow>('relation.unitMembers', { slug: unitSlug })
     return rows.map(personMemberRowToEntry)
   },
-  async saveEntries(unitSlug, entries) {
-    const res = await authFetch(`/api/admin/unit/${encodeURIComponent(unitSlug)}/members`, {
+  async saveEntries(unitSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/unit/${encodeURIComponent(unitSlug)}/members`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -372,8 +372,8 @@ export const UnitMembersStrategy: RelationStrategy = {
       throw new Error(body.error ?? `HTTP ${res.status}`)
     }
   },
-  async saveNote(unitSlug, personSlug, sections) {
-    return saveNoteForPair(personSlug, unitSlug, 'membership-note', sections)
+  async saveNote(unitSlug, personSlug, sections, send) {
+    return saveNoteForPair(personSlug, unitSlug, 'membership-note', sections, send)
   },
   targetRoute(entry) { return `/person/${entry.targetSlug}` },
 }
@@ -406,8 +406,8 @@ export const UnitAttendeesStrategy: RelationStrategy = {
     const rows = await readQuery<PersonAttendeeRow>('relation.unitAttendees', { slug: unitSlug })
     return rows.map(personAttendeeRowToEntry)
   },
-  async saveEntries(unitSlug, entries) {
-    const res = await authFetch(`/api/admin/unit/${encodeURIComponent(unitSlug)}/attendees`, {
+  async saveEntries(unitSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/unit/${encodeURIComponent(unitSlug)}/attendees`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -425,8 +425,8 @@ export const UnitAttendeesStrategy: RelationStrategy = {
       throw new Error(body.error ?? `HTTP ${res.status}`)
     }
   },
-  async saveNote(unitSlug, personSlug, sections) {
-    return saveNoteForPair(personSlug, unitSlug, 'attendance-note', sections)
+  async saveNote(unitSlug, personSlug, sections, send) {
+    return saveNoteForPair(personSlug, unitSlug, 'attendance-note', sections, send)
   },
   targetRoute(entry) { return `/person/${entry.targetSlug}` },
 }

@@ -32,7 +32,7 @@ document names every binding, variable and secret the code reads (names only, ne
 | `IMAGES` | R2 bucket `milorg-images` | `GET /images/*`, image upload on the pages editor |
 | `IMAGE_MAKER` | service binding to the worker `milorg-image-maker`, which holds the Cloudflare Images binding (Pages cannot, #410) | `_lib/worker-image-maker.ts`, the card image upload; the editors' photo upload (#414) will use it too |
 | `PROPOSALS` | R2 bucket `milorg-proposals` | bundles, their indexes and the ingest (`api/proposals`, `api/admin/proposals`); the trash of deleted entities under `deleted/` (`api/admin/deleted`, docs/TRASH.md) |
-| `WORKING` | R2 bucket `milorg-working` | the working copies of saved, unpublished edits, `working/<kind>/<id>.json` (`_lib/working-copies.ts`, #521). Nothing writes it until the editors do (#539) |
+| `WORKING` | R2 bucket `milorg-working` | the working copies of saved, unpublished edits, `working/<kind>/<id>.json` (`_lib/working-copies.ts`, #521). The person and unit editors write it (#539, #583) |
 | `ASSETS` | the static app (`dist/`); Pages adds it itself, nothing to configure | the middleware fetches `index.html` through it to answer an entity page with 200 or 404 (#220) |
 | `SITEMAP` | KV namespace: one key, the list of pages that exist (#220) | `functions/_lib/sitemap.ts`, `/sitemap.txt`, the 404 check in `functions/_middleware.ts`; every write that changes the set of URLs rebuilds it. Without it the middleware fails open (200) |
 | `BUNDLE_EVENTS` | Durable Object `BundleEventsDO` of the worker `milorg-bundle-events` (deployed 2026-10-08) | the live-update stream `GET /api/proposals/events?channel=<slug>`; ingest broadcasts `bundle-created` on the bundle's channel (see below) |

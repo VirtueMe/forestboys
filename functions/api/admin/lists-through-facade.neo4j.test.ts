@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 'zz-test-user', name: 'Test Editor', role: 'admin' })) }))
-const unitMembers = await import('./unit/[slug]/members.ts')
 const stationNames = await import('./station/[slug]/names.ts')
 const placeStays   = await import('./location/[slug]/stays.ts')
 const stayNote     = await import('./stay-note/[stayId].ts')
@@ -50,11 +49,6 @@ describe.skipIf(!ENABLED)('lists, stays, names and notes write through the entit
       { p: person, u: unit, o: op, i: inc, l: place, s: station })
   })
   afterAll(cleanup)
-
-  it('a list kept from the other end is an edit of that end', async () => {
-    expect((await call(unitMembers.onRequestPatch, { slug: unit }, { members: [{ personSlug: person }] })).body).toEqual({ ok: true, count: 1 })
-    expect((await changes(`Unit:${unit}`)).pop()).toMatchObject({ action: 'edited', summary: ['edge:MEMBER_OF'] })
-  })
 
   it('stays kept from the place are logged there, and a note from that page is written to the graph', async () => {
     const res = await call(placeStays.onRequestPatch, { slug: place }, { stays: [{ personSlug: person, role: null }] })

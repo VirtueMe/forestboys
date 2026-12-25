@@ -1,5 +1,5 @@
 /**
- * Sanity is master until the cutover, so a sync that writes a change to a person drops that person's working copy: the
+ * Sanity is master until the cutover, so a sync that writes a change to a person or a unit drops its working copy: the
  * saved, unpublished edits (#541, src/utils/workingCopy.ts). A run asks before it writes which copies it will touch, and
  * drops them after the writes went through; a dry run only lists them.
  *
@@ -14,20 +14,28 @@ import type { Driver } from 'neo4j-driver'
 import neo4j from 'neo4j-driver'
 import { PRODUCTION } from './env.ts'
 import { S3Bucket, s3ConfigFromEnv } from './s3-bucket.ts'
-import { workingKey } from '../../src/utils/workingCopy.ts'
+import { WORKING_PREFIX, workingKey, type WorkingKind } from '../../src/utils/workingCopy.ts'
 
 export interface CopyStore {
   listKeys: (prefix: string) => Promise<string[]>
   delete:   (key: string) => Promise<void>
 }
 
-/** The links of a person that a copy can hold (functions/_lib/person-working-relations.ts). */
-const COPY_EDGES = 'MEMBER_OF|ATTENDED|PARTICIPATED_IN|INVOLVED_IN|STATIONED_AT|HELD_RANK|RANK'
+/**
+ * The links a copy can hold, per kind (functions/_lib/entity-working-relations.ts): a person's lead from the person, a
+ * unit's lead to it.
+ */
+const COPIES: { kind: WorkingKind; label: string; linked: (label: string) => string }[] = [
+  { kind: 'person', label: 'Person', linked: label => `MATCH (e:Person)-[:MEMBER_OF|ATTENDED|PARTICIPATED_IN|INVOLVED_IN|STATIONED_AT|HELD_RANK|RANK]->(n:${label})` },
+  { kind: 'unit',   label: 'Unit',   linked: label => `MATCH (e:Unit)<-[:MEMBER_OF|ATTENDED]-(n:${label})` },
+]
 
 export interface Touched {
   /** People the run writes to, by their Sanity id. */
   people?: string[]
-  /** Nodes the run removes: the people linked to them lose the link. */
+  /** Units (districts) the run writes to, by their Sanity id. */
+  units?: string[]
+  /** Nodes the run removes: what was linked to them loses the link. */
   removed?: { label: string; ids: string[] }[]
 }
 
@@ -54,42 +62,46 @@ function failed(what: string, e: unknown): void {
 export async function touchedCopies(
   driver: Driver, touched: Touched, write: boolean, store: () => CopyStore | null = productionStore,
 ): Promise<TouchedCopies> {
-  const people = touched.people ?? []
+  const written: Record<WorkingKind, string[]> = { person: touched.people ?? [], unit: touched.units ?? [] }
   const removed = (touched.removed ?? []).filter(r => r.ids.length)
-  if (!people.length && !removed.length) return NONE
+  if (!written.person.length && !written.unit.length && !removed.length) return NONE
   try {
     const bucket = store()
     if (!bucket) return NONE
     // Nearly always there are none, and then the graph is not asked anything.
-    const held = new Set(await bucket.listKeys(workingKey('person', '').replace(/\.json$/, '')))
+    const held = new Set(await bucket.listKeys(WORKING_PREFIX))
     if (!held.size) return NONE
 
     const session = driver.session({ defaultAccessMode: neo4j.session.READ })
-    const found = new Map<string, string>()   // id → slug
-    const take = async (query: string, ids: string[]) => {
-      for (const r of (await session.run(query, { ids })).records) found.set(r.get('id') as string, r.get('slug') as string)
-    }
+    const hit: { key: string; slug: string }[] = []
     try {
-      if (people.length) await take(`MATCH (p:Person) WHERE p.sanityId IN $ids RETURN p.id AS id, p.slug AS slug`, people)
-      for (const r of removed) {
-        await take(`MATCH (p:Person) WHERE p.sanityId IN $ids AND '${r.label}' = 'Person' RETURN p.id AS id, p.slug AS slug`, r.ids)
-        await take(`MATCH (p:Person)-[:${COPY_EDGES}]->(n:${r.label}) WHERE n.sanityId IN $ids RETURN p.id AS id, p.slug AS slug`, r.ids)
+      for (const { kind, label, linked } of COPIES) {
+        const found = new Map<string, string>()   // id → slug
+        const take = async (query: string, ids: string[]) => {
+          for (const r of (await session.run(query, { ids })).records) found.set(r.get('id') as string, r.get('slug') as string)
+        }
+        const RETURN = 'RETURN e.id AS id, e.slug AS slug'
+        if (written[kind].length) await take(`MATCH (e:${label}) WHERE e.sanityId IN $ids ${RETURN}`, written[kind])
+        for (const r of removed) {
+          if (r.label === label) await take(`MATCH (e:${label}) WHERE e.sanityId IN $ids ${RETURN}`, r.ids)
+          await take(`${linked(r.label)} WHERE n.sanityId IN $ids ${RETURN}`, r.ids)
+        }
+        // A copy that was emptied stays in R2 (it counts as none): it goes too, and is listed with the rest.
+        for (const [id, slug] of found) if (held.has(workingKey(kind, id))) hit.push({ key: workingKey(kind, id), slug })
       }
     } finally {
       await session.close()
     }
 
-    // A copy that was emptied stays in R2 (it counts as none): it goes too, and is listed with the rest.
-    const hit = [...found].filter(([id]) => held.has(workingKey('person', id)))
     if (!hit.length) return NONE
-    const slugs = hit.map(([, slug]) => slug).sort()
+    const slugs = hit.map(h => h.slug).sort()
     console.log(`Unpublished edits ${write ? 'that this run drops' : 'that a write would drop'}: ${slugs.length}: ${slugs.join(', ')}`)
     return {
       slugs,
       drop: async () => {
         if (!write) return
         try {
-          for (const [id] of hit) await bucket.delete(workingKey('person', id))
+          for (const { key } of hit) await bucket.delete(key)
           console.log(`Dropped ${hit.length} working cop${hit.length === 1 ? 'y' : 'ies'}`)
         } catch (e) { failed('dropped', e) }
       },
