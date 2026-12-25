@@ -9,12 +9,12 @@
           <span class="event-date" :class="{ undated: !period(item) }">{{ period(item) || '–' }}</span>
           <span class="event-main">
             <span class="event-title">{{ item.title }}</span>
-            <slot name="extra" :item="item"></slot>
+            <slot name="extra" :item="item" />
           </span>
         </RouterLink>
         <!-- Outside the link, so it can hold links of its own. -->
         <div v-if="hasBelow(item)" class="event-below">
-          <div class="event-below-content"><slot name="below" :item="item"></slot></div>
+          <div class="event-below-content"><slot name="below" :item="item" /></div>
         </div>
       </template>
     </div>

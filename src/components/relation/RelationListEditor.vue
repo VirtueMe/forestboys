@@ -164,7 +164,7 @@
                   Ikke bestått
                 </label>
               </div>
-              <slot name="extra-fields" :entry="e"></slot>
+              <slot name="extra-fields" :entry="e" />
               <div v-if="showSources" class="membership-sources">
                 <label class="membership-desc-label">Kilder</label>
                 <SourceRefsEditor :model-value="e.sourceRefs ?? []" @update:model-value="v => e.sourceRefs = v" />

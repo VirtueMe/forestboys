@@ -1,6 +1,6 @@
 <template>
   <div class="source-row">
-    <slot></slot>
+    <slot />
     <RouterLink
       v-if="id && hasSourcePage(type ?? null)"
       :to="sourcePagePath(id)"

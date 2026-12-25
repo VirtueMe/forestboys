@@ -15,7 +15,7 @@
       </button>
     </div>
     <div class="tab-content">
-      <slot></slot>
+      <slot />
     </div>
   </div>
 </template>
