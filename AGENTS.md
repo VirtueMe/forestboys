@@ -102,7 +102,7 @@ npm run pull:bundles  # same for the PROPOSALS bucket
 - Branch from `main`, named `<type>/<issue>_<slug>`. Commit with Conventional Commits; the type drives the version bump and changelog (`CONTRIBUTING.md`).
 - `main` is protected: changes land through pull requests with the `Lint, type-check, build` and `Cloudflare Pages` checks green. Never push to `main`. Do not edit `CHANGELOG.md` or the version by hand.
 - Scripts that can write are a **dry run unless `--write`**. They talk to the local Neo4j unless you pass `--production`; production writes need an explicit go-ahead each time (`scripts/README.md`).
-- Test Cypher against the real local Neo4j (`npm run test:neo4j`); mocks alone miss invalid Cypher.
+- Test Cypher against the real local Neo4j (`npm run test:neo4j`); mocks alone miss invalid Cypher. A new `*.neo4j.test.ts` needs a link in `test/neo4j/`; `npm test` fails without it and prints the command.
 - e2e runs on Linux in CI, and a pass on macOS is not a CI pass. Browser-level gestures can behave differently.
 - Never commit `.dev.vars`, `.env`, `.env.production` or any credential.
 - Match the surrounding code's naming and comment density.

@@ -1,0 +1,1 @@
+../../scripts/lib/sanity-image.neo4j.test.ts

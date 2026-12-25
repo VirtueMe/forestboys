@@ -129,6 +129,8 @@ export default tseslint.config(
 
   // ── ignore build output ────────────────────────────────────────────────
   {
-    ignores: ['dist/**', 'node_modules/**', '*.d.ts', '.wrangler/**', '**/.wrangler/**', 'playwright-report/**', 'test-results/**', 'blob-report/**'],
+    ignores: ['dist/**', 'node_modules/**', '*.d.ts', '.wrangler/**', '**/.wrangler/**', 'playwright-report/**', 'test-results/**', 'blob-report/**',
+      // Links to tests that are linted where they are (#581).
+      'test/neo4j/**'],
   },
 )
