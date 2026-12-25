@@ -18,7 +18,7 @@
         :multiple="true"
         @update:model-value="selectedTypes = ($event as string[])"
       />
-      <DraftFilter class="draft-row" />
+      <DraftFilter changes class="draft-row" />
       <RegistreCreateButton v-if="isAdmin" class="create-row" />
     </div>
 
@@ -58,6 +58,7 @@
             <span class="entry-name">
               {{ item.name }}
               <DraftBadge v-if="item.state === 'draft'" />
+              <ChangedBadge v-if="item.changed" />
               <span v-if="aliasFor(item)" class="entry-alias">· {{ aliasFor(item) }}</span>
             </span>
           </RouterLink>
@@ -84,19 +85,20 @@ import { lastAdminWriteAt } from '../composables/cacheFreshness.ts'
 import CustomSelect from '../components/CustomSelect.vue'
 import type { EntityState } from '../types/idb.ts'
 import DraftBadge from '../components/DraftBadge.vue'
+import ChangedBadge from '../components/ChangedBadge.vue'
 import DraftFilter from '../components/DraftFilter.vue'
 import { useDraftFilter } from '../composables/useDraftFilter.ts'
 import RegistreCreateButton from '../components/registre/RegistreCreateButton.vue'
 
 const { user } = useAuth()
-const drafts = useDraftFilter()
+const drafts = useDraftFilter({ changes: true })
 const isAdmin = computed(() => user.value?.role === 'admin')
 
 // Registre runs entirely on Neo4j — no Sanity, no useLocationCache.
 // Each category gets its own small query; "Informasjon" unions the
 // four outline-descended types (Article / Operation / EquipmentType / Source).
 
-interface NeoRow { name: string; slug: string; color?: string | null; entityType?: string; aliases?: string[] | null; state?: EntityState }
+interface NeoRow { name: string; slug: string; color?: string | null; entityType?: string; aliases?: string[] | null; state?: EntityState; changed?: boolean }
 
 const neoOrgs         = ref<NeoRow[]>([])
 const neoUnits        = ref<NeoRow[]>([])
@@ -201,6 +203,7 @@ interface Entry {
   thumbnailUrl?: string
   /** `draft` in an editor's list (#373). */
   state?:       EntityState
+  changed?:     boolean
   /** Other names (stations): the entry also matches a search on these. */
   aliases?:     string[]
 }
@@ -237,7 +240,7 @@ const allEntries = computed<Entry[]>(() => {
     })),
     ...neoPeople.value.map(p => ({
       type: 'person', label: 'Person',
-      name: p.name, slug: p.slug, state: p.state, route: `/person/${p.slug}`,
+      name: p.name, slug: p.slug, state: p.state, changed: p.changed, route: `/person/${p.slug}`,
     })),
     ...neoTransport.value.map(t => ({
       type: 'transport', label: 'Fremkomstmiddel',

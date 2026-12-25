@@ -2,8 +2,8 @@
 
 import { defineQueries, visible, type QueryDef } from './define.ts'
 
-function list(cypher: string): QueryDef {
-  return { access: 'public', params: {}, cypher }
+function list(cypher: string, more: Pick<QueryDef, 'workingNames'> = {}): QueryDef {
+  return { access: 'public', params: {}, cypher, ...more }
 }
 
 export const registreQueries = defineQueries('registre', {
@@ -33,7 +33,7 @@ export const registreQueries = defineQueries('registre', {
       MATCH (p:Person)
       WHERE ${visible('p')}
       RETURN p.canonicalName AS name, p.slug AS slug, coalesce(p.state, 'published') AS state
-      ORDER BY name`),
+      ORDER BY name`, { workingNames: { slug: 'slug', name: 'name' } }),
   transport: list(`
       MATCH (t:Transport)
       WHERE ${visible('t')}

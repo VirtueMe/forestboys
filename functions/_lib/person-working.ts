@@ -68,6 +68,12 @@ export async function loadCopy(bucket: R2Bucket, person: Person): Promise<Stored
 
 const displayName = (person: Person, name: unknown): string => typeof name === 'string' ? name : person.slug
 
+/** The name a publish would give. Read from the ops each time, so a change taken back takes its name with it. */
+const nameOf = (person: Person, ops: readonly BundleOp[]): string => {
+  const set = ops.find((o): o is Extract<BundleOp, { op: 'set-props' }> => o.op === 'set-props')
+  return displayName(person, set?.props.canonicalName?.to ?? person.props.canonicalName)
+}
+
 const publishing = (c: WorkingCopy) => !!c.publishing && Date.now() - Date.parse(c.publishing) < PUBLISH_MS
 
 const moved = (stored: Stored): WorkingFailure => {
@@ -93,7 +99,7 @@ export const changeKey = (op: BundleOp): string => {
  */
 export async function savePersonOps(
   bucket: R2Bucket, person: Person, etag: string | null, actor: Actor,
-  change: (copy: WorkingCopy) => Promise<{ ops: BundleOp[]; name?: string }>,
+  change: (copy: WorkingCopy) => Promise<{ ops: BundleOp[] }>,
 ): Promise<{ etag: string; copy: WorkingCopy } | WorkingFailure> {
   const stored = await loadCopy(bucket, person)
   if (stored.etag !== etag || publishing(stored.copy)) return moved(stored)
@@ -113,7 +119,7 @@ export async function savePersonOps(
 
   const copy: WorkingCopy = {
     schemaVersion: 1, kind: 'person', id: person.id,
-    name: next.name ?? before.name, ops: next.ops, stamps,
+    name: nameOf(person, next.ops), ops: next.ops, stamps,
     editors: next.ops.length ? withEditor(before.editors, who) : [],
   }
   const written = await writeWorkingCopy(bucket, copy, etag)
@@ -141,9 +147,8 @@ export function saveProps(bucket: R2Bucket, person: Person, etag: string | null,
       else merged[name] = { from: held[name] ? held[name].from : published, to }
     }
     const rest = copy.ops.filter(o => o.op !== 'set-props')
-    const name = displayName(person, merged.canonicalName?.to ?? person.props.canonicalName)
     const ops: BundleOp[] = Object.keys(merged).length ? [{ op: 'set-props', props: merged }, ...rest] : rest
-    return Promise.resolve({ ops, name })
+    return Promise.resolve({ ops })
   })
 }
 
@@ -213,8 +218,7 @@ export function undoChange(bucket: R2Bucket, person: Person, etag: string | null
       if (key === 'rank' && (op.op === 'add-edge' || op.op === 'remove-edge') && op.type === 'RANK') return []
       return goes.has(changeKey(op)) ? [] : [op]
     })
-    const name = goes.has('prop:canonicalName') ? displayName(person, person.props.canonicalName) : undefined
-    return Promise.resolve({ ops, name })
+    return Promise.resolve({ ops })
   })
 }
 

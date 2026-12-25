@@ -1,0 +1,45 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('./neo4j.ts', () => ({ runCypher: vi.fn() }))
+vi.mock('./working-copies.ts', () => ({ listWorkingCopies: vi.fn() }))
+
+import { decorateNames } from './working-names.ts'
+import { runCypher } from './neo4j.ts'
+import { listWorkingCopies } from './working-copies.ts'
+
+const env = { NEO4J_URI: 'x', NEO4J_USERNAME: 'x', NEO4J_PASSWORD: 'x' }
+const bucket = {} as R2Bucket
+const columns = { slug: 'slug', name: 'name' }
+const copy = (id: string, name: string) => ({ kind: 'person' as const, id, name, editor: 'e', at: '' })
+const rows = () => [{ slug: 'a', name: 'Ada' }, { slug: 'b', name: null }, { slug: 'c', name: 'Cid' }]
+
+beforeEach(() => {
+  vi.mocked(runCypher).mockReset()
+  vi.mocked(listWorkingCopies).mockReset()
+})
+
+describe('decorateNames', () => {
+  it('names a row from its copy, and marks a published one only', async () => {
+    vi.mocked(listWorkingCopies).mockResolvedValue([copy('1', 'Ada Ny'), copy('2', 'Bo')])
+    vi.mocked(runCypher).mockResolvedValue([{ id: '1', slug: 'a', state: 'published' }, { id: '2', slug: 'b', state: 'draft' }])
+    const list = rows()
+    await decorateNames(env, bucket, list, columns)
+    expect(list).toEqual([{ slug: 'a', name: 'Ada Ny', changed: true }, { slug: 'b', name: 'Bo' }, { slug: 'c', name: 'Cid' }])
+  })
+
+  it('asks the graph nothing when there is no copy, and the store nothing when there is no row', async () => {
+    vi.mocked(listWorkingCopies).mockResolvedValue([])
+    await decorateNames(env, bucket, rows(), columns)
+    await decorateNames(env, bucket, [], columns)
+    expect(runCypher).not.toHaveBeenCalled()
+    expect(listWorkingCopies).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the rows as they are when the store cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(listWorkingCopies).mockRejectedValue(new Error('down'))
+    const list = rows()
+    await decorateNames(env, bucket, list, columns)
+    expect(list).toEqual(rows())
+  })
+})

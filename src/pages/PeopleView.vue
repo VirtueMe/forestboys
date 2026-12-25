@@ -11,7 +11,7 @@
         autocorrect="off"
         spellcheck="false"
       />
-      <DraftFilter class="draft-row" />
+      <DraftFilter class="draft-row" changes />
     </div>
 
     <!-- Virtual scroll container -->
@@ -52,6 +52,7 @@
             <div class="info">
               <div class="row-top">
                 <span class="name">{{ person.name }}</span>
+                <ChangedBadge v-if="person.changed" />
                 <span v-if="person.home" class="home">{{ person.home }}</span>
               </div>
               <div v-if="person.birthYear || person.secretName" class="row-bottom">
@@ -80,9 +81,10 @@ import { ref, computed, watch, onMounted, onActivated, onUnmounted } from 'vue'
 import { useLocationCache } from '../composables/useLocationCache.ts'
 import { useDraftFilter } from '../composables/useDraftFilter.ts'
 import DraftFilter from '../components/DraftFilter.vue'
+import ChangedBadge from '../components/ChangedBadge.vue'
 
 const { people, loading, init, refreshIfStale } = useLocationCache()
-const drafts = useDraftFilter()
+const drafts = useDraftFilter({ changes: true })
 
 const query = ref('')
 const scrollTop = ref(0)
