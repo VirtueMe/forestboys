@@ -26,7 +26,6 @@
               <div
                 class="block-body portable-text"
                 :class="{ 'is-quote': s.citations.length > 0 || s.sourcedFrom }"
-                @click.capture="handleInternalLinks"
                 v-html="s.html"
               ></div>
               <!-- eslint-enable vue/no-v-html -->
@@ -103,7 +102,6 @@
                 <div
                   class="card-desc portable-text"
                   :class="{ 'is-quote': s.citations.length > 0 || s.sourcedFrom }"
-                  @click.capture="handleInternalLinks"
                   v-html="s.html"
                 ></div>
                 <!-- eslint-enable vue/no-v-html -->
@@ -165,7 +163,6 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { readQuery } from '@/composables/useNeo4j.ts'
 import { blocksToHtml } from '@/utils/portableText.ts'
 import EditPageButton from '@/components/EditPageButton.vue'
@@ -237,7 +234,6 @@ interface Block {
   footnotes:    Citation[]
 }
 
-const router = useRouter()
 const cards = ref<Block[]>([])
 const loading = ref(true)
 const error = ref(false)
@@ -299,14 +295,6 @@ function rowToBlock(r: CardRow): Block {
     sections,
     imageUrl:     r.imageUrl,
     footnotes,
-  }
-}
-
-function handleInternalLinks(e: MouseEvent) {
-  const link = (e.target as HTMLElement).closest('a.internal-link')
-  if (link) {
-    e.preventDefault()
-    void router.push(link.getAttribute('href') ?? '/')
   }
 }
 
