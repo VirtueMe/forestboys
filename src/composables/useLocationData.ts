@@ -15,6 +15,9 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
+import { usePageWorking } from './usePageWorking.ts'
+import type { WorkingView } from './useWorkingCopy.ts'
+import { layRelations } from '@/utils/layRelations.ts'
 import { core, partsOf, PART } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
@@ -76,7 +79,8 @@ export function rowToSection(r: SectionRow): Section {
   }
 }
 
-export function useLocationData() {
+/** `working: false` leaves the saved, unpublished edits out: a proposal preview shows the published location. */
+export function useLocationData(options: { working?: boolean } = {}) {
   const location      = ref<LocationNode | null>(null)
   const savedSections = ref<Section[]>([])
   const events        = ref<LocationEvent[]>([])
@@ -84,7 +88,20 @@ export function useLocationData() {
   const galleryImages = ref<SlideImage[]>([])
   const people        = ref<RelationEntry[]>([])
 
+  /** An editor sees the location as it was last saved (#585). */
+  function lay(view: WorkingView) {
+    if (!location.value) return
+    const saved = Object.fromEntries(['canonicalName', 'lat', 'lng']
+      .filter(prop => prop in view.props)
+      .map(prop => [prop, view.props[prop].to]))
+    location.value = { ...location.value, ...saved }
+    if (view.sections) savedSections.value = view.sections
+    people.value = layRelations(people.value, 'stays', view.links ?? [], view.notes ?? [])
+  }
+  const { working, begin, reset } = usePageWorking('location', lay, () => !!location.value, options.working !== false)
+
   function resetLocation() {
+    reset()
     location.value      = null
     savedSections.value = []
     events.value        = []
@@ -98,6 +115,7 @@ export function useLocationData() {
       location.value = { slug: '', canonicalName: '', lat: null, lng: null }
       return []
     }
+    const layCopy = begin(slug)
     // The location query decides whether the page exists; the rest may fail on their own (src/utils/settled.ts, #514).
     const [rowsS, sectionS, eventS, refS, galleryS, stayS] = await Promise.allSettled([
       readQuery<LocationNode>('location.bySlug', { slug }),
@@ -127,11 +145,13 @@ export function useLocationData() {
         subjectType: 'location' as const,
       }))
     location.value    = rows[0] ?? null
+    await layCopy(failed)
 
     return failed
   }
 
   return {
+    working,
     location,
     savedSections,
     events,

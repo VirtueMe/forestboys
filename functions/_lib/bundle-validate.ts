@@ -5,6 +5,7 @@
  * Moved out of functions/api/proposals/ingest.ts, which keeps the request handling and R2.
  */
 
+import type { CleanName } from './name-types.ts'
 import {
   bundleChannel, ORIGIN_PROPS, validateDerivedFrom, validateOrigin,
   type BundleOriginFields, type DerivedFrom,
@@ -75,6 +76,14 @@ export interface SetNoteOp {
   expectedSha: string
 }
 
+/** A station's other names, the whole list, as a working copy holds it (names.ts writes it). */
+export interface SetNamesOp {
+  op:          'set-names'
+  names:       CleanName[]
+  /** The sha of the list it was made from. */
+  expectedSha: string
+}
+
 export type BundleOp =
   | { op: 'create-entity'; kind: string; slug: string; props: Record<string, unknown>; edges?: { type: string; to: string; props?: Record<string, unknown> }[]; descriptions?: InitialDescription[] }
   | { op: 'modify-block'; blockPath: string; expectedSha: string; newValue: Record<string, unknown> }
@@ -84,6 +93,7 @@ export type BundleOp =
   | { op: 'set-description'; order: number; expectedSha: string; content: string; citations?: { inline: boolean; sourceId: string }[]; sourcedFromId?: string | null; expectedSourcesSha?: string }
   | { op: 'remove-description'; order: number; expectedSha: string }
   | SetNoteOp
+  | SetNamesOp
   | { op: 'delete-entity' }
   | { op: 'obsolete-outline'; reason: string }
   | { op: 'set-props';        props: Record<string, { from: unknown; to: unknown }> }
@@ -342,6 +352,7 @@ export function summarizeOp(op: BundleOp): string {
     case 'obsolete-outline': return 'archive'
     case 'remove-description': return `description ${op.order}: removed`
     case 'set-note':         return `${op.note} note ${op.target}`
+    case 'set-names':        return `other names: ${op.names.map(n => n.value).join(', ') || 'none'}`
     case 'set-props':        return Object.entries(op.props)
       .map(([k, { from, to }]) => `${k}: ${fmt(from)} → ${fmt(to)}`).join('; ')
     case 'set-kind':         return op.to === 'Incident'

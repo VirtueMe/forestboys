@@ -20,6 +20,7 @@ function perKind(build: (label: string) => Record<string, QueryDef>): Record<str
 function eventPage(label: string): Record<string, QueryDef> {
   const place = (edge: string, node: 'Location' | 'Station'): QueryDef => ({
     access: 'public',
+    workingNames: { kind: node === 'Station' ? 'station' : 'location', slug: 'slug', name: 'title' },
     params: { slug: 'string' },
     cypher: node === 'Location'
       ? `
@@ -109,6 +110,7 @@ export const eventQueries = defineQueries('event', {
   // An incident happens AT a place (an operation runs FROM → TO).
   incidentAtLocation: {
     access: 'public',
+    workingNames: { kind: 'location', slug: 'slug', name: 'title' },
     params: { slug: 'string' },
     cypher: `
       MATCH (e:Incident {slug: $slug})-[:AT]->(l:Location)
@@ -117,6 +119,7 @@ export const eventQueries = defineQueries('event', {
   },
   incidentAtStation: {
     access: 'public',
+    workingNames: { kind: 'station', slug: 'slug', name: 'title' },
     params: { slug: 'string' },
     cypher: `
       MATCH (e:Incident {slug: $slug})-[:AT_STATION]->(s:Station)

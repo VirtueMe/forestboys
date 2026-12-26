@@ -1,6 +1,7 @@
 <template>
   <section class="edit-section">
     <h2 class="edit-section-heading">Andre navn</h2>
+    <ChangeMarks at="names" />
     <p class="names-help">
       Tidligere eller senere navn, og andre navn stasjonen er kjent under. Navnet øverst er det som vises.
     </p>
@@ -90,6 +91,7 @@
  */
 import { ref, computed, watch } from 'vue'
 import SourceRefsEditor from '@/components/SourceRefsEditor.vue'
+import ChangeMarks from '@/components/ChangeMarks.vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import { useSaveSection, throwingSave } from '@/composables/useSaveRegistry.ts'
 import type { StationName, StationNameType } from '@/composables/useStationData.ts'
@@ -97,6 +99,7 @@ import type { StationName, StationNameType } from '@/composables/useStationData.
 const props = defineProps<{
   slug:  string
   saved: StationName[]
+  send?: typeof authFetch
 }>()
 
 const emit = defineEmits<{
@@ -202,7 +205,7 @@ async function save() {
   error.value  = null
   try {
     const rows = draft.value
-    const res = await authFetch(`/api/admin/station/${encodeURIComponent(props.slug)}/names`, {
+    const res = await (props.send ?? authFetch)(`/api/admin/station/${encodeURIComponent(props.slug)}/names`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

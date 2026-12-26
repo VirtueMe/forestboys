@@ -1,5 +1,6 @@
 <template>
   <DetailPage
+    ref="detail"
     :load="loadStation"
     :reset="resetStation"
     :not-found="!station"
@@ -20,7 +21,8 @@
         <template #state><EntityStateMarker kind="station" /></template>
       </StationHeader>
 
-      <AdminViewTabs v-model="mode" kind="station" :proposal-count="bundlesPanel.openBundles.value.length" />
+      <AdminViewTabs :key="published" v-model="mode" kind="station" :proposal-count="bundlesPanel.openBundles.value.length" />
+      <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
 
       <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
         <BundleReviewPanel
@@ -44,6 +46,8 @@
         :stay-targets="stayTargets"
         :create-mode="isCreate"
         :pending-description="pendingDescription"
+        :send="working.send"
+        :pending-slug="working.state.newSlug"
         @saved-scalar="onScalarSaved"
         @saved-sections="onSectionsSaved"
         @saved-names="onNamesSaved"
@@ -72,9 +76,13 @@
 
 <script setup lang="ts">
 import EntityStateMarker from '../components/EntityStateMarker.vue'
-import { computed, ref, useTemplateRef, inject, watch } from 'vue'
+import { computed, ref, useTemplateRef, inject, provide, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { provideChangeMarks } from '../composables/useChangeMarks.ts'
+import { PublishElsewhereKey } from '../composables/publishElsewhere.ts'
+import WorkingCopyBar from '../components/WorkingCopyBar.vue'
 import { useStationData, type StationName, type StationNode } from '../composables/useStationData.ts'
-import { StationDataKey } from '../composables/proposalDataInjection.ts'
+import { StationDataKey, ProposalPreviewKey } from '../composables/proposalDataInjection.ts'
 import { useDetailCreateMode } from '../composables/useDetailCreateMode.ts'
 import { useAuth } from '../composables/useAuth.ts'
 import { useEntityBundles } from '../composables/useEntityBundles.ts'
@@ -116,7 +124,33 @@ const {
   station, savedSections, names,
   people, events, externalRefs, galleryImages,
   loadStation, resetStation,
+  working,
 } = inject(StationDataKey, () => useStationData(), true)
+
+const route  = useRoute()
+const router = useRouter()
+const isProposalPreview = inject(ProposalPreviewKey, false)
+const detail = useTemplateRef<{ refresh(): Promise<void> }>('detail')
+
+/** Remounts the header after a publish, which may have published a draft. */
+const published = ref(0)
+async function onWorkingDone(slug: string) {
+  published.value++
+  if (slug !== stationSlug.value) await router.replace({ path: `/station/${slug}`, query: route.query, hash: route.hash })
+  else await detail.value?.refresh()
+}
+
+provide(PublishElsewhereKey, computed(() => !isProposalPreview && working.state.pending))
+
+provideChangeMarks({
+  changes: () => isProposalPreview ? [] : working.state.changes,
+  async undo(key) {
+    const refused = await working.undo(key)
+    // Someone else's save refuses the undo: the page then shows theirs.
+    if (!refused || refused.moved) await detail.value?.refresh()
+    return refused?.error ?? null
+  },
+})
 
 // Person picker for the Deltakere editor — admins only, loaded once.
 const stayTargets = ref<RelationTarget[]>([])

@@ -7,7 +7,7 @@
  * The edge, the note edge and the label of each list are written here, never sent by a request: one query per list.
  */
 
-import { CREW_NAMES, TARGET_NAMES, UNIT_TARGET_NAMES, defineQueries, visible, type QueryDef } from './define.ts'
+import { CREW_NAMES, PLACE_TARGET_NAMES, TARGET_NAMES, UNIT_TARGET_NAMES, defineQueries, visible, type QueryDef } from './define.ts'
 
 const slug = { slug: 'string' } as const
 
@@ -126,11 +126,11 @@ function plain(match: string, parent: string, returnClause: string, order: strin
 
 /** The single place of an Operation or Incident (0..1): the edge is fixed by the query. */
 function place(label: string, edge: string, target: 'Location' | 'Station'): QueryDef {
-  return entries(`
+  return { workingNames: { ...TARGET_NAMES, kind: target === 'Station' ? 'station' : 'location' }, ...entries(`
       MATCH (e:${label} {slug: $slug})-[:${edge}]->(t:${target})
       WHERE ${visible('e')} AND ${visible('t')}
       RETURN t.slug AS targetSlug, coalesce(t.canonicalName, t.title) AS targetName
-      LIMIT 1`)
+      LIMIT 1`) }
 }
 
 const STAY_FIELDS = 'r.role AS role, r.startDate AS startDate, r.endDate AS endDate'
@@ -149,13 +149,13 @@ export const relationQueries = defineQueries('relation', {
     order: 'coalesce(startDate, endDate) IS NULL, coalesce(startDate, endDate), targetName',
   }),
   // Location and Station share some slugs, so a place's slug is `<kind>:<slug>` on the person's side.
-  personStays: edgeEntries({
+  personStays: { workingNames: PLACE_TARGET_NAMES, ...edgeEntries({
     match: '(p:Person {slug: $slug})-[r:STATIONED_AT]->(t)',
     where: `${visible('p')} AND ${visible('t')}`,
     noteEdge: 'HAS_STATIONED_NOTE', keyProp: 'stayId',
     returns: `CASE WHEN t:Station THEN 'station:' ELSE 'location:' END + t.slug AS targetSlug,
              coalesce(t.canonicalName, t.title) AS targetName, ${STAY_FIELDS}`,
-  }),
+  }) },
   // The rank history: `(:Person)-[:HELD_RANK {id, from, to, acting}]->(:Rank)`. A Rank has no state of its own.
   personRanks: edgeEntries({
     match: '(p:Person {slug: $slug})-[r:HELD_RANK]->(t:Rank)',

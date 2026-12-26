@@ -147,9 +147,10 @@ review shows it. Ingest refuses all of this.
 | `set-description` `citations`, `sourcedFromId` | The description's sources, replaced with the text. `expectedSourcesSha` is what they were. |
 | `remove-description` | A section taken away. |
 | `set-note` | The whole note on a relation (membership, attendance, incident, operation, stay, rank); no sections removes it. `expectedSha` is what it was. |
-| `set-note` `owner` | The person whose note it is, when the copy is a unit's: a membership or attendance note saved on the unit's page (#583). |
+| `set-note` `owner` | The person whose note it is, when the copy is not theirs: a membership or attendance note saved on a unit's page (#583), a stay note on a place's page (#585). |
+| `set-names` | A station's other names, the whole list; publishing replaces them. `expectedSha` is what the list was (#585). |
 
-Persons and units have working copies (`KINDS` in `functions/_lib/entity-working.ts`). A unit's copy holds its members
+Persons, units, locations and stations have working copies (`KINDS` in `functions/_lib/entity-working.ts`). A unit's copy holds its members
 and attendees as links that lead to it, with their `order` only when the editor changed the order.
 
 The apply writes an entity's ops in one transaction. A rename follows in its own, and is checked before anything is

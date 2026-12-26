@@ -4,21 +4,24 @@
  * optional coordinates. Returns { ok, slug } so the client can navigate
  * to /location/:slug.
  *
- * PATCH /api/admin/location/:slug — update scalar fields on an existing
- * Location. Body fields are all optional; only included fields are
- * written. Mirror of the Station PATCH.
+ * PATCH /api/admin/location/:slug — save scalar fields of an existing
+ * Location to its working copy (#585, header `X-Working-Etag`); nothing is
+ * written to the graph until it is published. Body fields are all optional.
  *
  * The URL slug is always the sentinel `new` for POST; the real slug
  * comes from the body. Collision is scoped to :Location.
  */
 
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { saveProps } from '~/_lib/entity-working.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, createEntity, updateEntity } from '~/_lib/entity-facade.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, createEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 
-interface Env extends Neo4jEnv, SitemapBinding { SESSION_SECRET: string }
+interface Env extends Neo4jEnv, SitemapBinding { SESSION_SECRET: string; WORKING: R2Bucket }
 
 interface CreateBody {
   slug?:          string
@@ -92,7 +95,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     }
   }
 
-  const props: Record<string, unknown> = {}
+  const props: Record<string, string | number | null> = {}
 
   if (body.name !== undefined) props.canonicalName = body.name.trim()
   if (body.lat  !== undefined) props.lat = body.lat
@@ -100,22 +103,14 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
 
   if (!Object.keys(props).length) return json({ ok: true, unchanged: true })
 
-  try {
-    const res = await updateEntity(env, { labels: ['Location'], slug, props, actor: actorOf(guard), via: 'editor' })
-    if (res === 'missing') return json({ error: 'Location not found' }, 404)
-
-    const [updated] = await runCypher<{ canonicalName: string | null; lat: number | null; lng: number | null }>(env, `
-      MATCH (l:Location {slug: $slug})
-      RETURN coalesce(l.canonicalName, l.title) AS canonicalName,
-             l.lat AS lat,
-             l.lng AS lng
-    `, { slug }, 'Read')
-
-    if (!updated) return json({ error: 'Location not found' }, 404)
-    return json({ ok: true, ...updated })
-  } catch (e) {
-    return json({ error: (e as Error).message }, 502)
-  }
+  return onEntity(env, 'location', slug, async (place) => {
+    const out = await saveProps(env.WORKING, place, seenEtag(request), actorOf(guard), props)
+    if ('error' in out) return out
+    const set = out.copy.ops.find(o => o.op === 'set-props')
+    const saved = set?.op === 'set-props' ? set.props : {}
+    const value = (prop: string) => prop in saved ? saved[prop].to : place.props[prop] ?? null
+    return { etag: out.etag, canonicalName: value('canonicalName') ?? place.props.title ?? null, lat: value('lat'), lng: value('lng') }
+  })
 }
 
 function json(data: unknown, status = 200): Response {

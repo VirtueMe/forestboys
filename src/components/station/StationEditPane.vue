@@ -5,17 +5,19 @@
       :slug="slug"
       :saved="station"
       :create-mode="createMode"
+      :send="send"
       @saved="out => emit('savedScalar', out)"
       @created="onScalarCreated"
     />
 
-    <PageSlugEditor v-if="!createMode" kind="station" :slug="slug" />
+    <PageSlugEditor v-if="!createMode" kind="station" :slug="slug" :send="send" :pending="pendingSlug" />
 
     <StationNamesEditor
       v-if="!createMode"
       ref="namesEditor"
       :slug="slug"
       :saved="savedNames"
+      :send="send"
       @saved="names => emit('savedNames', names)"
     />
 
@@ -24,6 +26,7 @@
       :saved="savedSections"
       :endpoint="`/api/admin/station/${encodeURIComponent(slug)}/sections`"
       :hide-save="createMode"
+      :send="send"
       :initial-dirty-draft="pendingDescription?.sections"
       :external-error="pendingDescription?.error ?? null"
       @saved="sections => emit('savedSections', sections)"
@@ -34,6 +37,8 @@
     <RelationListEditor
       v-if="!createMode"
       :parent-slug="slug"
+      :send="send"
+      changes-at="stays"
       :entries="stayEntries"
       :targets="stayTargets"
       :strategy="StationStaysStrategy"
@@ -74,6 +79,7 @@ import type { RelationEntry, RelationTarget } from '@/components/relation/Relati
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { StationName, StationNode } from '@/composables/useStationData.ts'
 import { authFetch } from '@/composables/useAuth.ts'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 import { stashPendingDescription, type PendingDescription } from '@/composables/usePendingDescription.ts'
 
 defineProps<{
@@ -86,6 +92,9 @@ defineProps<{
   stayTargets:    RelationTarget[]
   createMode?:    boolean
   pendingDescription?: PendingDescription | null
+  /** How the editors save: to the working copy (#585). */
+  send?:          Send
+  pendingSlug?:   string | null
 }>()
 
 const emit = defineEmits<{

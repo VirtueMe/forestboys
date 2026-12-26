@@ -47,12 +47,12 @@ export const pickerQueries = defineQueries('picker', {
   locations: picker(`
       MATCH (l:Location)
       RETURN l.slug AS slug, coalesce(l.canonicalName, l.title) AS name
-      ORDER BY name`),
+      ORDER BY name`, { workingNames: { kind: 'location', slug: 'slug', name: 'name', sort: true } }),
   stations: picker(`
       MATCH (s:Station)
       RETURN s.slug AS slug, coalesce(s.canonicalName, s.title) AS name,
              [(s)-[:HAS_NAME]->(n:Name) | n.value] AS aliases
-      ORDER BY name`),
+      ORDER BY name`, { workingNames: { kind: 'station', slug: 'slug', name: 'name', sort: true } }),
   // Locations and Stations share some slugs, so a place's slug is `<kind>:<slug>` here.
   places: picker(`
       MATCH (pl) WHERE pl:Location OR pl:Station
@@ -60,7 +60,10 @@ export const pickerQueries = defineQueries('picker', {
              coalesce(pl.canonicalName, pl.title)
                + CASE WHEN pl:Station THEN ' (stasjon)' ELSE '' END AS name,
              [(pl)-[:HAS_NAME]->(n:Name) | n.value] AS aliases
-      ORDER BY name`),
+      ORDER BY name`, { workingNames: [
+        { kind: 'location', slug: 'slug', name: 'name', prefix: 'location:', sort: true },
+        { kind: 'station', slug: 'slug', name: 'name', prefix: 'station:', suffix: ' (stasjon)', sort: true },
+      ] }),
   transport: picker(`
       MATCH (t:Transport)
       RETURN t.slug AS slug, coalesce(t.canonicalName, t.name) AS name

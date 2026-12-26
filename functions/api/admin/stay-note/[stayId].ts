@@ -14,8 +14,8 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { R2Bucket } from '@cloudflare/workers-types'
-import { saveNote } from '~/_lib/entity-working-relations.ts'
-import { onEntity, PERSON_HEADER, seenEtag } from '~/_lib/working-request.ts'
+import { saveNote, stayOwner } from '~/_lib/entity-working-relations.ts'
+import { onEntity, pageHeader, PERSON_HEADER, seenEtag } from '~/_lib/working-request.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import { STAY_NOTE, parseSections, writeEdgeNote } from '~/_lib/edge-note.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
@@ -37,6 +37,20 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   if (personSlug) {
     return onEntity(env, 'person', personSlug, async (person) => {
       const out = await saveNote(env, env.WORKING, person, seenEtag(request), actorOf(guard), 'stay', String(params.stayId), sections)
+      return 'error' in out ? out : { count: sections.length, etag: out.etag }
+    })
+  }
+
+  // From a place's page it is saved to the place's copy (#585): the note is still the person's.
+  for (const kind of ['location', 'station'] as const) {
+    const placeSlug = request.headers.get(pageHeader(kind))
+    if (!placeSlug) continue
+    return onEntity(env, kind, placeSlug, async (place) => {
+      const stayId = String(params.stayId)
+      const owner = await stayOwner(env, env.WORKING, place, stayId)
+      // A stay that was added and taken off again took its note with it: there is nothing to clear.
+      if (!owner) return sections.length ? json({ error: `Finnes ikke: ${stayId}` }, 404) : { count: 0 }
+      const out = await saveNote(env, env.WORKING, place, seenEtag(request), actorOf(guard), 'stay', stayId, sections, owner)
       return 'error' in out ? out : { count: sections.length, etag: out.etag }
     })
   }

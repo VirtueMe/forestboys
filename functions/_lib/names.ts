@@ -9,31 +9,19 @@
  * `toAbout` (the date is approximate — "omkring"), `sourceRefs` (evidence,
  * ./source-refs.ts).
  *
- * Shared by the save endpoint(s); a Station is the only owner so far.
+ * Saved to the Station's working copy and written on publish (#585); a Station is the only owner so far.
  */
 
-import { runCypher, type Neo4jEnv } from './neo4j.ts'
-import { updateEntity, type Actor, type Channel } from './entity-facade.ts'
+import { runCypher, type CypherStatement, type Neo4jEnv } from './neo4j.ts'
+import { stableSha } from './stable-sha.ts'
 import { DATE_RE, periodError } from './period.ts'
-import { parseSourceRefs, unknownSources } from './source-refs.ts'
+import { parseSourceRefs } from './source-refs.ts'
 
-export const NAME_TYPES = ['former', 'later', 'alias'] as const
-export type NameType = typeof NAME_TYPES[number]
+import { NAME_TYPES, type CleanName, type NameType } from './name-types.ts'
+export { NAME_TYPES, type CleanName, type NameType }
 
 export const MAX_NAMES = 50
 export const MAX_NAME_LENGTH = 200
-
-/** One name after validation. `id` is null for a name that has none yet. */
-export interface CleanName {
-  id:         string | null
-  value:      string
-  type:       NameType
-  from:       string | null
-  fromAbout:  boolean
-  to:         string | null
-  toAbout:    boolean
-  sourceRefs: string[]
-}
 
 type Raw = Record<string, unknown>
 
@@ -97,42 +85,25 @@ export function validateNames(v: unknown): { names: CleanName[] } | { error: str
   return { names }
 }
 
-/**
- * Replace every Name on the Station, atomically. Returns the ids in input
- * order; a name keeps its id when the client sends one this Station owns,
- * anything else gets a fresh id.
- */
-export async function replaceStationNames(
-  env:   Neo4jEnv,
-  slug:  string,
-  names: CleanName[],
-  by:    { actor: Actor; via: Channel },
-): Promise<{ ids: string[] } | { error: string; status: number }> {
-  const [station] = await runCypher<{ name: string | null }>(env,
-    `MATCH (s:Station {slug: $slug}) RETURN coalesce(s.canonicalName, s.title) AS name`, { slug }, 'Read')
-  if (!station) return { error: 'Stasjonen finnes ikke', status: 404 }
+/** The Station's names as the graph holds them, in the editor's order. */
+export async function readNames(env: Neo4jEnv, slug: string): Promise<CleanName[]> {
+  const rows = await runCypher<CleanName>(env, `
+    MATCH (:Station {slug: $slug})-[:HAS_NAME]->(n:Name)
+    RETURN n.id AS id, n.value AS value, n.type AS type, n.from AS from, coalesce(n.fromAbout, false) AS fromAbout,
+           n.to AS to, coalesce(n.toAbout, false) AS toAbout, coalesce(n.sourceRefs, []) AS sourceRefs
+    ORDER BY coalesce(n.order, 0), n.value`, { slug }, 'Read')
+  return rows
+}
 
-  const own = (station.name ?? '').trim().toLowerCase()
-  const same = names.find(n => n.value.toLowerCase() === own)
-  if (same) return { error: `«${same.value}» er stasjonens eget navn — legg det ikke til som et annet navn`, status: 400 }
+/** The same list gives the same sha, whatever order an object's keys come in. */
+export const namesSha = (names: readonly CleanName[]): Promise<string> =>
+  stableSha(names.map(n => [n.id, n.value, n.type, n.from, n.fromAbout, n.to, n.toAbout, n.sourceRefs]))
 
-  const missingSources = await unknownSources(env, names.flatMap(n => n.sourceRefs))
-  if (missingSources.length) return { error: `Kilden finnes ikke: ${missingSources.join(', ')}`, status: 400 }
-
-  const old = await runCypher<{ id: string }>(env,
-    `MATCH (:Station {slug: $slug})-[:HAS_NAME]->(n:Name) RETURN n.id AS id`, { slug }, 'Read')
-  const oldIds = new Set(old.map(o => o.id))
-  const used = new Set<string>()
-  const items = names.map((n, i) => {
-    const keep = n.id !== null && oldIds.has(n.id) && !used.has(n.id)
-    const id = keep ? n.id! : crypto.randomUUID()
-    used.add(id)
-    return { ...n, id, order: i + 1 }
-  })
-
-  const params = { slug, items }
-  const res = await updateEntity(env, { labels: ['Station'], slug, actor: by.actor, via: by.via, summary: ['names'], extra: [
-    { statement: `MATCH (:Station {slug: $slug})-[:HAS_NAME]->(n:Name) DETACH DELETE n`, parameters: params },
+/** Replace every Name on the Station; the list is kept in the order given. */
+export function nameStatements(slug: string, names: readonly CleanName[]): CypherStatement[] {
+  const parameters = { slug, items: names.map((n, i) => ({ ...n, order: i + 1 })) }
+  return [
+    { statement: `MATCH (:Station {slug: $slug})-[:HAS_NAME]->(n:Name) DETACH DELETE n`, parameters },
     {
       statement: `
         MATCH (s:Station {slug: $slug})
@@ -142,9 +113,7 @@ export async function replaceStationNames(
           from: n.from, fromAbout: n.fromAbout, to: n.to, toAbout: n.toAbout,
           sourceRefs: n.sourceRefs
         })`,
-      parameters: params,
+      parameters,
     },
-  ] })
-  if (res === 'missing') return { error: 'Stasjonen finnes ikke', status: 404 }
-  return { ids: items.map(i => i.id) }
+  ]
 }

@@ -69,14 +69,15 @@ export function placeStaysStrategy(kind: PlaceKind): RelationStrategy {
       const rows = await readQuery<StayRow>(`relation.${kind}Stays`, { slug: placeSlug })
       return rows.map(rowToEntry)
     },
-    saveEntries(placeSlug, entries) {
+    saveEntries(placeSlug, entries, send) {
       return saveEdgeEntries(
         `/api/admin/${kind}/${encodeURIComponent(placeSlug)}/stays`, 'stays',
         entries,
         entries.map(e => ({ personSlug: e.targetSlug, ...stayFields(e) })),
+        {}, send,
       )
     },
-    saveNote: (_placeSlug, stayId, sections) => saveStayNote(stayId, sections),
+    saveNote: (_placeSlug, stayId, sections, send) => saveStayNote(stayId, sections, send),
     targetRoute(entry) { return `/person/${entry.targetSlug}` },
   }
 }

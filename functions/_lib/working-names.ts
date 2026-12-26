@@ -40,7 +40,7 @@ async function fromCopies(
       RETURN p.id AS id, p.slug AS slug, coalesce(p.state, 'published') AS state, p.birthYear AS birthYear`,
       { ids: copies.map(c => c.id) }, 'Read')
     const names = new Map(copies.map(c => [c.id, c.name]))
-    const bySlug = new Map(pages.map(p => [p.slug, p]))
+    const bySlug = new Map(pages.map(p => [(columns.prefix ?? '') + p.slug, p]))
 
     if (search) {
       const term = String(params[search.param]).toLowerCase()
@@ -54,7 +54,8 @@ async function fromCopies(
       // Two kinds can share a slug: a row of another kind is not this page.
       if (!page || (only && row[only.column] !== only.value)) continue
       const year = columns.year ? row[columns.year] ?? page.birthYear : null
-      row[columns.name] = year ? `${names.get(page.id)} (${year as number})` : names.get(page.id)
+      const name = `${names.get(page.id)}${columns.suffix ?? ''}`
+      row[columns.name] = year ? `${name} (${year as number})` : name
       // A draft has no published version to differ from.
       if (page.state !== 'draft' && columns.mark !== false) row.changed = true
     }

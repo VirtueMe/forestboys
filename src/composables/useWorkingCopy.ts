@@ -8,6 +8,7 @@ import type { Section } from '@/components/SectionsEditor.vue'
 import type { KnownRank } from '@/components/person/types.ts'
 import type { Change, LinkChange, NoteChange, RelationList } from '@/utils/relationChanges.ts'
 import type { Editor, WorkingKind } from '@/utils/workingCopy.ts'
+import type { CleanName } from '../../functions/_lib/name-types.ts'
 
 /** What `GET /api/admin/<kind>/:slug/working` answers. */
 export interface WorkingView {
@@ -26,6 +27,8 @@ export interface WorkingView {
   changes:  Change[]
   /** The slugs of an ordered list the copy changes, in the order publishing would leave. */
   order?:   Partial<Record<RelationList, string[]>>
+  /** A station's other names as they would be; null when the copy does not touch them. */
+  names?:   CleanName[] | null
 }
 
 export type Send = typeof authFetch
@@ -40,7 +43,7 @@ const newSlugOf = (v: WorkingView): string | null => {
 }
 
 /** As the server reads it (functions/_lib/working-request.ts). */
-const PAGE_HEADER = { person: 'X-Working-Person', unit: 'X-Working-Unit' }
+const PAGE_HEADER = { person: 'X-Working-Person', unit: 'X-Working-Unit', location: 'X-Working-Location', station: 'X-Working-Station' }
 
 export function useWorkingCopy(kind: WorkingKind) {
   const state = reactive({ slug: '', etag: null as string | null, pending: false, stub: false, editors: [] as Editor[], changes: [] as Change[], newSlug: null as string | null })

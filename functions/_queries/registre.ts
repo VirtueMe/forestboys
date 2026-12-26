@@ -23,12 +23,12 @@ export const registreQueries = defineQueries('registre', {
       WHERE ${visible('s')}
       RETURN s.canonicalName AS name, s.slug AS slug, coalesce(s.state, 'published') AS state,
              [(s)-[:HAS_NAME]->(n:Name) | n.value] AS aliases
-      ORDER BY name`),
+      ORDER BY name`, { workingNames: { kind: 'station', slug: 'slug', name: 'name' } }),
   locations: list(`
       MATCH (l:Location)
       WHERE ${visible('l')}
       RETURN l.canonicalName AS name, l.slug AS slug, coalesce(l.state, 'published') AS state
-      ORDER BY name`),
+      ORDER BY name`, { workingNames: { kind: 'location', slug: 'slug', name: 'name' } }),
   people: list(`
       MATCH (p:Person)
       WHERE ${visible('p')}

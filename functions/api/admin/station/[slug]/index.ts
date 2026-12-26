@@ -4,23 +4,26 @@
  * optional type, category, sourceRefs and coordinates. Returns { ok, slug } so the client
  * can navigate to /station/:slug.
  *
- * PATCH /api/admin/station/:slug — update scalar fields on an existing
- * Station. Body fields are all optional; only included fields are
- * written. Mirror of the Organization PATCH.
+ * PATCH /api/admin/station/:slug — save scalar fields of an existing
+ * Station to its working copy (#585, header `X-Working-Etag`); nothing is
+ * written to the graph until it is published. Body fields are all optional.
  *
  * The URL slug is always the sentinel `new` for POST; the real slug
  * comes from the body. Collision is scoped to :Station.
  */
 
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { saveProps } from '~/_lib/entity-working.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, createEntity, updateEntity } from '~/_lib/entity-facade.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf, createEntity } from '~/_lib/entity-facade.ts'
 import { STATION_CATEGORIES, isStationCategory } from '~/_lib/station-category.ts'
 import { parseSourceRefs, unknownSources } from '~/_lib/source-refs.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 
-interface Env extends Neo4jEnv, SitemapBinding { SESSION_SECRET: string }
+interface Env extends Neo4jEnv, SitemapBinding { SESSION_SECRET: string; WORKING: R2Bucket }
 
 interface CreateBody {
   slug?:          string
@@ -137,7 +140,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     }
   }
 
-  const props: Record<string, unknown> = {}
+  const props: Record<string, string | number | string[] | null> = {}
 
   if (body.name       !== undefined) props.canonicalName = body.name.trim()
   if (body.type       !== undefined) props.type = typeof body.type === 'string' ? (body.type.trim() || null) : body.type
@@ -150,31 +153,19 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
 
   if (!Object.keys(props).length) return json({ ok: true, unchanged: true })
 
-  try {
-    const res = await updateEntity(env, { labels: ['Station'], slug, props, actor: actorOf(guard), via: 'editor' })
-    if (res === 'missing') return json({ error: 'Station not found' }, 404)
-
-    const [updated] = await runCypher<{
-      name: string | null; type: string | null; category: string | null; sourceRefs: string[] | null;
-      lat: number | null; lng: number | null;
-      activeFrom: string | null; activeTo: string | null;
-    }>(env, `
-      MATCH (s:Station {slug: $slug})
-      RETURN coalesce(s.canonicalName, s.title) AS name,
-             s.type        AS type,
-             s.category    AS category,
-             s.sourceRefs  AS sourceRefs,
-             s.lat         AS lat,
-             s.lng         AS lng,
-             s.activeFrom  AS activeFrom,
-             s.activeTo    AS activeTo
-    `, { slug }, 'Read')
-
-    if (!updated) return json({ error: 'Station not found' }, 404)
-    return json({ ok: true, ...updated })
-  } catch (e) {
-    return json({ error: (e as Error).message }, 502)
-  }
+  return onEntity(env, 'station', slug, async (station) => {
+    const out = await saveProps(env.WORKING, station, seenEtag(request), actorOf(guard), props)
+    if ('error' in out) return out
+    const set = out.copy.ops.find(o => o.op === 'set-props')
+    const saved = set?.op === 'set-props' ? set.props : {}
+    const value = (prop: string) => prop in saved ? saved[prop].to : station.props[prop] ?? null
+    return {
+      etag: out.etag,
+      name: value('canonicalName') ?? station.props.title ?? null, type: value('type'), category: value('category'),
+      sourceRefs: value('sourceRefs') ?? [], lat: value('lat'), lng: value('lng'),
+      activeFrom: value('activeFrom'), activeTo: value('activeTo'),
+    }
+  })
 }
 
 const MAX_SOURCE_REFS = 50

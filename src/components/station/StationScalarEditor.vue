@@ -2,6 +2,7 @@
   <section class="edit-section">
     <h2 class="edit-section-heading">{{ createMode ? 'Ny stasjon' : 'Stasjon' }}</h2>
 
+    <ChangeMarks at="field" target="canonicalName" />
     <div class="edit-row">
       <label class="edit-label" for="edit-station-name">Navn</label>
       <input id="edit-station-name" v-model="draft.name" class="edit-input" type="text" />
@@ -33,6 +34,7 @@
       </div>
     </div>
 
+    <ChangeMarks at="field" target="category" />
     <div class="edit-row">
       <label class="edit-label" for="edit-station-category">Kategori</label>
       <div class="category-stack">
@@ -46,14 +48,17 @@
         </span>
       </div>
     </div>
+    <ChangeMarks at="field" target="type" />
     <div class="edit-row">
       <label class="edit-label" for="edit-station-type">Funksjon</label>
       <input id="edit-station-type" v-model="draft.type" class="edit-input" type="text" placeholder="f.eks. flyplass, radiostasjon, forskning og utvikling" />
     </div>
+    <ChangeMarks at="field" target="lat" />
     <div class="edit-row">
       <label class="edit-label" for="edit-station-lat">Breddegrad</label>
       <input id="edit-station-lat" v-model="draft.lat" class="edit-input edit-input-coord" type="text" inputmode="decimal" placeholder="59.913" />
     </div>
+    <ChangeMarks at="field" target="lng" />
     <div class="edit-row">
       <label class="edit-label" for="edit-station-lng">Lengdegrad</label>
       <input id="edit-station-lng" v-model="draft.lng" class="edit-input edit-input-coord" type="text" inputmode="decimal" placeholder="10.752" />
@@ -62,14 +67,17 @@
       <span class="edit-label">Kart</span>
       <LocationMap :lat="pickerLat" :lng="pickerLng" @pick="onPick" />
     </div>
+    <ChangeMarks at="field" target="activeFrom" />
     <div class="edit-row">
       <label class="edit-label" for="edit-station-activeFrom">Aktiv fra</label>
       <input id="edit-station-activeFrom" v-model="draft.activeFrom" class="edit-input edit-input-date" type="text" placeholder="YYYY-MM-DD" />
     </div>
+    <ChangeMarks at="field" target="activeTo" />
     <div class="edit-row">
       <label class="edit-label" for="edit-station-activeTo">Aktiv til</label>
       <input id="edit-station-activeTo" v-model="draft.activeTo" class="edit-input edit-input-date" type="text" placeholder="YYYY-MM-DD" />
     </div>
+    <ChangeMarks at="field" target="sourceRefs" />
     <div class="edit-row edit-row--top">
       <span class="edit-label">Kilder</span>
       <SourceRefsEditor v-model="draft.sourceRefs" />
@@ -97,6 +105,7 @@
 import { ref, computed, watch } from 'vue'
 import SourceRefsEditor from '@/components/SourceRefsEditor.vue'
 import LocationMap from '@/components/location/LocationMap.vue'
+import ChangeMarks from '@/components/ChangeMarks.vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import { useSaveSection, throwingSave } from '@/composables/useSaveRegistry.ts'
 import { readQuery } from '@/composables/useNeo4j.ts'
@@ -125,6 +134,7 @@ const props = defineProps<{
   slug:        string
   saved:       StationNode
   createMode?: boolean
+  send?:       typeof authFetch
 }>()
 
 const emit = defineEmits<{
@@ -311,7 +321,7 @@ async function save() {
     if (f.activeTo   !== b.activeTo)   body.activeTo   = f.activeTo.trim()   || null
     if (!Object.keys(body).length) { saving.value = false; return }
 
-    const res = await authFetch(`/api/admin/station/${encodeURIComponent(props.slug)}`, {
+    const res = await (props.send ?? authFetch)(`/api/admin/station/${encodeURIComponent(props.slug)}`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify(body),
