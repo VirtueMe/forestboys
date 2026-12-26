@@ -48,7 +48,6 @@
           <!-- eslint-disable vue/no-v-html -->
           <div
             class="portable-text"
-            @click.capture="handleInternalLinks"
             v-html="descriptionHtml"
           ></div>
           <!-- eslint-enable vue/no-v-html -->
@@ -326,14 +325,6 @@ function nextImage() {
   const len = displayGallery.value.length
   if (!len) return
   currentImageIndex.value = (currentImageIndex.value + 1) % len
-}
-
-function handleInternalLinks(e: MouseEvent) {
-  const link = (e.target as HTMLElement).closest('a.internal-link')
-  if (link) {
-    e.preventDefault()
-    void router.push(link.getAttribute('href') ?? '/')
-  }
 }
 
 onMounted(async () => {

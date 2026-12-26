@@ -45,7 +45,6 @@
         <!-- eslint-disable vue/no-v-html -->
         <div
           class="portable-text"
-          @click.capture="handleInternalLinks"
           v-html="blocksToHtml(event.description)"
         ></div>
         <!-- eslint-enable vue/no-v-html -->
@@ -148,7 +147,7 @@
 import EventCrewList from './event/EventCrewList.vue'
 import SourceRow from './SourceRow.vue'
 import { ref, computed, watch } from 'vue'
-import { useRouter, RouterLink } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import { blocksToHtml } from '../utils/portableText.ts'
 import { stationHeading as stationHeadingFor } from '../utils/stationHeading.ts'
 import type { IdbEventDetail } from '../types/idb.ts'
@@ -285,7 +284,6 @@ function formatDate(iso: string): string {
 }
 
 // ── Gallery carousel ───────────────────────────────────────────
-const router = useRouter()
 const currentImageIndex = ref(0)
 watch(() => props.event.slug, () => { currentImageIndex.value = 0 })
 
@@ -305,14 +303,6 @@ function nextImage() {
   const len = props.event.gallery?.length ?? 0
   if (!len) return
   currentImageIndex.value = (currentImageIndex.value + 1) % len
-}
-
-function handleInternalLinks(e: MouseEvent) {
-  const link = (e.target as HTMLElement).closest('a.internal-link')
-  if (link) {
-    e.preventDefault()
-    void router.push(link.getAttribute('href') ?? '/')
-  }
 }
 </script>
 
