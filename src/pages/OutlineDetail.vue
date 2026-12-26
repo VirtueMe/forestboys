@@ -11,6 +11,7 @@
       <div class="page-header">
         <RouterLink to="/registre" class="back-link">&#x2039; Tilbake</RouterLink>
         <h1 class="item-title">{{ item.canonicalName }}</h1>
+        <EntityStateMarker kind="outline" />
       </div>
 
       <FailedParts v-if="failedParts.length" :parts="failedParts" @retry="retry" />
@@ -111,6 +112,7 @@
 </template>
 
 <script setup lang="ts">
+import EntityStateMarker from '../components/EntityStateMarker.vue'
 import { ref, computed, onMounted, watch, inject } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { aliasRedirect } from '../utils/aliasRedirect.ts'

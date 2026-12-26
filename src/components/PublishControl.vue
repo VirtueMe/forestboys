@@ -1,8 +1,5 @@
 <template>
   <div v-if="state" class="publish" data-testid="publish-control">
-    <span class="state-badge" :class="`is-${state}`" data-testid="state-badge">
-      {{ state === 'draft' ? 'Utkast' : 'Publisert' }}
-    </span>
     <button
       v-if="!(state === 'draft' && elsewhere)"
       type="button"
@@ -41,12 +38,14 @@
 
 <script setup lang="ts">
 /**
- * The state badge and the Publish / Unpublish button of an entity (#373, state model #372).
+ * The Publish / Unpublish button of an entity (#373, state model #372). The state itself shows under the page's title
+ * (EntityStateMarker, #522), which reads what is read here.
  * The state is read through the named query `admin.entityState` (editor only) and written by
  * `PUT /api/admin/<kind>/<slug>/state`. Unpublishing asks first and says how many published pages
  * link here, because a visitor stops seeing those links. Renders nothing until the state is known.
  */
-import { inject, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
+import { entityStates, stateKey } from '@/composables/entityStates.ts'
 import { PublishElsewhereKey } from '@/composables/publishElsewhere.ts'
 import AppModal from '@/components/AppModal.vue'
 import { readQuery } from '@/composables/useNeo4j.ts'
@@ -56,7 +55,8 @@ import type { EntityState as State } from '@/types/idb.ts'
 const props = defineProps<{ kind: string; slug: string }>()
 const elsewhere = inject(PublishElsewhereKey, ref(false))
 
-const state      = ref<State | null>(null)
+const key        = computed(() => stateKey(props.kind, props.slug))
+const state      = computed(() => entityStates.get(key.value) ?? null)
 const busy       = ref(false)
 const confirming = ref(false)
 const linked     = ref(0)
@@ -67,11 +67,12 @@ let loadId = 0
 
 async function load() {
   const mine = ++loadId
-  state.value = null
+  const at = key.value
+  entityStates.delete(at)
   if (!props.slug || props.slug === 'new') return
   try {
     const rows = await readQuery<{ state: State }>('admin.entityState', { kind: props.kind, slug: props.slug })
-    if (mine === loadId) state.value = rows[0]?.state ?? null
+    if (mine === loadId && rows[0]) entityStates.set(at, rows[0].state)
   } catch (err) {
     console.error('[PublishControl]', err)
   }
@@ -91,6 +92,7 @@ async function onClick() {
 }
 
 async function set(next: State) {
+  const at = key.value
   busy.value  = true
   error.value = ''
   try {
@@ -104,7 +106,7 @@ async function set(next: State) {
       if (res.status === 409 && body.error) { error.value = body.error; return }
       throw new Error(`HTTP ${res.status}`)
     }
-    state.value = next
+    entityStates.set(at, next)
     confirming.value = false
   } catch (err) {
     console.error('[PublishControl]', err)
@@ -121,22 +123,6 @@ async function set(next: State) {
   align-items: center;
   gap: var(--space-sm);
   margin-left: auto;
-}
-
-.state-badge {
-  padding: 2px var(--space-sm);
-  font-family: var(--font-sans);
-  font-size: var(--size-caps);
-  font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-}
-.state-badge.is-draft {
-  color: var(--faded-red);
-  border-color: var(--faded-red);
 }
 
 .publish-btn {

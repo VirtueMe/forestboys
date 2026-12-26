@@ -3,6 +3,7 @@
     <div class="panel-header">
       <p v-if="displayDate" class="event-date">{{ formatDate(displayDate) }}</p>
       <h1 class="event-title">{{ displayName }}</h1>
+      <EntityStateMarker v-if="isAdmin" kind="event" :slug="event.slug" />
       <p v-if="meta" class="event-meta">{{ meta }}</p>
     </div>
 
@@ -153,6 +154,7 @@ import { stationHeading as stationHeadingFor } from '../utils/stationHeading.ts'
 import type { IdbEventDetail } from '../types/idb.ts'
 import AdminViewTabs, { type AdminViewMode } from './AdminViewTabs.vue'
 import BundleReviewPanel from './BundleReviewPanel.vue'
+import EntityStateMarker from './EntityStateMarker.vue'
 import EventEditPane from './event/EventEditPane.vue'
 import type { EventRelationsData } from './event/EventRelations.vue'
 import { useAuth } from '../composables/useAuth.ts'

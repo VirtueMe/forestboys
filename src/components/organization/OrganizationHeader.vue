@@ -6,6 +6,7 @@
       <h1 class="org-name">{{ name }}</h1>
       <span v-if="abbreviation && abbreviation !== name" class="abbr-badge">{{ abbreviation }}</span>
     </div>
+    <slot name="state" />
     <p v-if="formalName" class="org-meta">{{ formalName }}</p>
     <p v-if="foundedDate || dissolvedDate || country" class="org-period">
       <span v-if="foundedDate || dissolvedDate">

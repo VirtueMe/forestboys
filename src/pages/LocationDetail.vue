@@ -12,7 +12,9 @@
         :slug="isCreate ? undefined : locationSlug"
         :lat="displayLat"
         :lng="displayLng"
-      />
+      >
+        <template #state><EntityStateMarker kind="location" /></template>
+      </LocationHeader>
 
       <AdminViewTabs v-model="mode" kind="location" :proposal-count="bundlesPanel.openBundles.value.length" />
 
@@ -60,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+import EntityStateMarker from '../components/EntityStateMarker.vue'
 import { computed, ref, useTemplateRef, inject, watch } from 'vue'
 import { useLocationData, type LocationNode } from '../composables/useLocationData.ts'
 import { LocationDataKey } from '../composables/proposalDataInjection.ts'

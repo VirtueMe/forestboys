@@ -2,6 +2,7 @@
   <div class="page-header">
     <RouterLink to="/registre" class="back-link">&#x2039; Tilbake</RouterLink>
     <h1 class="item-title">{{ name }}</h1>
+    <slot name="state" />
     <p class="item-meta">
       <span class="type-pill">Sted</span>
       <span v-if="coords" class="coords">{{ coords }}</span>

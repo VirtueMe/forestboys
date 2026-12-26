@@ -15,7 +15,9 @@
         :dissolved-date="displayDissolvedDate"
         :country="displayCountry"
         :parents="parents"
-      />
+      >
+        <template #state><EntityStateMarker kind="unit" /></template>
+      </UnitHeader>
 
       <AdminViewTabs :key="published" v-model="mode" kind="unit" :proposal-count="bundlesPanel.openBundles.value.length" />
       <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
@@ -65,6 +67,7 @@
 </template>
 
 <script setup lang="ts">
+import EntityStateMarker from '../components/EntityStateMarker.vue'
 import { computed, ref, useTemplateRef, inject, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUnitData, type UnitNode } from '../composables/useUnitData.ts'

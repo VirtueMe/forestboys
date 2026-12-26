@@ -2,6 +2,7 @@
   <div class="page-header">
     <RouterLink to="/registre" class="back-link">&#x2039; Tilbake</RouterLink>
     <h1 class="item-name">{{ name }}</h1>
+    <slot name="state" />
     <p v-if="meta" class="item-meta">{{ meta }}</p>
   </div>
 </template>
