@@ -12,11 +12,9 @@ const unit         = await import('./unit/[slug]/index.ts')
 const organization = await import('./organization/[slug]/index.ts')
 const orgSec       = await import('./organization/[slug]/sections.ts')
 const station      = await import('./station/[slug]/index.ts')
-const stationSec   = await import('./station/[slug]/sections.ts')
 const transport    = await import('./transport/[slug]/index.ts')
 const transportSec = await import('./transport/[slug]/sections.ts')
 const location     = await import('./location/[slug]/index.ts')
-const locationSec  = await import('./location/[slug]/sections.ts')
 const equipment    = await import('./equipment/[slug]/index.ts')
 const equipmentSec = await import('./equipment/[slug]/sections.ts')
 const outline      = await import('./outline/[slug]/index.ts')
@@ -63,9 +61,11 @@ const KINDS: Kind[] = [
   // A unit's editors save to the working copy (#583): unit/unit-editor.neo4j.test.ts. Only its create writes the graph.
   { name: 'unit',         label: 'Unit',          create: unit.onRequestPost,         createBody: slug => ({ slug, canonicalName: 'A' }), patch: null,                        patchBody: {},                          patchedName: '',              sections: null },
   { name: 'organization', label: 'Organization',  create: organization.onRequestPost, createBody: slug => ({ slug, name: 'A' }),          patch: organization.onRequestPatch, patchBody: { name: 'B', country: 'NO' },  patchedName: 'country',       sections: orgSec.onRequestPatch },
-  { name: 'station',      label: 'Station',       create: station.onRequestPost,      createBody: slug => ({ slug, canonicalName: 'A' }), patch: station.onRequestPatch,      patchBody: { name: 'B', type: 'safehouse' }, patchedName: 'type',    sections: stationSec.onRequestPatch },
+  // A station's editors save to the working copy (#585): place-editors.neo4j.test.ts. Only its create writes the graph.
+  { name: 'station',      label: 'Station',       create: station.onRequestPost,      createBody: slug => ({ slug, canonicalName: 'A' }), patch: null,                        patchBody: {},                          patchedName: '',              sections: null },
   { name: 'transport',    label: 'Transport',     create: transport.onRequestPost,    createBody: slug => ({ slug, canonicalName: 'A' }), patch: transport.onRequestPatch,    patchBody: { name: 'B', unit: 'x' },      patchedName: 'unit',          sections: transportSec.onRequestPatch },
-  { name: 'location',     label: 'Location',      create: location.onRequestPost,     createBody: slug => ({ slug, canonicalName: 'A' }), patch: location.onRequestPatch,     patchBody: { name: 'B', lat: 60 },        patchedName: 'lat',           sections: locationSec.onRequestPatch },
+  // A location's editors save to the working copy (#585): place-editors.neo4j.test.ts. Only its create writes the graph.
+  { name: 'location',     label: 'Location',      create: location.onRequestPost,     createBody: slug => ({ slug, canonicalName: 'A' }), patch: null,                        patchBody: {},                          patchedName: '',              sections: null },
   { name: 'equipment',    label: 'EquipmentType', create: equipment.onRequestPost,    createBody: slug => ({ slug, canonicalName: 'A' }), patch: equipment.onRequestPatch,    patchBody: { canonicalName: 'B', type: 'radio' }, patchedName: 'type', sections: equipmentSec.onRequestPatch },
   { name: 'outline',      label: 'Outline',       create: outline.onRequestPost,      createBody: slug => ({ slug, canonicalName: 'A' }), patch: null,                        patchBody: {},                          patchedName: '',              sections: outlineSec.onRequestPatch },
 ]

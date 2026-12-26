@@ -66,6 +66,17 @@ describe.skipIf(!ENABLED)('the working copies a sync drops', () => {
     expect((await touched({ removed: [{ label: 'Person', ids: [`${P}sb`] }] }, false)).slugs).toEqual([`${P}b`, `${P}u`])
   })
 
+  it('drops the copy of a place written to, and of one that loses someone stationed there', async () => {
+    await run(`MATCH (b:Person {slug: $p + 'b'})
+               CREATE (b)-[:STATIONED_AT]->(:Location {slug: $p + 'l', id: $p + 'l', sanityId: $p + 'sl'}),
+                      (:Station {slug: $p + 's', id: $p + 's', sanityId: $p + 'ss'})`)
+    held.add(workingKey('location', `${P}l`))
+    held.add(workingKey('station', `${P}s`))
+    expect((await touched({ stations: [`${P}ss`] }, false)).slugs).toEqual([`${P}s`])
+    expect((await touched({ locations: [`${P}sl`] }, false)).slugs).toEqual([`${P}l`])
+    expect((await touched({ removed: [{ label: 'Person', ids: [`${P}sb`] }] }, false)).slugs).toEqual([`${P}b`, `${P}l`])
+  })
+
   it('a run that changes nobody does not ask the store', async () => {
     const listKeys = vi.fn(store.listKeys)
     expect((await touchedCopies(driver, { people: [], removed: [{ label: 'Unit', ids: [] }] }, true, () => ({ ...store, listKeys }))).slugs).toEqual([])

@@ -21,7 +21,7 @@ interface ProposalSidecar {
 }
 
 export function useProposalStationData(bundleId: string, entityId: string) {
-  const live   = useStationData()
+  const live   = useStationData({ working: false })
   const bundle = useProposalBundle(bundleId)
 
   const _proposal = ref<ProposalSidecar>({

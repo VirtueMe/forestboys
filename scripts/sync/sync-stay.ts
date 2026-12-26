@@ -15,7 +15,7 @@ import { connectNeo4j } from '../lib/person-sync.ts'
 import { tombstonedIds } from '../lib/tombstones.ts'
 import {
   STAY_KINDS, backupQuery, createQuery, fetchSanityPersonIds, fetchSanityStayPlaces, peopleQuery, placesQuery, planStays,
-  removeQuery, staysQuery, type GraphStays,
+  removeQuery, staysQuery, type GraphStays, type StayPlan,
 } from '../lib/stay-sync.ts'
 import { touchedCopies } from '../lib/working-copy-sync.ts'
 loadEnv()
@@ -38,7 +38,7 @@ async function main() {
   try {
     const people = new Set((await read.run(peopleQuery)).records.map(r => r.get('id') as string))
     const dead = await tombstonedIds(driver)
-    const plans = []
+    const plans: ((typeof STAY_KINDS)[number] & { plan: StayPlan })[] = []
     for (const { kind, label, docs } of fetched) {
       const graph: GraphStays = {
         people,
@@ -59,7 +59,12 @@ async function main() {
     mkdirSync(OUT, { recursive: true })
     writeFileSync(resolve(OUT, 'stay-sync-plan.json'), JSON.stringify({ generatedAt: new Date().toISOString(), plans }, null, 2) + '\n')
 
-    const copies = await touchedCopies(driver, { people: plans.flatMap(p => [...p.plan.create, ...p.plan.remove].map(s => s.personId)) }, write)
+    const changed = (label: string) => plans.filter(p => p.label === label).flatMap(p => [...p.plan.create, ...p.plan.remove])
+    const copies = await touchedCopies(driver, {
+      people:    plans.flatMap(p => [...p.plan.create, ...p.plan.remove].map(s => s.personId)),
+      locations: changed('Location').map(s => s.placeId),
+      stations:  changed('Station').map(s => s.placeId),
+    }, write)
 
     if (!write) { console.log('\n(dry run — pass --write to apply)'); return }
     if (!plans.some(p => p.plan.create.length || p.plan.remove.length)) { console.log('\nNothing to write.'); return }

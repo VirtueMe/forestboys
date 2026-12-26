@@ -1,5 +1,5 @@
 /**
- * The relation lists, the stays, the names and the edge notes that write straight to the graph go through the entity facade (#198), against the
+ * The edge notes that write straight to the graph go through the entity facade (#198), against the
  * local Neo4j: the endpoints' real Cypher, only the admin check is stood in for. Opt in with `npm run test:neo4j`. Like the other
  * neo4j tests it refuses anything but localhost and touches only nodes whose slug starts with `zz-test-`; they are removed afterwards.
  */
@@ -7,8 +7,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 'zz-test-user', name: 'Test Editor', role: 'admin' })) }))
-const stationNames = await import('./station/[slug]/names.ts')
-const placeStays   = await import('./location/[slug]/stays.ts')
 const stayNote     = await import('./stay-note/[stayId].ts')
 
 const E = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
@@ -50,11 +48,10 @@ describe.skipIf(!ENABLED)('lists, stays, names and notes write through the entit
   })
   afterAll(cleanup)
 
-  it('stays kept from the place are logged there, and a note from that page is written to the graph', async () => {
-    const res = await call(placeStays.onRequestPatch, { slug: place }, { stays: [{ personSlug: person, role: null }] })
-    expect(res.status).toBe(200)
-    const [id] = res.body.ids as string[]
-    expect((await changes(`Location:${place}`)).pop()).toMatchObject({ summary: ['stays'] })
+  // A page's own save goes to its working copy (#539, #585); without the page's header the note is written at once.
+  it('a note on a stay is written to the graph and logged on the person', async () => {
+    const id = `${P}stay`
+    await q(`MATCH (p:Person {slug: $p}), (l:Location {slug: $l}) CREATE (p)-[:STATIONED_AT {id: $id}]->(l)`, { p: person, l: place, id })
 
     expect((await call(stayNote.onRequestPatch, { stayId: id }, { sections: [{ order: 1, content: '[]' }] })).body).toMatchObject({ ok: true, count: 1 })
     expect(await count(`MATCH (:Person {slug: $p})-[:HAS_STATIONED_NOTE]->(d:Description {stayId: $id}) RETURN count(d) AS n`, { p: person, id })).toBe(1)
@@ -66,12 +63,5 @@ describe.skipIf(!ENABLED)('lists, stays, names and notes write through the entit
     // Cleared again, the note goes.
     expect((await call(stayNote.onRequestPatch, { stayId: id }, { sections: [] })).body).toMatchObject({ ok: true, count: 0 })
     expect(await count(`MATCH (d:Description {stayId: $id}) RETURN count(d) AS n`, { id })).toBe(0)
-  })
-
-  it('station names: replaced and logged on the station', async () => {
-    const res = await call(stationNames.onRequestPatch, { slug: station }, { names: [{ value: 'Old name', type: 'former' }] })
-    expect(res.status).toBe(200)
-    expect(await count(`MATCH (:Station {slug: $s})-[:HAS_NAME]->(n:Name) RETURN count(n) AS n`, { s: station })).toBe(1)
-    expect((await changes(`Station:${station}`)).pop()).toMatchObject({ action: 'edited', summary: ['names'] })
   })
 })

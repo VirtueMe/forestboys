@@ -25,7 +25,8 @@ import { contentSha, stableSha } from '~/_lib/stable-sha.ts'
 import { isEntityStateKind } from '../../../../src/utils/entityState.ts'
 import { originStamp, sourceIndexKey, type BundleOriginFields, type DerivedFrom } from '~/_lib/bundle-origin.ts'
 import { bundleCounts } from '../../../../src/utils/bundleStatus.ts'
-import type { SetNoteOp } from '~/_lib/bundle-validate.ts'
+import type { SetNamesOp, SetNoteOp } from '~/_lib/bundle-validate.ts'
+import { nameStatements, namesSha, readNames } from '~/_lib/names.ts'
 import type { MissingLink } from '../../../../src/utils/refusalText.ts'
 import { ENTITY_ID_RE, keyProp, nodePattern, parseNodeRef } from '~/_lib/entity-ref.ts'
 import { PAGE_LABELS } from '~/_lib/page-id.ts'
@@ -48,6 +49,7 @@ export type BundleOp =
   | { op: 'set-description'; order: number; expectedSha: string; content: string; citations?: { inline: boolean; sourceId: string }[]; sourcedFromId?: string | null; expectedSourcesSha?: string }
   | { op: 'remove-description'; order: number; expectedSha: string }
   | SetNoteOp
+  | SetNamesOp
   | { op: 'delete-entity' }
   | { op: 'obsolete-outline'; reason: string }
   /** Scalar properties on the payload's entity; `to: null` removes it. `from` is the value the proposal expects to replace. */
@@ -211,6 +213,10 @@ export async function checkWorkingDrift(env: Neo4jEnv, entityId: string, ops: Bu
     if (op.op === 'set-description' && op.expectedSourcesSha !== undefined) {
       const actual = await sourcesSha(await readSources(env, nodePattern('e', kind, 'slug'), { slug }, op.order))
       if (actual !== op.expectedSourcesSha) drifted.push({ prop: `sources ${op.order}`, expected: op.expectedSourcesSha, actual })
+    }
+    if (op.op === 'set-names') {
+      const actual = await namesSha(await readNames(env, slug))
+      if (actual !== op.expectedSha) drifted.push({ prop: 'names', expected: op.expectedSha, actual })
     }
     if (op.op === 'set-note') {
       const actual = await noteSha(await readNote(env, noteOwner(op, kind, slug), op.note, op.target))
@@ -489,6 +495,7 @@ export async function applyEntityOps(
       case 'set-description':
       case 'remove-description':
       case 'set-note':
+      case 'set-names':
       case 'set-kind':
         // Handled below, after the entity and its links are there; set-kind last, as it relabels the entity.
         break
@@ -525,6 +532,10 @@ export async function applyEntityOps(
       txStatements.push(...noteStatements(noteOwner(op, kind, slug), op))
       summary.appliedOps.push(`${op.note} note ${op.target}`)
     }
+    if (op.op === 'set-names') {
+      txStatements.push(...nameStatements(slug, op.names))
+      summary.appliedOps.push(`names on ${entityId}`)
+    }
   }
 
   const setKind = payload.ops.find((o): o is Extract<BundleOp, { op: 'set-kind' }> => o.op === 'set-kind')
@@ -545,6 +556,7 @@ export async function applyEntityOps(
     : o.op === 'add-edge' || o.op === 'remove-edge' ? [`edge:${o.type}`]
     : o.op === 'modify-block' || o.op === 'set-description' || o.op === 'remove-description' ? ['sections']
     : o.op === 'set-note' ? [`note:${NOTE_KINDS[o.note].noteEdge}`]
+    : o.op === 'set-names' ? ['names']
     : o.op === 'set-kind' ? ['kind']
     : o.op === 'obsolete-outline' ? ['archived']
     : []))]

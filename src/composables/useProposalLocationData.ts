@@ -16,7 +16,7 @@ interface ProposalSidecar {
 }
 
 export function useProposalLocationData(bundleId: string, entityId: string) {
-  const live   = useLocationData()
+  const live   = useLocationData({ working: false })
   const bundle = useProposalBundle(bundleId)
 
   const _proposal = ref<ProposalSidecar>({

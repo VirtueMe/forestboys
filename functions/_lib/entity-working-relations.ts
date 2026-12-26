@@ -11,12 +11,15 @@ import { noteSha, readNote } from './working-ops.ts'
 import { KINDS, findEntity, loadCopy, otherEnd, saveOps, selfRef, type Entity, type WorkingFailure } from './entity-working.ts'
 import type { WorkingKind } from '../../src/utils/workingCopy.ts'
 import type { Actor } from './entity-facade.ts'
+import type { RelationList } from '../../src/utils/relationChanges.ts'
 import type { BundleOp, NoteName, SetNoteOp } from './bundle-validate.ts'
 import { contentToIds, referredKeys, toIds } from '../../src/utils/workingRefs.ts'
 
 interface Group {
   /** The kind whose page holds the list. */
   kind:    WorkingKind
+  /** The page's name for the list, where it is not the group's: a place's stays are `stays`, as a person's are. */
+  list?:   RelationList
   /** The link leads to the page, not from it: a unit's members. */
   inbound?: boolean
   /** The editor sets the order of the list, kept as `order` on the link. */
@@ -46,6 +49,8 @@ export const RELATION_GROUPS = {
   rank:        { kind: 'person', type: 'RANK', labels: ['Rank'], fields: [], created: ADMIN_EDGE, changed: {} },
   members:     { kind: 'unit', inbound: true, ordered: true, type: 'MEMBER_OF', labels: ['Person'], fields: ['role', 'startDate', 'endDate'], created: ADMIN_EDGE, changed: {} },
   attendees:   { kind: 'unit', inbound: true, ordered: true, type: 'ATTENDED', labels: ['Person'], fields: ['startDate', 'endDate', 'passed'], created: ADMIN_EDGE, changed: {} },
+  locationStays: { kind: 'location', list: 'stays', inbound: true, type: 'STATIONED_AT', labels: ['Person'], keyed: true, fields: ['role', 'startDate', 'endDate', 'sourceRefs'], created: VERIFIED, changed: VERIFIED },
+  stationStays:  { kind: 'station',  list: 'stays', inbound: true, type: 'STATIONED_AT', labels: ['Person'], keyed: true, fields: ['role', 'startDate', 'endDate', 'sourceRefs'], created: VERIFIED, changed: VERIFIED },
 } satisfies Record<string, Group>
 
 export type GroupName = keyof typeof RELATION_GROUPS
@@ -137,6 +142,30 @@ function edgeOps(group: Group, entity: Entity, live: LiveLink[], links: Link[]):
 
 const opKey = (op: EdgeOp, self: string) => op.edgeId ?? otherEnd(op, self)
 
+/**
+ * The waiting notes on links with an id, after their list has been saved: a note whose link is gone goes with it, and on a
+ * place's page, where a note names its person, it follows a stay to the person it is now of.
+ */
+async function notesFollow(env: Neo4jEnv, group: Group, ops: BundleOp[], links: Link[]): Promise<BundleOp[]> {
+  const kind = group.type === 'STATIONED_AT' ? 'stay' : group.type === 'HELD_RANK' ? 'rank' : null
+  if (!kind) return ops
+  const out: BundleOp[] = []
+  for (const op of ops) {
+    if (op.op !== 'set-note' || op.note !== kind) { out.push(op); continue }
+    const link = links.find(l => l.edgeId === op.target)
+    if (!link) continue
+    if (!op.owner) { out.push(op); continue }
+    const [person] = await runCypher<{ id: string }>(env, `MATCH (p:Person {slug: $slug}) RETURN p.id AS id`, { slug: link.slug }, 'Read')
+    const owner = `Person:${person.id}`
+    if (owner === op.owner) { out.push(op); continue }
+    // Made from the new person's own note of this stay, which publishing checks it against.
+    const live = await readNote(env, link.slug, kind, op.target)
+    const ix = await loadPageIndex(env, referredKeys([], live.map(s => s.content)))
+    out.push({ ...op, owner, expectedSha: await noteSha(live.map(s => ({ ...s, content: contentToIds(s.content, ix) }))) })
+  }
+  return out
+}
+
 /** Save one of the lists. Returns the link ids in the order sent, for the lists that have them. */
 export async function saveRelations(
   env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor, name: GroupName, sent: Link[],
@@ -165,7 +194,8 @@ export async function saveRelations(
       const before = held.get(opKey(op, self))
       return before && before.was !== undefined ? { ...op, was: before.was } : op
     })
-    return { ops: [...copy.ops.filter(o => !((o.op === 'add-edge' || o.op === 'remove-edge') && o.type === group.type)), ...ops] }
+    const rest = copy.ops.filter(o => !((o.op === 'add-edge' || o.op === 'remove-edge') && o.type === group.type))
+    return { ops: [...await notesFollow(env, group, rest, links), ...ops] }
   })
   return 'error' in out ? out : { etag: out.etag, ids }
 }
@@ -177,6 +207,17 @@ export interface NoteSectionSave {
   sourcedFromId?: string | null
 }
 
+/** The slug of the person a stay is of: the one in the place's copy (a new or moved stay), else the graph's. */
+export async function stayOwner(env: Neo4jEnv, bucket: R2Bucket, place: Entity, stayId: string): Promise<string | null> {
+  const { copy } = await loadCopy(bucket, place)
+  const held = copy.ops.find((o): o is EdgeOp => o.op === 'add-edge' && o.edgeId === stayId)
+  const [row] = await runCypher<{ slug: string }>(env, held
+    ? `MATCH (p:Person {id: $key}) RETURN p.slug AS slug`
+    : `MATCH (p:Person)-[:STATIONED_AT {id: $key}]->() RETURN p.slug AS slug`,
+    { key: held ? held.from.slice(held.from.indexOf(':') + 1) : stayId }, 'Read')
+  return row?.slug ?? null
+}
+
 /** Whether there is something to write a note about: the page, or the link, in the graph or in the copy. */
 async function noteTarget(env: Neo4jEnv, bucket: R2Bucket, entity: Entity, note: NoteName, target: string): Promise<boolean> {
   if (note !== 'stay' && note !== 'rank') {
@@ -185,7 +226,8 @@ async function noteTarget(env: Neo4jEnv, bucket: R2Bucket, entity: Entity, note:
     return rows.length > 0
   }
   const { type } = RELATION_GROUPS[note === 'stay' ? 'stays' : 'ranks']
-  const rows = await runCypher(env, `MATCH (:Person {slug: $slug})-[r:\`${type}\` {id: $target}]->() RETURN r.id AS id`, { slug: entity.slug, target }, 'Read')
+  // By the link's id alone: the note may be saved on the page of the place the stay is at.
+  const rows = await runCypher(env, `MATCH (:Person)-[r:\`${type}\` {id: $target}]->() RETURN r.id AS id`, { target }, 'Read')
   if (rows.length) return true
   const { copy } = await loadCopy(bucket, entity)
   return copy.ops.some(o => o.op === 'add-edge' && o.type === type && o.edgeId === target)
@@ -193,7 +235,7 @@ async function noteTarget(env: Neo4jEnv, bucket: R2Bucket, entity: Entity, note:
 
 /**
  * Save the whole note on one relation; an empty list takes it away. `target`: `Label:slug`, or the link's id. A note
- * belongs to a person: on a unit's page, `owner` is whose it is and `target` is the unit.
+ * belongs to a person: on a unit's or a place's page, `owner` is whose it is.
  */
 export async function saveNote(
   env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor,

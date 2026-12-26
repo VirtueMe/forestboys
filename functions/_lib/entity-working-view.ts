@@ -8,6 +8,8 @@ import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { loadPageIndex } from './working-refs.ts'
 import { KINDS, changeKey, entitySections, isStub, loadCopy, otherEnd, selfRef, type Entity } from './entity-working.ts'
 import { readNote } from './working-ops.ts'
+import { readNames } from './names.ts'
+import { STATION_CATEGORY_LABEL, isStationCategory } from '../../src/utils/stationCategory.ts'
 import { RELATION_GROUPS, liveLinks, type GroupName } from './entity-working-relations.ts'
 import type { BundleOp, NoteName } from './bundle-validate.ts'
 import type { Change, LinkChange, NoteChange, RelationList } from '../../src/utils/relationChanges.ts'
@@ -18,12 +20,20 @@ import { referredKeys, toSlugs } from '../../src/utils/workingRefs.ts'
 type EdgeOp = Extract<BundleOp, { op: 'add-edge' | 'remove-edge' }>
 
 const NOTE_LISTS: Partial<Record<string, Partial<Record<NoteName, RelationList>>>> = {
-  person: { membership: 'memberships', attendance: 'attendances', incident: 'incidents', operation: 'operations', stay: 'stays', rank: 'ranks' },
-  unit:   { membership: 'members', attendance: 'attendees' },
+  person:   { membership: 'memberships', attendance: 'attendances', incident: 'incidents', operation: 'operations', stay: 'stays', rank: 'ranks' },
+  unit:     { membership: 'members', attendance: 'attendees' },
+  location: { stay: 'stays' },
+  station:  { stay: 'stays' },
 }
 
 const groupOf = (kind: string, type: string) =>
   (Object.keys(RELATION_GROUPS) as GroupName[]).find(g => RELATION_GROUPS[g].kind === kind && RELATION_GROUPS[g].type === type)!
+
+/** The page's name for a group's list. */
+const listOf = (name: GroupName): RelationList | 'rank' => {
+  const group = RELATION_GROUPS[name]
+  return 'list' in group ? group.list : name as RelationList
+}
 
 interface Target { ref: string; name: string | null; tier: number | null; startDate: string | null; endDate: string | null }
 
@@ -62,6 +72,7 @@ async function withSources(env: Neo4jEnv, sections: Sourced[]) {
 
 const FIELD_LABELS: Record<string, string> = {
   canonicalName: 'Navn', slug: 'Adresse', secretName: 'Dekknavn', birthYear: 'Fødselsår', home: 'Hjemsted', type: 'Type',
+  lat: 'Breddegrad', lng: 'Lengdegrad', category: 'Kategori', sourceRefs: 'Kilder', activeFrom: 'Aktiv fra', activeTo: 'Aktiv til',
   formalName: 'Formelt navn', color: 'Farge', country: 'Land', foundedDate: 'Etablert', dissolvedDate: 'Oppløst',
 }
 const VALUE_LABELS: Record<string, string> = { civilian: 'Sivil', soldier: 'Soldat', true: 'ja', false: 'nei' }
@@ -70,6 +81,14 @@ const asText = (v: unknown): string | null => {
   if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) return null
   const text = Array.isArray(v) ? v.join(', ') : typeof v === 'string' ? v : JSON.stringify(v)
   return VALUE_LABELS[text] ?? text
+}
+/** `<source-id>#page:A163` by the source's title, the place in it kept. */
+async function sourceNames(env: Neo4jEnv, refs: unknown): Promise<string | null> {
+  if (!Array.isArray(refs) || !refs.length) return null
+  const split = (refs as string[]).map(ref => { const i = ref.indexOf('#'); return i < 0 ? [ref, ''] : [ref.slice(0, i), ref.slice(i)] })
+  const rows = await runCypher<{ id: string; title: string | null }>(env,
+    `MATCH (s:Source) WHERE s.id IN $ids RETURN s.id AS id, s.title AS title`, { ids: split.map(([id]) => id) }, 'Read')
+  return split.map(([id, at]) => `${rows.find(r => r.id === id)?.title ?? id}${at}`).join(', ')
 }
 const textOf = (content: string): string => {
   try { return blocksToText(JSON.parse(content)) } catch { return content }
@@ -120,7 +139,7 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) 
     return { key, by: by(copy, key) }
   }
   for (const op of edges) {
-    const list = groupOf(entity.kind, op.type)
+    const list = listOf(groupOf(entity.kind, op.type))
     const other = otherEnd(op, slugSelf)
     const [label, slug] = [other.slice(0, other.indexOf(':')), other.slice(other.indexOf(':') + 1)]
     const target = at.get(other)
@@ -146,7 +165,8 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) 
     } as LinkChange['fields']
     delete (fields as Record<string, unknown>).sourceRef
     const action = op.op === 'remove-edge' ? 'remove' : op.was ? 'change' : 'add'
-    const targetSlug = list === 'stays' ? `${label.toLowerCase()}:${slug}` : slug
+    // A person's stays name a place, whose slug alone could be a location or a station; a place's name a person.
+    const targetSlug = list === 'stays' && label !== 'Person' ? `${label.toLowerCase()}:${slug}` : slug
     const moved = action === 'change' && order !== undefined && order !== op.was?.order
     const place = moved && typeof op.was?.order === 'number' ? `plass ${op.was.order}` : null
     const published = [place, wasText(named(op.was))].filter(Boolean).join(', ') || null
@@ -185,7 +205,19 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) 
     })
   }
   for (const [field, c] of Object.entries(props)) {
-    changes.push({ key: `prop:${field}`, by: by(copy, `prop:${field}`), at: 'field', target: field, action: 'change', label: FIELD_LABELS[field] ?? field, published: asText(c.from) })
+    // A station's category and sources are stored as keys and ids: the editor knows them by their names.
+    const published = field === 'category' && isStationCategory(c.from) ? STATION_CATEGORY_LABEL[c.from]
+      : field === 'sourceRefs' ? await sourceNames(env, c.from) : asText(c.from)
+    const label = entity.kind === 'station' && field === 'type' ? 'Funksjon' : FIELD_LABELS[field] ?? field
+    changes.push({ key: `prop:${field}`, by: by(copy, `prop:${field}`), at: 'field', target: field, action: 'change', label, published })
+  }
+  const renamed = ops.find((o): o is Extract<BundleOp, { op: 'set-names' }> => o.op === 'set-names')
+  if (renamed) {
+    const published = await readNames(env, entity.slug)
+    changes.push({
+      ...stamped(renamed), at: 'names', action: 'change', label: 'Andre navn',
+      published: published.map(n => n.value).join(', ') || null,
+    })
   }
   for (const op of ops) {
     if (op.op !== 'set-description' && op.op !== 'remove-description') continue
@@ -217,7 +249,7 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) 
     }
     const place = (v: unknown) => typeof v === 'number' ? v : 999
     const text = (v: unknown) => typeof v === 'string' ? v : '\uffff'
-    order[name as RelationList] = [...rows]
+    order[listOf(name) as RelationList] = [...rows]
       .sort(([, a], [, b]) => place(a.order) - place(b.order) || text(a.start).localeCompare(text(b.start)) || text(a.name).localeCompare(text(b.name)))
       .map(([slug]) => slug)
   }
@@ -237,5 +269,6 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) 
     notes,
     knownRank,
     order,
+    names: renamed?.names ?? null,
   }
 }

@@ -1,5 +1,5 @@
 /**
- * Sanity is master until the cutover, so a sync that writes a change to a person or a unit drops its working copy: the
+ * Sanity is master until the cutover, so a sync that writes a change to a person, a unit or a place drops its working copy: the
  * saved, unpublished edits (#541, src/utils/workingCopy.ts). A run asks before it writes which copies it will touch, and
  * drops them after the writes went through; a dry run only lists them.
  *
@@ -23,11 +23,13 @@ export interface CopyStore {
 
 /**
  * The links a copy can hold, per kind (functions/_lib/entity-working-relations.ts): a person's lead from the person, a
- * unit's lead to it.
+ * unit's and a place's lead to it.
  */
 const COPIES: { kind: WorkingKind; label: string; linked: (label: string) => string }[] = [
   { kind: 'person', label: 'Person', linked: label => `MATCH (e:Person)-[:MEMBER_OF|ATTENDED|PARTICIPATED_IN|INVOLVED_IN|STATIONED_AT|HELD_RANK|RANK]->(n:${label})` },
   { kind: 'unit',   label: 'Unit',   linked: label => `MATCH (e:Unit)<-[:MEMBER_OF|ATTENDED]-(n:${label})` },
+  { kind: 'location', label: 'Location', linked: label => `MATCH (e:Location)<-[:STATIONED_AT]-(n:${label})` },
+  { kind: 'station',  label: 'Station',  linked: label => `MATCH (e:Station)<-[:STATIONED_AT]-(n:${label})` },
 ]
 
 export interface Touched {
@@ -35,6 +37,9 @@ export interface Touched {
   people?: string[]
   /** Units (districts) the run writes to, by their Sanity id. */
   units?: string[]
+  /** Places the run writes to, by their Sanity id. */
+  locations?: string[]
+  stations?: string[]
   /** Nodes the run removes: what was linked to them loses the link. */
   removed?: { label: string; ids: string[] }[]
 }
@@ -62,9 +67,11 @@ function failed(what: string, e: unknown): void {
 export async function touchedCopies(
   driver: Driver, touched: Touched, write: boolean, store: () => CopyStore | null = productionStore,
 ): Promise<TouchedCopies> {
-  const written: Record<WorkingKind, string[]> = { person: touched.people ?? [], unit: touched.units ?? [] }
+  const written: Record<WorkingKind, string[]> = {
+    person: touched.people ?? [], unit: touched.units ?? [], location: touched.locations ?? [], station: touched.stations ?? [],
+  }
   const removed = (touched.removed ?? []).filter(r => r.ids.length)
-  if (!written.person.length && !written.unit.length && !removed.length) return NONE
+  if (!Object.values(written).some(ids => ids.length) && !removed.length) return NONE
   try {
     const bucket = store()
     if (!bucket) return NONE

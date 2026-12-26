@@ -97,6 +97,7 @@ function translate(ops: readonly BundleOp[], look: Look): Translated<BundleOp[]>
         return [{ ...op, ...owner, target, sections: op.sections.map(s => ({ ...s, content: content(s.content, look, missing) })) }]
       }
       case 'remove-description':
+      case 'set-names':
       case 'set-props':
       case 'set-kind':        return [op]
       // An editor saves whole sections and never creates or deletes through a working copy.

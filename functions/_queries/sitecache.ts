@@ -36,13 +36,13 @@ export const sitecacheQueries = defineQueries('sitecache', {
   locations: withEvents('(l:Location)', 'l', '<-[:FROM|TO]-', `
       RETURN coalesce(l.sanityId, l.id) AS _id, l.slug AS slug, l.canonicalName AS title,
              coalesce(l.state, 'published') AS state, l.lat AS lat, l.lng AS lng,
-             [e IN events WHERE e IS NOT NULL] AS events`),
+             [e IN events WHERE e IS NOT NULL] AS events`, [{ kind: 'location', slug: 'slug', name: 'title' }]),
 
   stations: withEvents('(s:Station)', 's', '<-[:FROM_STATION|TO_STATION]-', `
       RETURN coalesce(s.sanityId, s.id) AS _id, s.slug AS slug, s.canonicalName AS title,
              coalesce(s.state, 'published') AS state, s.type AS type, s.lat AS lat, s.lng AS lng,
              [(s)-[:HAS_NAME]->(n:Name) | n.value] AS names,
-             [e IN events WHERE e IS NOT NULL] AS events`),
+             [e IN events WHERE e IS NOT NULL] AS events`, [{ kind: 'station', slug: 'slug', name: 'title' }]),
 
   people: withEvents('(p:Person)', 'p', '-[:INVOLVED_IN|PARTICIPATED_IN]->', `
       RETURN coalesce(p.sanityId, p.id) AS _id, p.slug AS slug, p.canonicalName AS name,

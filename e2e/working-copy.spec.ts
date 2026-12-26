@@ -229,3 +229,56 @@ test.describe('a unit with a working copy', () => {
     expect(calls).toEqual([['PATCH', api, null, unit.slug], ['POST', `${api}/publish`, 'e2', unit.slug]])
   })
 })
+
+// And a station's (#585): the scalar fields and the other names, which are saved as one list.
+test.describe('a station with a working copy', () => {
+  const station = PAGES.find(p => p.kind === 'station')!
+  const api = `/api/admin/station/${station.slug}`
+
+  test('a save and a publish carry the version, and the changes are marked', async ({ page }) => {
+    const calls: [string, string, string | null, string | null][] = []
+    let funksjon: string | null = null
+    await replayPage(page, station, { as: 'admin' })
+    await page.route(new RegExp(`${api}(/working|/publish|/names)?$`), async route => {
+      const request = route.request()
+      const path = new URL(request.url()).pathname
+      const method = request.method()
+      if (method === 'GET' && path === `${api}/working`) {
+        const pending = funksjon !== null
+        return route.fulfill({ json: {
+          etag: pending ? 'e2' : null, pending, editors: pending ? [EDITOR] : [], stamps: {}, sections: null, notes: [], links: [], knownRank: null,
+          props: pending ? { type: { from: null, to: funksjon } } : {},
+          names: pending ? [{ id: 'n1', value: 'STS 0', type: 'alias', from: null, fromAbout: false, to: null, toAbout: false, sourceRefs: [] }] : null,
+          changes: pending ? [
+            { key: 'prop:type', at: 'field', target: 'type', action: 'change', label: 'Funksjon', published: null, by: EDITOR },
+            { key: 'set-names', at: 'names', action: 'change', label: 'Andre navn', published: null, by: EDITOR },
+          ] : [],
+        } })
+      }
+      if (method === 'GET') return route.fallback()
+      calls.push([method, path, request.headers()['x-working-etag'] ?? null, request.headers()['x-working-station'] ?? null])
+      if (method === 'PATCH') {
+        funksjon = (request.postDataJSON() as { type: string }).type
+        return route.fulfill({ json: { ok: true, etag: 'e2', type: funksjon } })
+      }
+      funksjon = null
+      return route.fulfill({ json: { ok: true, etag: 'e3', slug: station.slug } })
+    })
+    await page.goto(station.path)
+    await page.getByRole('button', { name: 'Rediger', exact: true }).click()
+
+    await page.locator('#edit-station-type').fill('radiostasjon')
+    await saveAll(page).click()
+    await expect(bar(page)).toContainText('Kari Redaktør')
+
+    await page.reload()
+    await page.getByRole('button', { name: 'Rediger', exact: true }).click()
+    await expect(page.locator('#edit-station-type')).toHaveValue('radiostasjon')
+    await expect(page.getByLabel('Navn 1', { exact: true })).toHaveValue('STS 0')
+    await expect(page.getByTestId('change-mark')).toHaveCount(2)
+
+    await bar(page).getByTestId('publish-changes-btn').click()
+    await expect(bar(page)).toHaveCount(0)
+    expect(calls).toEqual([['PATCH', api, null, station.slug], ['POST', `${api}/publish`, 'e2', station.slug]])
+  })
+})

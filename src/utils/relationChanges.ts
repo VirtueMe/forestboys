@@ -37,7 +37,7 @@ export interface Change {
   /** What undoing it sends back. */
   key:       string
   /** Where on the page it is marked. */
-  at:        'field' | 'description' | 'rank' | RelationList
+  at:        'field' | 'description' | 'rank' | 'names' | RelationList
   /** The field's name, or the row: the link's id where the list has them, else the target's slug. */
   target?:   string
   action:    'add' | 'change' | 'remove'

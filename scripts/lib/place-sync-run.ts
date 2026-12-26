@@ -103,7 +103,12 @@ export async function runPlaceSync(kind: PlaceKind, argv: readonly string[]): Pr
       removed: deleted.map(g => g.slug),
     }, null, 2) + '\n')
 
-    const copies = await touchedCopies(driver, { removed: [{ label: kind.label, ids: [...gone] }] }, write)
+    // A row with a stamp alone changes nothing an editor has saved against.
+    const written = [
+      ...plan.rows.filter(r => Object.keys(r.props).length).map(r => r.id),
+      ...plan.galleries.map(g => g.id), ...plan.renames.map(r => r.id),
+    ]
+    const copies = await touchedCopies(driver, { [`${kind.key}s`]: written, removed: [{ label: kind.label, ids: [...gone] }] }, write)
 
     if (!write) { console.log('\n(dry run — pass --write to apply)'); return }
     if (errors.length) { console.error('\nRefusing to write: there are errors.'); process.exitCode = 1; return }

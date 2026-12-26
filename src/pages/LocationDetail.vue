@@ -1,5 +1,6 @@
 <template>
   <DetailPage
+    ref="detail"
     :load="loadLocation"
     :reset="resetLocation"
     :not-found="!location"
@@ -16,7 +17,8 @@
         <template #state><EntityStateMarker kind="location" /></template>
       </LocationHeader>
 
-      <AdminViewTabs v-model="mode" kind="location" :proposal-count="bundlesPanel.openBundles.value.length" />
+      <AdminViewTabs :key="published" v-model="mode" kind="location" :proposal-count="bundlesPanel.openBundles.value.length" />
+      <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
 
       <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
         <BundleReviewPanel
@@ -40,6 +42,8 @@
         :stay-targets="stayTargets"
         :create-mode="isCreate"
         :pending-description="pendingDescription"
+        :send="working.send"
+        :pending-slug="working.state.newSlug"
         @saved-scalar="onScalarSaved"
         @saved-sections="onSectionsSaved"
         @created="onCreated"
@@ -63,9 +67,13 @@
 
 <script setup lang="ts">
 import EntityStateMarker from '../components/EntityStateMarker.vue'
-import { computed, ref, useTemplateRef, inject, watch } from 'vue'
+import { computed, ref, useTemplateRef, inject, provide, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { provideChangeMarks } from '../composables/useChangeMarks.ts'
+import { PublishElsewhereKey } from '../composables/publishElsewhere.ts'
+import WorkingCopyBar from '../components/WorkingCopyBar.vue'
 import { useLocationData, type LocationNode } from '../composables/useLocationData.ts'
-import { LocationDataKey } from '../composables/proposalDataInjection.ts'
+import { LocationDataKey, ProposalPreviewKey } from '../composables/proposalDataInjection.ts'
 import { useDetailCreateMode } from '../composables/useDetailCreateMode.ts'
 import { useAuth } from '../composables/useAuth.ts'
 import { useEntityBundles } from '../composables/useEntityBundles.ts'
@@ -102,7 +110,33 @@ const {
   location, savedSections,
   events, externalRefs, galleryImages, people,
   loadLocation, resetLocation,
+  working,
 } = inject(LocationDataKey, () => useLocationData(), true)
+
+const route  = useRoute()
+const router = useRouter()
+const isProposalPreview = inject(ProposalPreviewKey, false)
+const detail = useTemplateRef<{ refresh(): Promise<void> }>('detail')
+
+/** Remounts the header after a publish, which may have published a draft. */
+const published = ref(0)
+async function onWorkingDone(slug: string) {
+  published.value++
+  if (slug !== locationSlug.value) await router.replace({ path: `/location/${slug}`, query: route.query, hash: route.hash })
+  else await detail.value?.refresh()
+}
+
+provide(PublishElsewhereKey, computed(() => !isProposalPreview && working.state.pending))
+
+provideChangeMarks({
+  changes: () => isProposalPreview ? [] : working.state.changes,
+  async undo(key) {
+    const refused = await working.undo(key)
+    // Someone else's save refuses the undo: the page then shows theirs.
+    if (!refused || refused.moved) await detail.value?.refresh()
+    return refused?.error ?? null
+  },
+})
 
 // Person picker for the Personer editor — admins only, loaded once.
 const stayTargets = ref<RelationTarget[]>([])

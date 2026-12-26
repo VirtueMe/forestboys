@@ -2,6 +2,7 @@
   <section class="edit-section">
     <h2 class="edit-section-heading">{{ createMode ? 'Nytt sted' : 'Sted' }}</h2>
 
+    <ChangeMarks at="field" target="canonicalName" />
     <div class="edit-row">
       <label class="edit-label" for="edit-location-name">Navn</label>
       <input id="edit-location-name" v-model="draft.name" class="edit-input" type="text" />
@@ -33,10 +34,12 @@
       </div>
     </div>
 
+    <ChangeMarks at="field" target="lat" />
     <div class="edit-row">
       <label class="edit-label" for="edit-location-lat">Breddegrad</label>
       <input id="edit-location-lat" v-model="draft.lat" class="edit-input edit-input-coord" type="text" inputmode="decimal" placeholder="59.913" />
     </div>
+    <ChangeMarks at="field" target="lng" />
     <div class="edit-row">
       <label class="edit-label" for="edit-location-lng">Lengdegrad</label>
       <input id="edit-location-lng" v-model="draft.lng" class="edit-input edit-input-coord" type="text" inputmode="decimal" placeholder="10.752" />
@@ -66,6 +69,7 @@
  * into the same string fields.
  */
 import { ref, computed, watch } from 'vue'
+import ChangeMarks from '@/components/ChangeMarks.vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import { useSaveSection, throwingSave } from '@/composables/useSaveRegistry.ts'
 import { readQuery } from '@/composables/useNeo4j.ts'
@@ -85,6 +89,7 @@ const props = defineProps<{
   slug:        string
   saved:       LocationNode
   createMode?: boolean
+  send?:       typeof authFetch
 }>()
 
 const emit = defineEmits<{
@@ -244,7 +249,7 @@ async function save() {
     if (f.lng  !== b.lng)  body.lng  = lng
     if (!Object.keys(body).length) return
 
-    const res = await authFetch(`/api/admin/location/${encodeURIComponent(props.slug)}`, {
+    const res = await (props.send ?? authFetch)(`/api/admin/location/${encodeURIComponent(props.slug)}`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify(body),

@@ -21,9 +21,12 @@ export type Access = 'public' | 'editor'
 
 export interface WorkingNames {
   /** The kind of page the columns name; people when left out. */
-  kind?: 'unit'
+  kind?: 'unit' | 'location' | 'station'
   slug: string
   name: string
+  /** What the query puts before a page's slug and after its name, where one list holds two kinds (`station:<slug>`). */
+  prefix?: string
+  suffix?: string
   /** The column holding a list in each row: the names are in its items (an entity's events). */
   within?: string
   /** `false` where the row is not the page named, as an event naming its district: it gets the name and no `changed`. */
@@ -45,6 +48,11 @@ export const CREW_NAMES: WorkingNames = { slug: 'personSlug', name: 'personName'
 /** Units, in a list of targets and in a list of their own. */
 export const UNIT_TARGET_NAMES: WorkingNames = { ...TARGET_NAMES, kind: 'unit' }
 export const UNIT_NAMES: WorkingNames = { ...PERSON_NAMES, kind: 'unit' }
+/** The two kinds of place, under `<kind>:<slug>` as a list of both names them. */
+export const PLACE_TARGET_NAMES: WorkingNames[] = [
+  { ...TARGET_NAMES, kind: 'location', prefix: 'location:' },
+  { ...TARGET_NAMES, kind: 'station', prefix: 'station:' },
+]
 /** The district an event row names (#592). */
 export const DISTRICT_NAMES: WorkingNames = { kind: 'unit', slug: 'districtSlug', name: 'district', mark: false }
 

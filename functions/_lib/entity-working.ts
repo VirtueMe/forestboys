@@ -10,6 +10,7 @@ import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { readWorkingCopy, writeWorkingCopy } from './working-copies.ts'
 import { loadPageIndex, publishableOps } from './working-refs.ts'
 import { sourcesSha } from './working-ops.ts'
+import { namesSha, readNames, type CleanName } from './names.ts'
 import { contentSha } from './stable-sha.ts'
 import { checkRename } from './rename-block.ts'
 import { planRename } from './slug-rename.ts'
@@ -29,12 +30,15 @@ const PUBLISH_MS = 2 * 60 * 1000
  * The kinds that have working copies. `claims`: fields whose published change is marked as the editor's own, as a direct
  * save marked it.
  */
-export const KINDS: Record<WorkingKind, { label: 'Person' | 'Unit'; claims: string[] }> = {
-  person: { label: 'Person', claims: ['canonicalName', 'secretName', 'birthYear', 'home', 'type'] },
-  unit:   { label: 'Unit', claims: [] },
+export const KINDS: Record<WorkingKind, { label: 'Person' | 'Unit' | 'Location' | 'Station'; claims: string[] }> = {
+  person:   { label: 'Person', claims: ['canonicalName', 'secretName', 'birthYear', 'home', 'type'] },
+  unit:     { label: 'Unit', claims: [] },
+  location: { label: 'Location', claims: [] },
+  station:  { label: 'Station', claims: [] },
 }
 
 type Scalar = string | number | boolean | null
+type PropValue = Scalar | string[]
 export interface SectionSave {
   order:          number
   content:        string
@@ -111,7 +115,8 @@ export const changeKey = (op: BundleOp, self: string): string => {
   if (op.op === 'set-description' || op.op === 'remove-description') return `section:${op.order}`
   if (op.op === 'add-edge' || op.op === 'remove-edge') return `edge:${op.type}:${op.edgeId ?? otherEnd(op, self)}`
   // A note on the entity's own page is kept by the person who owns it.
-  if (op.op === 'set-note') return `note:${op.note}:${op.owner ?? op.target}`
+  // A stay's and a rank's note is about one link: a person can have several stays at one place.
+  if (op.op === 'set-note') return `note:${op.note}:${op.note === 'stay' || op.note === 'rank' ? op.target : op.owner ?? op.target}`
   return op.op
 }
 
@@ -156,10 +161,14 @@ function entries(ops: readonly BundleOp[], self: string): [string, string][] {
     : [[changeKey(op, self), JSON.stringify(op)]])
 }
 
-const same = (a: unknown, b: unknown) => (a ?? null) === (b ?? null)
+// A list is compared by what it holds, and an empty one is the graph not holding the property.
+const same = (a: unknown, b: unknown) => {
+  const plain = (v: unknown) => JSON.stringify(Array.isArray(v) && !v.length ? null : v ?? null)
+  return plain(a) === plain(b)
+}
 
 /** Save basic fields. One set back to what is published is no change. */
-export function saveProps(bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor, props: Record<string, Scalar>) {
+export function saveProps(bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor, props: Record<string, PropValue>) {
   return saveOps(bucket, entity, etag, actor, (copy) => {
     const held = copy.ops.find((o): o is Extract<BundleOp, { op: 'set-props' }> => o.op === 'set-props')?.props ?? {}
     const merged = { ...held }
@@ -206,6 +215,30 @@ export function saveSections(env: Neo4jEnv, bucket: R2Bucket, entity: Entity, et
     const rest = copy.ops.filter(o => o.op !== 'set-description' && o.op !== 'remove-description')
     return { ops: [...rest, ...toIds(ops, ix).value] }
   })
+}
+
+/** Save a station's other names: the whole list, as the editor holds it. Returns the ids in that order. */
+export async function saveNames(
+  env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor, names: CleanName[],
+): Promise<{ etag: string; ids: string[] } | WorkingFailure> {
+  const live = await readNames(env, entity.slug)
+  let ids: string[] = []
+  const out = await saveOps(bucket, entity, etag, actor, async (copy) => {
+    const held = copy.ops.find((o): o is Extract<BundleOp, { op: 'set-names' }> => o.op === 'set-names')
+    // A name keeps its id when the one sent is this station's own; anything else gets a fresh one.
+    const own = new Set([...live, ...held?.names ?? []].map(n => n.id))
+    const used = new Set<string>()
+    const next = names.map((n) => {
+      const id = n.id && own.has(n.id) && !used.has(n.id) ? n.id : crypto.randomUUID()
+      used.add(id)
+      return { ...n, id }
+    })
+    ids = next.map(n => n.id)
+    const now = await namesSha(live)
+    const rest = copy.ops.filter(o => o !== held)
+    return { ops: await namesSha(next) === now ? rest : [...rest, { op: 'set-names', names: next, expectedSha: held?.expectedSha ?? now }] }
+  })
+  return 'error' in out ? out : { etag: out.etag, ids }
 }
 
 /** Take every change out of the copy. The graph is as it was. */

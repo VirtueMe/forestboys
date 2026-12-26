@@ -17,6 +17,9 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
+import { usePageWorking } from './usePageWorking.ts'
+import type { WorkingView } from './useWorkingCopy.ts'
+import { layRelations } from '@/utils/layRelations.ts'
 import { core, partsOf, PART } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
@@ -103,7 +106,14 @@ function rowToSection(r: SectionRow): Section {
   }
 }
 
-export function useStationData() {
+/** The saved fields, by the name the page has for them. */
+const FIELDS = {
+  name: 'canonicalName', type: 'type', category: 'category', sourceRefs: 'sourceRefs',
+  lat: 'lat', lng: 'lng', activeFrom: 'activeFrom', activeTo: 'activeTo',
+} as const
+
+/** `working: false` leaves the saved, unpublished edits out: a proposal preview shows the published station. */
+export function useStationData(options: { working?: boolean } = {}) {
   const station       = ref<StationNode | null>(null)
   const savedSections = ref<Section[]>([])
   const names         = ref<StationName[]>([])
@@ -112,7 +122,21 @@ export function useStationData() {
   const externalRefs  = ref<StationExternalRef[]>([])
   const galleryImages = ref<SlideImage[]>([])
 
+  /** An editor sees the station as it was last saved (#585). */
+  function lay(view: WorkingView) {
+    if (!station.value) return
+    const saved = Object.fromEntries(Object.entries(FIELDS)
+      .filter(([, prop]) => prop in view.props)
+      .map(([field, prop]) => [field, view.props[prop].to ?? (field === 'sourceRefs' ? [] : null)]))
+    station.value = { ...station.value, ...saved }
+    if (view.sections) savedSections.value = view.sections
+    if (view.names) names.value = view.names.map(n => ({ ...n, id: n.id! }))
+    people.value = layRelations(people.value, 'stays', view.links ?? [], view.notes ?? [])
+  }
+  const { working, begin, reset } = usePageWorking('station', lay, () => !!station.value, options.working !== false)
+
   function resetStation() {
+    reset()
     station.value       = null
     savedSections.value = []
     names.value         = []
@@ -131,6 +155,7 @@ export function useStationData() {
       }
       return []
     }
+    const layCopy = begin(slug)
     // The station query decides whether the page exists; the rest may fail on their own (src/utils/settled.ts, #514).
     const [stationS, sectionS, nameS, peopleS, eventS, refS, galleryS] = await Promise.allSettled([
       readQuery<StationNode>('station.bySlug', { slug }),
@@ -176,11 +201,13 @@ export function useStationData() {
 
     savedSections.value = part(PART.description, sectionS, []).map(rowToSection)
     station.value       = stationRows[0] ?? null
+    await layCopy(failed)
 
     return failed
   }
 
   return {
+    working,
     station,
     savedSections,
     names,
