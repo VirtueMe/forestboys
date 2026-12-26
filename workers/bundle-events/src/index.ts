@@ -11,6 +11,13 @@
  * health check.
  */
 
+// An open stream keeps the object awake, and that is billed by the second, so the object closes each one itself: a tab
+// running old JavaScript has no cap of its own (#245). The same length as STREAM_MAX_MS in
+// src/composables/useEntityBundles.ts.
+const STREAM_MAX_MS = 10 * 60 * 1000
+// Sent just before the close. EventSource reconnects by itself after a few seconds; this makes it wait instead.
+const RECONNECT_MS  = 60 * 60 * 1000
+
 export class BundleEventsDO {
   private subscribers = new Set<ReadableStreamDefaultController<Uint8Array>>()
   private encoder     = new TextEncoder()
@@ -35,13 +42,25 @@ export class BundleEventsDO {
       const subscribers = this.subscribers
       const encoder     = this.encoder
       let self: ReadableStreamDefaultController<Uint8Array>
+      let cap:  ReturnType<typeof setTimeout>
       const stream = new ReadableStream<Uint8Array>({
         start(controller) {
           self = controller
           subscribers.add(controller)
           controller.enqueue(encoder.encode(': connected\n\n'))
+          cap = setTimeout(() => {
+            subscribers.delete(controller)
+            try {
+              controller.enqueue(encoder.encode(`retry: ${RECONNECT_MS}\n\n`))
+              controller.close()
+            } catch { /* already dead: nothing to close */ }
+          }, STREAM_MAX_MS)
         },
-        cancel() { subscribers.delete(self) },   // the client closed: forget it now, not at the next broadcast
+        // the client closed: forget it now, not at the next broadcast
+        cancel() {
+          clearTimeout(cap)
+          subscribers.delete(self)
+        },
       })
       return new Response(stream, {
         headers: {

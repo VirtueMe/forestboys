@@ -89,6 +89,10 @@ deployment. Without the binding ingest and the review pages still work (`broadca
   subscribers in memory and uses no storage, so it makes no difference on a paid plan. Deployed once on 2026-10-08.
 - **What it does:** ingest posts `{kind: 'bundle-created', bundleId}` to the channel of the bundle (an outline's slug, or
   `sanity-<type>`); anything subscribed to `/api/proposals/events?channel=<channel>` receives it as a server-sent event.
+- **Streams are capped:** the object closes each stream after ten minutes, after an SSE `retry:` that makes the
+  browser wait an hour before it reconnects. An open stream keeps the object awake and is billed by the second, and
+  an old tab or installed app has no cap of its own (#245). The page closes its stream after the same ten minutes and
+  opens it again when the tab is shown again.
 - **Who listens:** only `OutlineDetail` (the «Forslag» tab of `/outlines/<slug>`, through `useEntityBundles`), and that tab
   lists the bundles that touch the entity `Outline:<slug>`. The bundle page `/admin/proposals/<bundleId>` and the list do not
   subscribe, and a bundle that does not touch the outline entity (the converted earlier absorptions of #158 touch
