@@ -4,7 +4,7 @@
  * pick one. The relation lists (people, sub-events, places, transport) are #383.
  */
 
-import { PERSON_NAMES, defineQueries, sectionsOf, visible, type QueryDef } from './define.ts'
+import { DISTRICT_NAMES, PERSON_NAMES, defineQueries, sectionsOf, visible, type QueryDef } from './define.ts'
 
 const KINDS = { operation: 'Operation', incident: 'Incident' } as const
 
@@ -101,8 +101,10 @@ export const eventQueries = defineQueries('event', {
              coalesce(e.codeName, e.canonicalName, e.title) AS title,
              e.date AS date,
              org.canonicalName AS organization,
-             dist.canonicalName AS district
+             dist.canonicalName AS district,
+             dist.slug AS districtSlug
       LIMIT 1`,
+    workingNames: DISTRICT_NAMES,
   },
   // An incident happens AT a place (an operation runs FROM → TO).
   incidentAtLocation: {

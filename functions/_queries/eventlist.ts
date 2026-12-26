@@ -1,11 +1,12 @@
 /** The event list of /events (useEventsList): every Incident and Operation with its first photograph. */
 
-import { defineQueries, visible } from './define.ts'
+import { DISTRICT_NAMES, defineQueries, visible } from './define.ts'
 
 export const eventlistQueries = defineQueries('eventlist', {
   all: {
     access: 'public',
     params: {},
+    workingNames: DISTRICT_NAMES,
     cypher: `
       MATCH (e)
       WHERE (e:Incident OR e:Operation) AND ${visible('e')}
@@ -22,6 +23,7 @@ export const eventlistQueries = defineQueries('eventlist', {
              e.date AS date,
              org.canonicalName AS organization,
              dist.canonicalName AS district,
+             dist.slug AS districtSlug,
              firstImg.url AS thumbnailUrl,
              coalesce(e.state, 'published') AS state
       ORDER BY e.date ASC, title ASC`,
