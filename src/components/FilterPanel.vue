@@ -21,9 +21,7 @@
               v-for="org in orgs" :key="org"
               class="chip"
               :class="{ active: activeOrgs.includes(org) }"
-              :style="activeOrgs.includes(org)
-                ? { background: orgColors[org] ?? '#1e3a5f', borderColor: orgColors[org] ?? '#1e3a5f', color: '#fff' }
-                : { borderColor: orgColors[org] ?? '#d4c9b0', color: orgColors[org] ?? '#8a7a60' }"
+              :style="chipStyle(orgColors[org], activeOrgs.includes(org))"
               :title="org"
               @click="toggleOrg(org)"
             >
@@ -56,9 +54,7 @@
               v-for="d in districts" :key="d"
               class="chip"
               :class="{ active: activeDistricts.includes(d) }"
-              :style="activeDistricts.includes(d)
-                ? { background: districtColors[d] ?? '#1e3a5f', borderColor: districtColors[d] ?? '#1e3a5f', color: '#fff' }
-                : { borderColor: districtColors[d] ?? '#d4c9b0', color: districtColors[d] ?? '#8a7a60' }"
+              :style="chipStyle(districtColors[d], activeDistricts.includes(d))"
               :title="d"
               @click="toggleDistrict(d)"
             >
@@ -155,6 +151,7 @@
 <script setup lang="ts">
 import DraftFilter from '@/components/DraftFilter.vue'
 import { useDraftFilter } from '@/composables/useDraftFilter.ts'
+import { textOn } from '@/utils/contrast.ts'
 import { ref, watch } from 'vue'
 
 const props = defineProps<{
@@ -198,6 +195,13 @@ const localSearch = ref(props.searchText)
 
 // Keep local in sync when parent resets
 watch(() => props.searchText, v => { localSearch.value = v })
+
+// The data colour is only ever a border or a fill: no text colour chosen in advance passes on all of them.
+function chipStyle(color: string | undefined, active: boolean) {
+  if (!active) return { borderColor: color ?? '#d4c9b0' }
+  const fill = color ?? '#1e3a5f'
+  return { background: fill, borderColor: fill, color: textOn(fill) }
+}
 
 function commitSearch() {
   emit('update:searchText', localSearch.value)
@@ -323,19 +327,19 @@ function toggleDistrict(d: string) {
 
 /* Chips (desktop) */
 .chip {
+  color: var(--ink-soft);
   font-size: 12px;
   padding: 4px 10px;
   border-radius: 14px;
   border: 1.5px solid;
   background: var(--paper-raised);
   cursor: pointer;
-  transition: background 0.1s, color 0.1s, border-color 0.1s, opacity 0.1s;
+  transition: background 0.1s, color 0.1s, border-color 0.1s;
   white-space: nowrap;
   max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.chip:hover { opacity: 0.75; }
 
 /* Trigger button */
 .select-trigger {

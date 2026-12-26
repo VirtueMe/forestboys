@@ -40,6 +40,9 @@ export function collectTextSamples(page: Page, scope = 'body'): Promise<TextSamp
       return parts.join(' > ') || 'body'
     }
     const alphaOf = (css: string) => {
+      // What color-mix() computes to: `color(srgb r g b / a)`. Taken for opaque, a faint tint would hide what is under it.
+      const tint = /^color\([^)]*\/\s*([\d.]+)(%?)\s*\)$/.exec(css.trim())
+      if (tint) return Number(tint[1]) / (tint[2] ? 100 : 1)
       const m = /^rgba?\(([^)]*)\)$/.exec(css.trim())
       if (!m) return css === 'transparent' ? 0 : 1
       const parts = m[1].split(/[\s,/]+/).filter(Boolean)
