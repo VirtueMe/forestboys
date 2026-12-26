@@ -35,6 +35,14 @@ describe('decorateNames', () => {
     expect(list.map(r => r.name)).toEqual(['Organisasjon', 'Ny enhet'])
   })
 
+  it('names the district of nested events, and marks neither them nor their row (#592)', async () => {
+    vi.mocked(listWorkingCopies).mockResolvedValue([{ ...copy('1', 'Nytt distrikt'), kind: 'unit' }])
+    vi.mocked(runCypher).mockResolvedValue([{ id: '1', slug: 'd', state: 'published' }])
+    const list = [{ slug: 'l', events: [{ district: 'Distrikt', districtSlug: 'd' }, { district: null, districtSlug: null }] }]
+    await decorateNames(env, bucket, list, { kind: 'unit', slug: 'districtSlug', name: 'district', mark: false, within: 'events' })
+    expect(list).toEqual([{ slug: 'l', events: [{ district: 'Nytt distrikt', districtSlug: 'd' }, { district: null, districtSlug: null }] }])
+  })
+
   it('asks the graph nothing when there is no copy, and the store nothing when there is no row', async () => {
     vi.mocked(listWorkingCopies).mockResolvedValue([])
     await decorateNames(env, bucket, rows(), columns)

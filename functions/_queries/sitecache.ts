@@ -5,10 +5,10 @@
  * `_id` is Sanity's id, or the page's own `id` for one made in the app: the app tells rows apart by it (#562).
  */
 
-import { defineQueries, visible, type QueryDef } from './define.ts'
+import { DISTRICT_NAMES, PERSON_NAMES, defineQueries, visible, type QueryDef, type WorkingNames } from './define.ts'
 
 /** The events of node `n` through `edge`, each with its organization and district; a draft one is left out. */
-function withEvents(match: string, node: string, edge: string, ret: string): QueryDef {
+function withEvents(match: string, node: string, edge: string, ret: string, names: WorkingNames[] = []): QueryDef {
   return {
     access: 'public',
     params: {},
@@ -24,9 +24,11 @@ function withEvents(match: string, node: string, edge: string, ret: string): Que
       WITH ${node},
            collect(CASE WHEN i IS NOT NULL THEN
              {_id: coalesce(i.sanityId, i.id), slug: i.slug, title: coalesce(i.title, i.codeName), date: i.date,
-              organization: org.canonicalName, district: dist.canonicalName, state: coalesce(i.state, 'published')}
+              organization: org.canonicalName, district: dist.canonicalName, districtSlug: dist.slug,
+              state: coalesce(i.state, 'published')}
            END) AS events
       ${ret}`,
+    workingNames: [{ ...DISTRICT_NAMES, within: 'events' }, ...names],
   }
 }
 
@@ -42,10 +44,10 @@ export const sitecacheQueries = defineQueries('sitecache', {
              [(s)-[:HAS_NAME]->(n:Name) | n.value] AS names,
              [e IN events WHERE e IS NOT NULL] AS events`),
 
-  people: { workingNames: { slug: 'slug', name: 'name' }, ...withEvents('(p:Person)', 'p', '-[:INVOLVED_IN|PARTICIPATED_IN]->', `
+  people: withEvents('(p:Person)', 'p', '-[:INVOLVED_IN|PARTICIPATED_IN]->', `
       RETURN coalesce(p.sanityId, p.id) AS _id, p.slug AS slug, p.canonicalName AS name,
              coalesce(p.state, 'published') AS state, p.secretName AS secretName, p.home AS home, p.birthYear AS birthYear,
-             [e IN events WHERE e IS NOT NULL] AS events`) },
+             [e IN events WHERE e IS NOT NULL] AS events`, [PERSON_NAMES]),
 
   transport: withEvents('(t:Transport)', 't', '<-[:USED]-', `
       RETURN coalesce(t.sanityId, t.id) AS _id, t.slug AS slug, t.canonicalName AS name,
@@ -64,9 +66,10 @@ export const sitecacheQueries = defineQueries('sitecache', {
       OPTIONAL MATCH (i)-[:IN_DISTRICT]->(dist:Unit)
       WHERE ${visible('dist')}
       RETURN coalesce(i.sanityId, i.id) AS _id, i.slug AS slug, coalesce(i.title, i.codeName) AS title, i.date AS date,
-             org.canonicalName AS organization, dist.canonicalName AS district,
+             org.canonicalName AS organization, dist.canonicalName AS district, dist.slug AS districtSlug,
              coalesce(i.state, 'published') AS state
       ORDER BY i.date`,
+    workingNames: DISTRICT_NAMES,
   },
 
   orgColors: {
@@ -87,8 +90,10 @@ export const sitecacheQueries = defineQueries('sitecache', {
       MATCH (i)-[:ORCHESTRATED_BY]->(o:Organization)
       WHERE d.canonicalName IS NOT NULL AND o.color IS NOT NULL
         AND ${visible('i')} AND ${visible('d')} AND ${visible('o')}
-      WITH d.canonicalName AS district, o.color AS color, count(*) AS n
+      WITH d.canonicalName AS district, d.slug AS districtSlug, o.color AS color, count(*) AS n
       ORDER BY district, n DESC
-      RETURN district, head(collect(color)) AS color`,
+      RETURN district, districtSlug, head(collect(color)) AS color`,
+    // Keyed by name on the page, so it is the same name as the event rows have.
+    workingNames: DISTRICT_NAMES,
   },
 })

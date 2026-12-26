@@ -18,8 +18,9 @@ import type { WorkingNames } from '../_queries/define.ts'
 export async function decorateNames(
   env: Neo4jEnv, bucket: R2Bucket, rows: Record<string, unknown>[], columns: WorkingNames, params: Record<string, unknown> = {},
 ): Promise<void> {
+  const { only, within } = columns
+  if (within) rows = rows.flatMap(row => row[within] as Record<string, unknown>[])
   await fromCopies(env, bucket, rows, columns, params)
-  const { only } = columns
   for (const row of rows) {
     if (!only || row[only.column] === only.value) row[columns.name] ??= row[columns.slug]
   }
@@ -55,7 +56,7 @@ async function fromCopies(
       const year = columns.year ? row[columns.year] ?? page.birthYear : null
       row[columns.name] = year ? `${names.get(page.id)} (${year as number})` : names.get(page.id)
       // A draft has no published version to differ from.
-      if (page.state !== 'draft') row.changed = true
+      if (page.state !== 'draft' && columns.mark !== false) row.changed = true
     }
     const named = (row: Record<string, unknown>) => { const n = row[columns.name]; return typeof n === 'string' ? n : '' }
     if (columns.sort || search) rows.sort((a, b) => named(a).localeCompare(named(b), 'nb'))

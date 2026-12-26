@@ -24,6 +24,10 @@ export interface WorkingNames {
   kind?: 'unit'
   slug: string
   name: string
+  /** The column holding a list in each row: the names are in its items (an entity's events). */
+  within?: string
+  /** `false` where the row is not the page named, as an event naming its district: it gets the name and no `changed`. */
+  mark?: false
   /** In a list of several kinds: the column and value of the rows that are this kind. */
   only?: { column: string; value: string }
   /** A column with the birth year, shown after the name as the query itself shows it. */
@@ -41,6 +45,8 @@ export const CREW_NAMES: WorkingNames = { slug: 'personSlug', name: 'personName'
 /** Units, in a list of targets and in a list of their own. */
 export const UNIT_TARGET_NAMES: WorkingNames = { ...TARGET_NAMES, kind: 'unit' }
 export const UNIT_NAMES: WorkingNames = { ...PERSON_NAMES, kind: 'unit' }
+/** The district an event row names (#592). */
+export const DISTRICT_NAMES: WorkingNames = { kind: 'unit', slug: 'districtSlug', name: 'district', mark: false }
 
 export interface QueryDef {
   access: Access
