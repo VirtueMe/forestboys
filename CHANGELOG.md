@@ -1,5 +1,113 @@
 # Changelog
 
+## [0.25.0](https://github.com/VirtueMe/forestboys/compare/v0.24.0...v0.25.0) (2026-12-26)
+
+
+### Features
+
+* **activity:** admin endpoint for the activity report, with filters and the entity list ([#199](https://github.com/VirtueMe/forestboys/issues/199)) ([a9284bc](https://github.com/VirtueMe/forestboys/commit/a9284bcd8444c59c0eb37c8e9aa01a5d80335363))
+* **activity:** count :Change rows per Norwegian day, kind and action ([#199](https://github.com/VirtueMe/forestboys/issues/199)) ([9d628d9](https://github.com/VirtueMe/forestboys/commit/9d628d9dffd8ef54186d2a84c6cd92216200c98f))
+* **admin:** find people by their working-copy name ([#543](https://github.com/VirtueMe/forestboys/issues/543)) ([954a7ab](https://github.com/VirtueMe/forestboys/commit/954a7abe671fa1892f550d6e6b2a678c07dc5b6b))
+* **admin:** link searched people to an outline ([#556](https://github.com/VirtueMe/forestboys/issues/556)) ([dd46911](https://github.com/VirtueMe/forestboys/commit/dd469113f3244bb0bed01a1bcf6707eb1529409d))
+* **admin:** say that the page cards are edited in Sanity ([#535](https://github.com/VirtueMe/forestboys/issues/535)) ([60d8f3b](https://github.com/VirtueMe/forestboys/commit/60d8f3b09d2dafb50a07401d97f8374ea7e9bf4c))
+* **admin:** search names and description texts ([#555](https://github.com/VirtueMe/forestboys/issues/555)) ([9b4a039](https://github.com/VirtueMe/forestboys/commit/9b4a0390b6e5009655f40cddd83c4a653de12d96))
+* **admin:** show Utkast/Publisert under the page title ([9ffbdeb](https://github.com/VirtueMe/forestboys/commit/9ffbdebf1ba647388dd3babd6218e9d0a832a77c)), refs [#522](https://github.com/VirtueMe/forestboys/issues/522)
+* **admin:** show working-copy names in the person lists ([#543](https://github.com/VirtueMe/forestboys/issues/543)) ([9bff4a4](https://github.com/VirtueMe/forestboys/commit/9bff4a4362deebcaafe8ce3d89a80878876024e1))
+* **admin:** show working-copy names on linked pages ([#543](https://github.com/VirtueMe/forestboys/issues/543)) ([cc56c16](https://github.com/VirtueMe/forestboys/commit/cc56c16b39ee2967723ac65d98c72e299b371739))
+* **admin:** the activity page, counts per type and day with filters in the URL ([#199](https://github.com/VirtueMe/forestboys/issues/199)) ([f099ba2](https://github.com/VirtueMe/forestboys/commit/f099ba2023b4eb5c5c6dc365e68d2d16ab9ff8af))
+* **ci:** run the page sync in the daily job ([#535](https://github.com/VirtueMe/forestboys/issues/535)) ([5980c5d](https://github.com/VirtueMe/forestboys/commit/5980c5d5d204c67a20e2429c0956734634db3896))
+* **crew:** check a crew role against the transport's kind ([bbc0c26](https://github.com/VirtueMe/forestboys/commit/bbc0c26c1d4cfe6cebe38523d846e72a6951fa15)), refs [#458](https://github.com/VirtueMe/forestboys/issues/458)
+* **data:** entity facade writes a Change record in the same transaction ([#198](https://github.com/VirtueMe/forestboys/issues/198)) ([bb870cf](https://github.com/VirtueMe/forestboys/commit/bb870cf65e9faecfb21821d5a9dc831beff384cf))
+* **data:** give every page a permanent id ([#545](https://github.com/VirtueMe/forestboys/issues/545)) ([f730b09](https://github.com/VirtueMe/forestboys/commit/f730b09628371f4657b92858b9f47057b35f4442))
+* **editor:** a new entity made in the editor starts as a draft ([#513](https://github.com/VirtueMe/forestboys/issues/513)) ([820290d](https://github.com/VirtueMe/forestboys/commit/820290d65362687c0ed8cef115f59a60f4a92658))
+* **editor:** a tick box on «Slett for godt» deletes the photos nothing else uses ([#524](https://github.com/VirtueMe/forestboys/issues/524)) ([f5efc20](https://github.com/VirtueMe/forestboys/commit/f5efc20d1868581de16de99f533e9541f87d47e0))
+* **editor:** delete an entity into a restorable trash in R2, with an admin page ([#519](https://github.com/VirtueMe/forestboys/issues/519)) ([c5477db](https://github.com/VirtueMe/forestboys/commit/c5477dbfff4d34a6942b97f25472ed051559a916))
+* **editor:** duplicate an entity as a draft; kept-alive lists read again after a write ([#375](https://github.com/VirtueMe/forestboys/issues/375)) ([dcc81b3](https://github.com/VirtueMe/forestboys/commit/dcc81b34078e1b8d7cfede8ab1ca754865dcc991))
+* **editor:** filter the lists by status: all, drafts or published ([#373](https://github.com/VirtueMe/forestboys/issues/373)) ([e233b84](https://github.com/VirtueMe/forestboys/commit/e233b8460ca492ab01255dadf2ac877f87815dfb))
+* **editor:** operation, incident and organization relation endpoints write through the entity facade ([#198](https://github.com/VirtueMe/forestboys/issues/198)) ([e5bcbaa](https://github.com/VirtueMe/forestboys/commit/e5bcbaadcb726401684c39eb99260ff85c292422))
+* **editor:** publish and unpublish buttons, and drafts marked in lists ([#373](https://github.com/VirtueMe/forestboys/issues/373)) ([4882aea](https://github.com/VirtueMe/forestboys/commit/4882aea2530356c1da9200aec41308e9888fb488))
+* **editor:** relation lists, stays, crew, names and edge notes write through the entity facade ([#198](https://github.com/VirtueMe/forestboys/issues/198)) ([b62cc3f](https://github.com/VirtueMe/forestboys/commit/b62cc3f8a697924ac19a8a76f211c40d084dc04b))
+* **editor:** state, trash, restore, copy, rename and photos write through the entity facade ([#198](https://github.com/VirtueMe/forestboys/issues/198)) ([dc29b54](https://github.com/VirtueMe/forestboys/commit/dc29b5405ac2d82d20353ee85a2c2a2ea00b2697))
+* **editor:** the other kinds' editors write through the entity facade ([#198](https://github.com/VirtueMe/forestboys/issues/198)) ([b424e1e](https://github.com/VirtueMe/forestboys/commit/b424e1edf486508635c0b79adff81edccc7b3825))
+* **editor:** the person editor writes through the entity facade ([#198](https://github.com/VirtueMe/forestboys/issues/198)) ([084f784](https://github.com/VirtueMe/forestboys/commit/084f784503bf7a01949c5f6361271766413e2b7e))
+* **links:** delete one of two links from the dead-link list ([09f02ae](https://github.com/VirtueMe/forestboys/commit/09f02ae73c1b000c1127d5f61938e536ebec3e36)), refs [#557](https://github.com/VirtueMe/forestboys/issues/557)
+* **migrations:** set published on every entity ([#372](https://github.com/VirtueMe/forestboys/issues/372)) ([95d2cd6](https://github.com/VirtueMe/forestboys/commit/95d2cd6674df5323a90c021b80d5537321c48ea0))
+* **person:** let a working copy hold what the Person editors save ([#539](https://github.com/VirtueMe/forestboys/issues/539)) ([00d021c](https://github.com/VirtueMe/forestboys/commit/00d021ca6c4123e85c6f0ed487cfb391302a3fed))
+* **person:** mark unpublished changes and undo them one at a time ([#539](https://github.com/VirtueMe/forestboys/issues/539)) ([e5d081e](https://github.com/VirtueMe/forestboys/commit/e5d081ebb7dede47a2043844755319c47ba932f2))
+* **person:** rename a person's address when the changes are published ([#539](https://github.com/VirtueMe/forestboys/issues/539)) ([4046453](https://github.com/VirtueMe/forestboys/commit/404645333168b9a0a48bcb7a92cd4c8a05a6dde3))
+* **person:** save Person fields and descriptions to a working copy ([#539](https://github.com/VirtueMe/forestboys/issues/539)) ([aefa358](https://github.com/VirtueMe/forestboys/commit/aefa358a2b9ba08c62f1626745729bb1f6790bff))
+* **person:** save relations, ranks, stays and notes to the working copy ([#539](https://github.com/VirtueMe/forestboys/issues/539)) ([d862f7d](https://github.com/VirtueMe/forestboys/commit/d862f7d6c3f459dc9bcfc35a040b71e087520840))
+* **person:** start a new or duplicated page as a stub and a working copy ([#542](https://github.com/VirtueMe/forestboys/issues/542)) ([981cd79](https://github.com/VirtueMe/forestboys/commit/981cd796fcdb7eb62c914e62ffc70863333b89c3))
+* **proposals:** a bundle creates drafts and cannot set the state ([#372](https://github.com/VirtueMe/forestboys/issues/372)) ([1447558](https://github.com/VirtueMe/forestboys/commit/14475584b5bd51532f6e8798260787a90307b29a))
+* **proposals:** an accepted bundle logs one Change per entity through the entity facade ([#198](https://github.com/VirtueMe/forestboys/issues/198)) ([43d9267](https://github.com/VirtueMe/forestboys/commit/43d92674ce97bb13e880f08a416003f091a37cf9))
+* **queries:** lists, registries and start-up caches read by name ([#381](https://github.com/VirtueMe/forestboys/issues/381)) ([2758ba5](https://github.com/VirtueMe/forestboys/commit/2758ba5bd60f3726a4ffed365f016f7849962f7c))
+* **queries:** location, station and outline pages read by name ([#380](https://github.com/VirtueMe/forestboys/issues/380)) ([5a1d7e6](https://github.com/VirtueMe/forestboys/commit/5a1d7e6761d22481df49541b02aa127540fbff41))
+* **queries:** POST /api/neo4j/read runs a named query ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([acb6f09](https://github.com/VirtueMe/forestboys/commit/acb6f09549ec3c68c7ed16ba65b667480d24fe64))
+* **queries:** registry helpers for named queries ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([ec62259](https://github.com/VirtueMe/forestboys/commit/ec6225904d686e6c7e05d0d173fa043616f4e336))
+* **queries:** scalar editors, pickers and admin views read by name ([#384](https://github.com/VirtueMe/forestboys/issues/384)) ([32189d3](https://github.com/VirtueMe/forestboys/commit/32189d3bea1aa8d6e88725c0f11367498bd13d7e))
+* **queries:** source and article queries, readQuery, composables moved ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([eb18806](https://github.com/VirtueMe/forestboys/commit/eb188067b33344773e8ea50e4a04daae3041de53))
+* **queries:** the editor relation strategies read by name ([#383](https://github.com/VirtueMe/forestboys/issues/383)) ([c369a07](https://github.com/VirtueMe/forestboys/commit/c369a074e5ad014ea6b3505792e2f2f4f00291fe))
+* **sitemap:** drafts stay out of the list of pages, and publishing rebuilds it ([#374](https://github.com/VirtueMe/forestboys/issues/374)) ([623bca3](https://github.com/VirtueMe/forestboys/commit/623bca32dc3cb7557d63ae711a451eef3cf8bed1))
+* **slug:** rename any page from its editor ([#287](https://github.com/VirtueMe/forestboys/issues/287)) ([7973478](https://github.com/VirtueMe/forestboys/commit/797347879a23e04c8960366c8f75776eca0daab4))
+* **slug:** rename endpoints for every kind of page ([#287](https://github.com/VirtueMe/forestboys/issues/287)) ([44389d4](https://github.com/VirtueMe/forestboys/commit/44389d44fe84a38f3c3d7db16295041cdd190a96))
+* **slug:** units have an address that can be renamed ([#287](https://github.com/VirtueMe/forestboys/issues/287)) ([0532e48](https://github.com/VirtueMe/forestboys/commit/0532e48f2aefca41d9f9c6b47a05ae89e320f9d6))
+* **sources:** «Om kilden» on the pages that cite a source ([#13](https://github.com/VirtueMe/forestboys/issues/13), [#179](https://github.com/VirtueMe/forestboys/issues/179)) ([29397d5](https://github.com/VirtueMe/forestboys/commit/29397d55e4f94e55ab5717f28f8f02c0b0769e8c))
+* **sources:** a page for one source at /source/&lt;id&gt; ([#179](https://github.com/VirtueMe/forestboys/issues/179)) ([008c894](https://github.com/VirtueMe/forestboys/commit/008c894039d53203326dcee34d526fe85d2bf708))
+* **sync:** drop a person's unpublished edits when a sync changes them ([#541](https://github.com/VirtueMe/forestboys/issues/541)) ([4851c2d](https://github.com/VirtueMe/forestboys/commit/4851c2d5456f5f4532e518ba27b9d70f3c61ef05))
+* **sync:** Sanity is master in every sync ([#548](https://github.com/VirtueMe/forestboys/issues/548)) ([8185943](https://github.com/VirtueMe/forestboys/commit/81859435367eff158e74e0d351f8bc22ed8140c7))
+* **sync:** the home and about cards follow Sanity ([#535](https://github.com/VirtueMe/forestboys/issues/535)) ([56ddf33](https://github.com/VirtueMe/forestboys/commit/56ddf33430360e7b8aa2b56ef3575e81cea8c730))
+* **sync:** the sync creates entities as published and keeps their state ([#372](https://github.com/VirtueMe/forestboys/issues/372)) ([34bf4a6](https://github.com/VirtueMe/forestboys/commit/34bf4a638503f92fe5aacff4dcfb3319af1e8c81))
+* **transport:** list the crew of the events a vessel was used in ([7fce970](https://github.com/VirtueMe/forestboys/commit/7fce9702c3a6a27eed3fcc206aa5003fa4a648d2)), refs [#463](https://github.com/VirtueMe/forestboys/issues/463)
+* **unit:** editors save to the working copy ([38e3523](https://github.com/VirtueMe/forestboys/commit/38e35237fc9a0fa09770a64c11a41bab23b93727))
+* **unit:** events show a district's waiting name ([5157100](https://github.com/VirtueMe/forestboys/commit/5157100f571f270f58235afe4ad1364af9320e06))
+* **working:** an R2 store for working copies ([#538](https://github.com/VirtueMe/forestboys/issues/538)) ([eb2d2f8](https://github.com/VirtueMe/forestboys/commit/eb2d2f894037dc9f53255f7c1ed3372caed82e81))
+* **working:** working copies refer to pages by id ([#545](https://github.com/VirtueMe/forestboys/issues/545)) ([c605c52](https://github.com/VirtueMe/forestboys/commit/c605c52cb8d08a08399baa0ac53f720db8718bba))
+
+
+### Bug fixes
+
+* **activity:** a filter narrows what is read; the page owns addresses and the end of the period ([#199](https://github.com/VirtueMe/forestboys/issues/199)) ([56bb8a5](https://github.com/VirtueMe/forestboys/commit/56bb8a5bd4d37c5e1393a389f1030811ffb836a3))
+* **auth:** a direct login's bearer token goes with every named read ([#373](https://github.com/VirtueMe/forestboys/issues/373)) ([173df07](https://github.com/VirtueMe/forestboys/commit/173df079eb708f4758a8d393dcb7b9def6b09986))
+* **bundles:** keep custom metadata when pulling bundles ([5835d82](https://github.com/VirtueMe/forestboys/commit/5835d82c89f41fc0f78776686e958f35670b1b7d)), refs [#453](https://github.com/VirtueMe/forestboys/issues/453)
+* **detail:** a failed load on event and outline pages is not «ikke funnet» ([#530](https://github.com/VirtueMe/forestboys/issues/530)) ([92ccc83](https://github.com/VirtueMe/forestboys/commit/92ccc8377ad7d54036befd449550a38199f49142))
+* **detail:** a load that threw says «kunne ikke laste», with a retry; ikke funnet stays for a missing page ([#514](https://github.com/VirtueMe/forestboys/issues/514)) ([d24eee1](https://github.com/VirtueMe/forestboys/commit/d24eee17caea779f3631c7cc212522c7e9157a04))
+* **detail:** load returns what failed; an overtaken load writes nothing ([#514](https://github.com/VirtueMe/forestboys/issues/514)) ([db256f7](https://github.com/VirtueMe/forestboys/commit/db256f7eacde288611acb1cab3038988d5f6b720))
+* **detail:** no editing, and no «ingen lenker», from a part that failed to load ([#514](https://github.com/VirtueMe/forestboys/issues/514)) ([bf68f6a](https://github.com/VirtueMe/forestboys/commit/bf68f6ac464ce0d0a5c9bc2029d6cc5261631a9d))
+* **detail:** the entity query decides ikke funnet; a failing relation list is named, not fatal ([#514](https://github.com/VirtueMe/forestboys/issues/514)) ([3aa0271](https://github.com/VirtueMe/forestboys/commit/3aa0271e87bbcaf36f90ee3c63528832c24dbd48))
+* **links:** report words that carry two links as one finding ([dec8b2b](https://github.com/VirtueMe/forestboys/commit/dec8b2b566c98766243d10837b35a1c9fc2dafe9)), refs [#554](https://github.com/VirtueMe/forestboys/issues/554)
+* **map:** list the people in the location and station drawer ([6e3b82e](https://github.com/VirtueMe/forestboys/commit/6e3b82eb78333be60e61795f64ad0aa1452aaabb)), refs [#570](https://github.com/VirtueMe/forestboys/issues/570)
+* **map:** show description and photos in the location and station drawer ([5d46a22](https://github.com/VirtueMe/forestboys/commit/5d46a227785302b2f57621d713b05bfcc5f940cf)), refs [#562](https://github.com/VirtueMe/forestboys/issues/562)
+* **map:** the mobile drawer rests at peek, half or full and is dragged by its handle ([#197](https://github.com/VirtueMe/forestboys/issues/197)) ([d5e4aa0](https://github.com/VirtueMe/forestboys/commit/d5e4aa01e528eab7745187fe79d353f67af86821))
+* navigate description links with the router ([a516597](https://github.com/VirtueMe/forestboys/commit/a516597f3e41655cd5b69362b941c667952641ca))
+* **person:** correct what a review found in the working copy ([#539](https://github.com/VirtueMe/forestboys/issues/539)) ([317507b](https://github.com/VirtueMe/forestboys/commit/317507b0923cb445b96e2c3b2f5d6f8cc55671b1))
+* **person:** show the outlines that mention a person ([52d4ef2](https://github.com/VirtueMe/forestboys/commit/52d4ef2ac665580763890aa871d0254304648fe3)), refs [#552](https://github.com/VirtueMe/forestboys/issues/552)
+* **sources:** the source page lists every page that cites it ([#179](https://github.com/VirtueMe/forestboys/issues/179)) ([39c72bd](https://github.com/VirtueMe/forestboys/commit/39c72bd681e9c1c927e7450f9d63195c72166b98))
+* **sync:** bring in Kompani Linge from Sanity ([2a29822](https://github.com/VirtueMe/forestboys/commit/2a29822ce8700c184daf98fea14dc6a7b5df4dd7)), refs [#577](https://github.com/VirtueMe/forestboys/issues/577)
+* **sync:** carry who was at a location or station from Sanity ([#553](https://github.com/VirtueMe/forestboys/issues/553)) ([d07505a](https://github.com/VirtueMe/forestboys/commit/d07505a2e68b9a3b6001f5a41ecfc291b2c0aec0))
+* **sync:** delete what Sanity has deleted ([56fa9e4](https://github.com/VirtueMe/forestboys/commit/56fa9e4d4e108ae9bd8115af035970588aa9e949)), refs [#571](https://github.com/VirtueMe/forestboys/issues/571)
+* **sync:** sync the Linge members outline like the others ([51c2ec0](https://github.com/VirtueMe/forestboys/commit/51c2ec053a32c8a1d0120aa3ab0fb8cd5cc94208)), refs [#574](https://github.com/VirtueMe/forestboys/issues/574)
+* **sync:** the page sync runs even when an earlier sync failed ([#535](https://github.com/VirtueMe/forestboys/issues/535)) ([9c1f3a3](https://github.com/VirtueMe/forestboys/commit/9c1f3a3a7c02506e8145565c58b11b94416e8b6f))
+* **tests:** relation test counts the 14th picker query ([#526](https://github.com/VirtueMe/forestboys/issues/526)) ([41daff3](https://github.com/VirtueMe/forestboys/commit/41daff3055bd7596ca176df98f4c3d3b63fe1e03))
+
+
+### Refactoring
+
+* **queries:** event, transport and equipment pages read by name ([ab216a5](https://github.com/VirtueMe/forestboys/commit/ab216a538d398befab32089919f985378ffa12ad)), refs [#379](https://github.com/VirtueMe/forestboys/issues/379)
+* **queries:** person, unit and organization pages read by name ([c4e5676](https://github.com/VirtueMe/forestboys/commit/c4e5676c2ca65c9ea85d4fb860643334dcc4d46c)), refs [#378](https://github.com/VirtueMe/forestboys/issues/378)
+* **queries:** remove the free-form neo4j endpoint ([#382](https://github.com/VirtueMe/forestboys/issues/382)) ([56a941c](https://github.com/VirtueMe/forestboys/commit/56a941c2a57b2a337247de0054be49e7198c5b3f))
+* **queries:** the slug resolver, the alias redirect and the event preview read by name ([#507](https://github.com/VirtueMe/forestboys/issues/507)) ([bceaee4](https://github.com/VirtueMe/forestboys/commit/bceaee419c8907dd5039a463beef1e8d598dc9c3))
+* **slug:** one question for whether a page may be renamed ([#287](https://github.com/VirtueMe/forestboys/issues/287)) ([a07bddc](https://github.com/VirtueMe/forestboys/commit/a07bddcba93feccd1a15c977b2ff75d44efd6a1a))
+* **working:** a working copy's kind is a fixed set of names ([#538](https://github.com/VirtueMe/forestboys/issues/538)) ([093125d](https://github.com/VirtueMe/forestboys/commit/093125d8a61e7605745a4a35bd82c15d052ee075))
+
+
+### Documentation
+
+* **queries:** design named queries, the server owns the browser's reads ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([79743db](https://github.com/VirtueMe/forestboys/commit/79743db33379b0bcd23b17de175befa8edc90b98))
+* **queries:** how to add a named query, read path in AGENTS.md ([#377](https://github.com/VirtueMe/forestboys/issues/377)) ([58194a3](https://github.com/VirtueMe/forestboys/commit/58194a36fbea9b1b3cd939263ea27f85f93fdff2))
+* **schema:** a relation to a draft is not shown to visitors ([#372](https://github.com/VirtueMe/forestboys/issues/372)) ([415dfdc](https://github.com/VirtueMe/forestboys/commit/415dfdc194233a80b2917005edba8b51e64d4d76))
+* **schema:** publication state, who may publish ([#372](https://github.com/VirtueMe/forestboys/issues/372)) ([e3c5983](https://github.com/VirtueMe/forestboys/commit/e3c598369017778db1e99f9cba2153a327ef95cf))
+* **schema:** the Change node and the one door every entity write goes through ([#198](https://github.com/VirtueMe/forestboys/issues/198)) ([be6a4e5](https://github.com/VirtueMe/forestboys/commit/be6a4e52d4aa84fbbfbcf6aeec9666aded09a06a))
+
 ## [0.24.0](https://github.com/VirtueMe/forestboys/compare/v0.23.0...v0.24.0) (2026-11-29)
 
 
