@@ -18,7 +18,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: process.env.NEO4J_LINKS === '1' ? ['test/neo4j/*.ts'] : ['src/**/*.test.ts', 'functions/**/*.test.ts', 'scripts/**/*.test.ts'],
+    include: process.env.NEO4J_LINKS === '1' ? ['test/neo4j/*.ts'] : ['src/**/*.test.ts', 'functions/**/*.test.ts', 'scripts/**/*.test.ts', 'workers/**/*.test.ts'],
     environment: 'node',
     env: NEO4J_TEST ? { NEO4J_TEST: '1', ...loadEnv('', process.cwd(), 'NEO4J_') } : {},
   },
