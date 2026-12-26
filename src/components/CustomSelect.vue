@@ -11,20 +11,22 @@
           </template>
           <template v-else-if="(modelValue as string[]).length === 1">
             <span class="color-dot" :style="{ background: colorMap[(modelValue as string[])[0]] ?? '#666' }"></span>
-            <span :style="{ color: colorMap[(modelValue as string[])[0]] ?? 'inherit' }">{{ (modelValue as string[])[0] }}</span>
+            <span>{{ (modelValue as string[])[0] }}</span>
           </template>
           <template v-else>
             <span class="label-mobile">
               <span
                 v-for="val in (modelValue as string[])"
                 :key="val"
+                v-readable="scheme"
                 class="type-pill"
                 :style="{ background: colorMap[val] ?? '#666' }"
               >{{ val }}</span>
             </span>
             <span class="label-desktop">
               <template v-for="(val, i) in (modelValue as string[])" :key="val">
-                <span :style="{ color: colorMap[val] ?? 'inherit' }">{{ val }}</span>
+                <span class="color-dot" :style="{ background: colorMap[val] ?? '#666' }"></span>
+                <span>{{ val }}</span>
                 <span v-if="i < (modelValue as string[]).length - 1" class="sep">, </span>
               </template>
             </span>
@@ -52,14 +54,15 @@
       >
         <span v-if="multiple" class="check">{{ isSelected(opt) ? '✓' : '' }}</span>
         <span class="color-dot" :style="{ background: colorMap[opt] ?? '#666' }"></span>
-        <span class="option-label" :style="{ color: colorMap[opt] ?? 'inherit' }">{{ opt }}</span>
+        <span class="option-label">{{ opt }}</span>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, type Directive } from 'vue'
+import { textOn } from '@/utils/contrast.ts'
 
 interface Props {
   options:     string[]
@@ -106,13 +109,27 @@ function pick(opt: string) {
   // stay open for multi-select
 }
 
+// A pill's colour may be a `var(--…)`, so its text is chosen from the fill the browser computed. `scheme` is
+// bound only so that a change of theme, which changes those fills, runs the directive again.
+const dark   = window.matchMedia('(prefers-color-scheme: dark)')
+const scheme = ref(dark.matches)
+function onSchemeChange() { scheme.value = dark.matches }
+function chooseText(el: HTMLElement) { el.style.color = textOn(getComputedStyle(el).backgroundColor) }
+const vReadable: Directive<HTMLElement, boolean> = { mounted: chooseText, updated: chooseText }
+
 function onDocClick(e: MouseEvent) {
   if (!isOpen.value) return
   if (!rootRef.value?.contains(e.target as Node)) isOpen.value = false
 }
 
-onMounted(() => document.addEventListener('click', onDocClick, true))
-onUnmounted(() => document.removeEventListener('click', onDocClick, true))
+onMounted(() => {
+  document.addEventListener('click', onDocClick, true)
+  dark.addEventListener('change', onSchemeChange)
+})
+onUnmounted(() => {
+  document.removeEventListener('click', onDocClick, true)
+  dark.removeEventListener('change', onSchemeChange)
+})
 </script>
 
 <style scoped>
@@ -223,6 +240,7 @@ onUnmounted(() => document.removeEventListener('click', onDocClick, true))
 .label-mobile  { display: none; }
 .label-desktop { display: inline; }
 .sep { color: var(--muted); }
+.label-desktop .color-dot { margin-right: 4px; }
 
 .type-pill {
   display: inline-block;
@@ -230,7 +248,6 @@ onUnmounted(() => document.removeEventListener('click', onDocClick, true))
   border-radius: 10px;
   font-size: 11px;
   font-weight: 600;
-  color: #fff;
   letter-spacing: 0.03em;
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // The package of the DESIGN.md format has its own contrast ratio: an independent implementation to check ours against.
 import { contrastRatio as packageRatio } from '@google/design.md/linter'
-import { contrastRatio, isLargeText, judgeText, luminance, over, parseCssColor, type TextSample } from './contrast.ts'
+import { contrastRatio, isLargeText, judgeText, luminance, over, parseCssColor, textOn, type TextSample } from './contrast.ts'
 
 const rgb = (r: number, g: number, b: number, a = 1) => ({ r, g, b, a })
 const WHITE = rgb(255, 255, 255)
@@ -146,5 +146,25 @@ describe('judgeText', () => {
     const r = judgeText([bad(1), other, bad(2), bad(3), bad(4), bad(5)])
     expect(r.violations.map(v => [v.fg, v.count])).toEqual([['#777777', 5], ['#969696', 1]])
     expect(r.violations[0].examples).toHaveLength(3)
+  })
+})
+
+describe('textOn', () => {
+  it('gives black on a light fill and white on a dark one', () => {
+    expect(textOn('#d6e324')).toBe('#000')
+    expect(textOn('#090288')).toBe('#fff')
+  })
+
+  it('reads the short form and a computed rgb()', () => {
+    expect(textOn('#ff0')).toBe('#000')
+    expect(textOn('rgb(227, 137, 36)')).toBe('#000')
+  })
+
+  it('reaches 4.5:1 on any fill', () => {
+    const steps = Array.from({ length: 18 }, (_, i) => i * 15)
+    for (const r of steps) for (const g of steps) for (const b of steps) {
+      const fill = '#' + [r, g, b].map(c => c.toString(16).padStart(2, '0')).join('')
+      expect(contrastRatio(rgb(r, g, b), textOn(fill) === '#000' ? BLACK : WHITE), fill).toBeGreaterThanOrEqual(4.5)
+    }
   })
 })

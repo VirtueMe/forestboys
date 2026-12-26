@@ -51,6 +51,20 @@ export function contrastRatio(a: Rgba, b: Rgba): number {
   return (hi + 0.05) / (lo + 0.05)
 }
 
+/**
+ * The text colour for a fill that comes from the data (an organisation's colour): white or black, whichever
+ * reads better. The better of the two is at least 4.5:1 on any fill. A near-black would not be: on a mid tone
+ * it and white both fall below. Takes `#rgb`, `#rrggbb` and computed `rgb()`; any other fill gets white.
+ */
+export function textOn(fill: string): '#fff' | '#000' {
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(fill.trim())
+  const long = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(fill.trim())
+  const hex = long?.slice(1) ?? short?.slice(1).map(h => h + h)
+  const under = hex ? { r: parseInt(hex[0], 16), g: parseInt(hex[1], 16), b: parseInt(hex[2], 16), a: 1 } : parseCssColor(fill)
+  if (!under) return '#fff'
+  return contrastRatio(under, { r: 0, g: 0, b: 0, a: 1 }) > contrastRatio(under, { r: 255, g: 255, b: 255, a: 1 }) ? '#000' : '#fff'
+}
+
 /** WCAG's «large text»: at least 24px, or at least 18.66px (14pt) and bold. */
 export const isLargeText = (fontSizePx: number, fontWeight: number) =>
   fontSizePx >= 24 || (fontSizePx >= 18.66 && fontWeight >= 700)
