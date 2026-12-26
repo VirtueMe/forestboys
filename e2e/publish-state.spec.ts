@@ -32,6 +32,8 @@ test.describe('publish and unpublish, in the edit header', () => {
   test('a draft is marked, and Publiser publishes it', async ({ page }) => {
     const sent = await open(page, 'admin', 'draft')
     await expect(page.getByTestId('state-badge')).toHaveText('Utkast')
+    // Under the title, not among the buttons of the edit header (#522).
+    await expect(page.getByTestId('publish-control').getByTestId('state-badge')).toHaveCount(0)
     await page.getByTestId('publish-btn').click()
     await expect(page.getByTestId('state-badge')).toHaveText('Publisert')
     expect(sent).toEqual([{ state: 'published' }])
@@ -51,5 +53,6 @@ test.describe('publish and unpublish, in the edit header', () => {
   test('a visitor sees neither the badge nor the button', async ({ page }) => {
     await open(page, 'visitor', 'draft')
     await expect(page.getByTestId('publish-control')).toHaveCount(0)
+    await expect(page.getByTestId('state-badge')).toHaveCount(0)
   })
 })

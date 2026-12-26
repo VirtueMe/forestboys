@@ -15,7 +15,9 @@
         :founded-date="displayFoundedDate"
         :dissolved-date="displayDissolvedDate"
         :country="displayCountry"
-      />
+      >
+        <template #state><EntityStateMarker kind="organization" /></template>
+      </OrganizationHeader>
 
       <AdminViewTabs v-model="mode" kind="organization" :proposal-count="bundlesPanel.openBundles.value.length" />
 
@@ -72,6 +74,7 @@
 </template>
 
 <script setup lang="ts">
+import EntityStateMarker from '../components/EntityStateMarker.vue'
 import { computed, useTemplateRef, inject } from 'vue'
 import { useOrganizationData, type OrgNode } from '../composables/useOrganizationData.ts'
 import { OrganizationDataKey } from '../composables/proposalDataInjection.ts'

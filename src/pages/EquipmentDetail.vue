@@ -13,7 +13,9 @@
         :subtype="pick('subtype', equipment.subtype)"
         :country="pick('country', equipment.country)"
         :period="pick('period', equipment.period)"
-      />
+      >
+        <template #state><EntityStateMarker kind="equipment" /></template>
+      </EquipmentHeader>
 
       <!-- No Forslag tab: there is no per-entity proposal list for
            EquipmentType. Bundles preview it through EquipmentDataKey. -->
@@ -47,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import EntityStateMarker from '../components/EntityStateMarker.vue'
 import { computed, inject, useTemplateRef } from 'vue'
 import { useEquipmentData, type EquipmentNode } from '../composables/useEquipmentData.ts'
 import { EquipmentDataKey } from '../composables/proposalDataInjection.ts'

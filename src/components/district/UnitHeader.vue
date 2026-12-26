@@ -2,6 +2,7 @@
   <div class="page-header">
     <RouterLink to="/registre" class="back-link">&#x2039; Tilbake</RouterLink>
     <h1 class="unit-name">{{ name }}</h1>
+    <slot name="state" />
     <p v-if="formalName" class="unit-meta">{{ formalName }}</p>
     <p v-if="foundedDate || dissolvedDate || country" class="unit-period">
       <span v-if="foundedDate || dissolvedDate">

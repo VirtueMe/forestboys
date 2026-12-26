@@ -17,7 +17,9 @@
         :secret-name="person.secretName"
         :birth-year="person.birthYear ?? null"
         :home="person.home"
-      />
+      >
+        <template #state><EntityStateMarker kind="person" /></template>
+      </PersonHeader>
       <PersonRanksPreview v-if="person.type === 'soldier'" :known="knownRank" :history="rankHistory" />
 
       <AdminViewTabs :key="published" v-model="mode" kind="person" :proposal-count="bundlesPanel.openBundles.value.length" />
@@ -70,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import EntityStateMarker from '../components/EntityStateMarker.vue'
 import { ref, computed, watch, useTemplateRef, inject, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useLocationCache } from '../composables/useLocationCache.ts'

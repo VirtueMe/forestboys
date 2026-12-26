@@ -16,7 +16,9 @@
         :active-to="displayActiveTo"
         :lat="displayLat"
         :lng="displayLng"
-      />
+      >
+        <template #state><EntityStateMarker kind="station" /></template>
+      </StationHeader>
 
       <AdminViewTabs v-model="mode" kind="station" :proposal-count="bundlesPanel.openBundles.value.length" />
 
@@ -69,6 +71,7 @@
 </template>
 
 <script setup lang="ts">
+import EntityStateMarker from '../components/EntityStateMarker.vue'
 import { computed, ref, useTemplateRef, inject, watch } from 'vue'
 import { useStationData, type StationName, type StationNode } from '../composables/useStationData.ts'
 import { StationDataKey } from '../composables/proposalDataInjection.ts'

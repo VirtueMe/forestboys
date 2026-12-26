@@ -13,7 +13,9 @@
         :unit="displayUnit"
         :regser="displayRegser"
         :reserve="displayReserve"
-      />
+      >
+        <template #state><EntityStateMarker kind="transport" /></template>
+      </TransportHeader>
 
       <AdminViewTabs v-model="mode" kind="transport" :proposal-count="bundlesPanel.openBundles.value.length" />
 
@@ -59,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+import EntityStateMarker from '../components/EntityStateMarker.vue'
 import { computed, ref, useTemplateRef, inject, watch } from 'vue'
 import { useTransportData, type TransportNode } from '../composables/useTransportData.ts'
 import { TransportDataKey } from '../composables/proposalDataInjection.ts'

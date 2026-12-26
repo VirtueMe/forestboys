@@ -2,6 +2,7 @@
   <div class="page-header">
     <RouterLink to="/registre" class="back-link">&#x2039; Tilbake</RouterLink>
     <h1 class="person-name" itemprop="name">{{ title }}</h1>
+    <slot name="state" />
     <p v-if="secretName" class="person-alias" itemprop="alternateName"><span class="alias-label">Dekknavn:</span> {{ secretName }}</p>
     <meta v-if="birthYear !== null && birthYear !== undefined" :content="String(birthYear)" itemprop="birthDate" />
     <p v-if="home || birthYear" class="person-meta">

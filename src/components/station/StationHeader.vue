@@ -2,6 +2,7 @@
   <div class="page-header">
     <RouterLink to="/registre" class="back-link">&#x2039; Tilbake</RouterLink>
     <h1 class="item-title">{{ name }}</h1>
+    <slot name="state" />
     <p v-if="nameSummary.length" class="item-names">
       <span v-for="g in nameSummary" :key="g.label" class="names-group">
         <span class="names-label">{{ g.label }}:</span>
