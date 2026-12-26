@@ -8,7 +8,7 @@ import type { R2Bucket } from '@cloudflare/workers-types'
 import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { loadPageIndex } from './working-refs.ts'
 import { noteSha, readNote } from './working-ops.ts'
-import { KINDS, findEntity, loadCopy, otherEnd, saveOps, selfRef, type Entity, type WorkingFailure } from './entity-working.ts'
+import { KINDS, findEntity, loadCopy, otherEnd, saveOps, selfRef, type Entity, type Seen, type WorkingFailure } from './entity-working.ts'
 import type { WorkingKind } from '../../src/utils/workingCopy.ts'
 import type { Actor } from './entity-facade.ts'
 import type { RelationList } from '../../src/utils/relationChanges.ts'
@@ -168,7 +168,7 @@ async function notesFollow(env: Neo4jEnv, group: Group, ops: BundleOp[], links: 
 
 /** Save one of the lists. Returns the link ids in the order sent, for the lists that have them. */
 export async function saveRelations(
-  env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor, name: GroupName, sent: Link[],
+  env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: Seen, actor: Actor, name: GroupName, sent: Link[],
 ): Promise<{ etag: string; ids: string[] } | WorkingFailure> {
   const group: Group = RELATION_GROUPS[name]
   const live = await liveLinks(env, entity, name)
@@ -238,7 +238,7 @@ async function noteTarget(env: Neo4jEnv, bucket: R2Bucket, entity: Entity, note:
  * belongs to a person: on a unit's or a place's page, `owner` is whose it is.
  */
 export async function saveNote(
-  env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor,
+  env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: Seen, actor: Actor,
   note: NoteName, target: string, sections: NoteSectionSave[], owner?: string,
 ): Promise<{ etag: string } | WorkingFailure> {
   if (owner && !await findEntity(env, 'person', owner)) return { error: `Finnes ikke: Person:${owner}`, status: 404 }

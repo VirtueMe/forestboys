@@ -1,6 +1,7 @@
 <template>
   <div class="shell" :class="{ zoomed: !isMap }">
     <AppNav />
+    <AppUpdateNotice />
     <main class="page-content">
       <RouterView v-slot="{ Component }">
         <keep-alive>
@@ -17,6 +18,7 @@ import { computed } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AppNav from './components/AppNav.vue'
 import AppFooter from './components/AppFooter.vue'
+import AppUpdateNotice from './components/AppUpdateNotice.vue'
 import { useLocationCache } from './composables/useLocationCache.ts'
 import { useInternalLinks } from './composables/useInternalLinks.ts'
 

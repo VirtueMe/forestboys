@@ -1,6 +1,6 @@
 /** What the working-copy endpoints share: the headers an editor's page sends, and the answers. */
 
-import { KINDS, findEntity, type Entity, type WorkingFailure } from './entity-working.ts'
+import { KINDS, findEntity, type Entity, type Seen, type WorkingFailure } from './entity-working.ts'
 import type { Neo4jEnv } from './neo4j.ts'
 import type { WorkingKind } from '../../src/utils/workingCopy.ts'
 
@@ -13,8 +13,9 @@ export const pageHeader = (kind: WorkingKind) => `X-Working-${KINDS[kind].label}
 export const PERSON_HEADER = pageHeader('person')
 export const UNIT_HEADER = pageHeader('unit')
 
-/** The copy the page was looking at; null when there was none. */
-export const seenEtag = (request: Request): string | null => request.headers.get(ETAG_HEADER) || null
+/** The copy the page was looking at (`Seen`, entity-working.ts). A page that names itself and sends no ETag saw none. */
+export const seenEtag = (request: Request): Seen =>
+  request.headers.get(ETAG_HEADER) || (Object.keys(KINDS).some(k => request.headers.has(pageHeader(k as WorkingKind))) ? null : undefined)
 
 export const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })

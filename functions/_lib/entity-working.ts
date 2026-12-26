@@ -50,6 +50,11 @@ export interface WorkingFailure { error: string; status: number; [detail: string
 
 export interface Entity { kind: WorkingKind; id: string; slug: string; props: Record<string, unknown> }
 interface Stored { copy: WorkingCopy; etag: string | null }
+/**
+ * The version of the copy a request was made from: its ETag, `null` when there was none, and `undefined` when the request
+ * says neither that nor which page sent it (working-request.ts): a page loaded before there were working copies.
+ */
+export type Seen = string | null | undefined
 
 export async function findEntity(env: Neo4jEnv, kind: WorkingKind, slug: string): Promise<Entity | null> {
   const [row] = await runCypher<{ props: Record<string, unknown> }>(env, `MATCH (n:${KINDS[kind].label} {slug: $slug}) RETURN properties(n) AS props`, { slug }, 'Read')
@@ -107,6 +112,9 @@ const moved = (stored: Stored): WorkingFailure => {
   }
 }
 
+// No `etag`, so the page is not told of a newer version to save on: it has to be loaded again (#595).
+const OUTDATED: WorkingFailure = { code: 'outdated', status: 409, error: 'Siden er utdatert. Last den på nytt.' }
+
 /** The page at the far end of a link from `self`, or the one that leads to it. */
 export const otherEnd = (op: { from: string; to: string }, self: string): string => op.to === self ? op.from : op.to
 
@@ -125,11 +133,13 @@ export const changeKey = (op: BundleOp, self: string): string => {
  * saver's, one that is as before keeps whoever made it, one that is gone takes its stamp with it.
  */
 export async function saveOps(
-  bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor,
+  bucket: R2Bucket, entity: Entity, etag: Seen, actor: Actor,
   change: (copy: WorkingCopy) => Promise<{ ops: BundleOp[] }>,
 ): Promise<{ etag: string; copy: WorkingCopy } | WorkingFailure> {
   const stored = await loadCopy(bucket, entity)
-  if (stored.etag !== etag || publishing(stored.copy)) return moved(stored)
+  if (etag === undefined && stored.etag !== null) return OUTDATED
+  const from = etag ?? null
+  if (stored.etag !== from || publishing(stored.copy)) return moved(stored)
   const before = stored.copy
   const next = await change(before)
 
@@ -143,14 +153,14 @@ export async function saveOps(
     stamps[key] = (same && before.stamps?.[key]) || who
     if (!same) touched = true
   }
-  if (!touched && entries(next.ops, self).length === was.size) return { etag: etag ?? '', copy: before }
+  if (!touched && entries(next.ops, self).length === was.size) return { etag: from ?? '', copy: before }
 
   const copy: WorkingCopy = {
     schemaVersion: 1, kind: entity.kind, id: entity.id,
     name: nameOf(entity, next.ops), ops: next.ops, stamps,
     editors: next.ops.length ? withEditor(before.editors, who) : [],
   }
-  const written = await writeWorkingCopy(bucket, copy, etag)
+  const written = await writeWorkingCopy(bucket, copy, from)
   return written ? { etag: written, copy } : moved(await loadCopy(bucket, entity))
 }
 
@@ -168,7 +178,7 @@ const same = (a: unknown, b: unknown) => {
 }
 
 /** Save basic fields. One set back to what is published is no change. */
-export function saveProps(bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor, props: Record<string, PropValue>) {
+export function saveProps(bucket: R2Bucket, entity: Entity, etag: Seen, actor: Actor, props: Record<string, PropValue>) {
   return saveOps(bucket, entity, etag, actor, (copy) => {
     const held = copy.ops.find((o): o is Extract<BundleOp, { op: 'set-props' }> => o.op === 'set-props')?.props ?? {}
     const merged = { ...held }
@@ -185,7 +195,7 @@ export function saveProps(bucket: R2Bucket, entity: Entity, etag: string | null,
 }
 
 /** Save the description: the whole list of sections, as the editor holds it. */
-export function saveSections(env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor, sections: SectionSave[]) {
+export function saveSections(env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: Seen, actor: Actor, sections: SectionSave[]) {
   return saveOps(bucket, entity, etag, actor, async (copy) => {
     const live = await entitySections(env, entity)
     const draft: BundleOp[] = sections.map(s => ({ op: 'set-description', order: s.order, content: s.content, expectedSha: '' }))
@@ -219,7 +229,7 @@ export function saveSections(env: Neo4jEnv, bucket: R2Bucket, entity: Entity, et
 
 /** Save a station's other names: the whole list, as the editor holds it. Returns the ids in that order. */
 export async function saveNames(
-  env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor, names: CleanName[],
+  env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: Seen, actor: Actor, names: CleanName[],
 ): Promise<{ etag: string; ids: string[] } | WorkingFailure> {
   const live = await readNames(env, entity.slug)
   let ids: string[] = []
@@ -242,7 +252,8 @@ export async function saveNames(
 }
 
 /** Take every change out of the copy. The graph is as it was. */
-export async function discardCopy(bucket: R2Bucket, entity: Entity, etag: string | null): Promise<{ etag: string | null } | WorkingFailure> {
+export async function discardCopy(bucket: R2Bucket, entity: Entity, seen: Seen): Promise<{ etag: string | null } | WorkingFailure> {
+  const etag = seen ?? null
   const stored = await loadCopy(bucket, entity)
   if (stored.etag !== etag || publishing(stored.copy)) return moved(stored)
   if (isStub(entity.props)) return STUB_DISCARD
@@ -260,7 +271,7 @@ const NOTE_OF: Record<string, string> = {
 }
 
 /** Take one change out of the copy, by the key the page was given; `rank` is the known rank, both its links. */
-export function undoChange(bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor, key: string) {
+export function undoChange(bucket: R2Bucket, entity: Entity, etag: Seen, actor: Actor, key: string) {
   // The name is all a stub is found by: it is changed, not taken back.
   if (key === 'prop:canonicalName' && isStub(entity.props)) return Promise.resolve(STUB_DISCARD)
   const self = selfRef(entity)
@@ -309,8 +320,9 @@ export interface Published { etag: string | null; slug: string; applied: string[
 
 /** Give the graph what the copy holds. Refused, with nothing written, when the graph is no longer what it was made from. */
 export async function publishCopy(
-  env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: string | null, actor: Actor, proposals?: R2Bucket,
+  env: Neo4jEnv, bucket: R2Bucket, entity: Entity, seen: Seen, actor: Actor, proposals?: R2Bucket,
 ): Promise<Published | WorkingFailure> {
+  const etag = seen ?? null
   const stored = await loadCopy(bucket, entity)
   if (stored.etag !== etag || publishing(stored.copy)) return moved(stored)
   const { copy } = stored
