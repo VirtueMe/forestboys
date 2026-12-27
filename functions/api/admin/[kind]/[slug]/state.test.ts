@@ -54,7 +54,7 @@ describe('PUT /api/admin/<kind>/<slug>/state', () => {
   })
 
   it('does not publish a person that has no name yet (#542)', async () => {
-    vi.mocked(findEntity).mockResolvedValueOnce({ kind: 'person' as const, id: '1', slug: 'berit', props: { state: 'draft' } })
+    vi.mocked(findEntity).mockResolvedValueOnce({ kind: 'person' as const, label: 'Person', id: '1', slug: 'berit', props: { state: 'draft' } })
     expect((await put('person', 'berit', { state: 'published' })).status).toBe(409)
     expect(updateEntity).not.toHaveBeenCalled()
   })

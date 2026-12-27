@@ -82,7 +82,7 @@ function unitPeople(opts: { edge: string; noteEdge: string; field: string }): Qu
 
 /** A person's link to an event, with the person's own note about it. */
 function personEvent(opts: { edge: string; label: string; noteEdge: string; aboutEdge: string; name: string; start: string; end: string; order: string }): QueryDef {
-  return { ...(opts.label === 'Operation' ? { workingNames: EVENT_TARGET_NAMES } : {}), ...entries(`
+  return { workingNames: EVENT_TARGET_NAMES, ...entries(`
       MATCH (p:Person {slug: $slug})-[:${opts.edge}]->(i:${opts.label})
       WHERE ${visible('p')} AND ${visible('i')}
       ${withNotes({ noteMatch: `(p)-[:${opts.noteEdge}]->(d:Description)-[:${opts.aboutEdge}]->(i)`, carry: 'p, i', group: 'i' })}
@@ -184,25 +184,25 @@ export const relationQueries = defineQueries('relation', {
     'op.slug AS targetSlug, op.codeName AS targetName, coalesce(op.date, op.startDate) AS startDate, op.endDate AS endDate',
     'coalesce(startDate, endDate) IS NULL, coalesce(startDate, endDate), targetName',
   ) },
-  organizationIncidents: plain(
+  organizationIncidents: { workingNames: EVENT_TARGET_NAMES, ...plain(
     '(i:Incident)-[:ORCHESTRATED_BY]->(t:Organization {slug: $slug})', 't',
     'i.slug AS targetSlug, i.title AS targetName, i.date AS date',
     'date IS NULL, date, targetName',
-  ),
+  ) },
 
   // ── From an event ──────────────────────────────────────────────
   operationPersons: eventPersons({ edge: 'PARTICIPATED_IN', label: 'Operation', noteEdge: 'HAS_OPERATION_NOTE', aboutEdge: 'ABOUT_OPERATION' }),
   incidentPersons: eventPersons({ edge: 'INVOLVED_IN', label: 'Incident', noteEdge: 'HAS_INCIDENT_NOTE', aboutEdge: 'ABOUT_INCIDENT' }),
-  subIncidents: plain(
+  subIncidents: { workingNames: { ...EVENT_TARGET_NAMES, sort: true }, ...plain(
     "(parent:Incident {slug: $slug})-[:RELATED_TO {kind: 'contains'}]->(t:Incident)", 'parent',
-    't.slug AS targetSlug, t.title AS targetName', 'targetName'),
+    't.slug AS targetSlug, t.title AS targetName', 'targetName') },
   subOperations: { workingNames: { ...EVENT_TARGET_NAMES, sort: true }, ...plain(
     "(parent:Operation {slug: $slug})-[:RELATED_TO {kind: 'contains'}]->(t:Operation)", 'parent',
     't.slug AS targetSlug, t.codeName AS targetName', 'targetName') },
-  operationIncidents: plain(
+  operationIncidents: { workingNames: { ...EVENT_TARGET_NAMES, date: 'date' }, ...plain(
     "(op:Operation {slug: $slug})-[:RELATED_TO {kind: 'contains'}]->(t:Incident)", 'op',
-    "t.slug AS targetSlug, t.title + CASE WHEN t.date IS NOT NULL THEN ' · ' + t.date ELSE '' END AS targetName",
-    't.date, targetName'),
+    "t.slug AS targetSlug, t.title + CASE WHEN t.date IS NOT NULL THEN ' · ' + t.date ELSE '' END AS targetName, t.date AS date",
+    't.date, targetName') },
   // The (single) Operation that contains this Incident.
   incidentOperation: { workingNames: EVENT_TARGET_NAMES, ...plain(
     "(t:Operation)-[:RELATED_TO {kind: 'contains'}]->(i:Incident {slug: $slug})", 'i',

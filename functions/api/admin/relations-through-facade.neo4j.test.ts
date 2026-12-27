@@ -1,16 +1,13 @@
 /**
- * The relation endpoints of incidents and organizations write through the entity facade (#198), against the local
- * Neo4j: the endpoints' real Cypher, only the admin check is stood in for. An Operation's
- * save to its working copy (#584, event/event-editor.neo4j.test.ts). Opt in with `npm run test:neo4j`. Like the other neo4j
+ * The relation endpoints of organizations write through the entity facade (#198), against the local
+ * Neo4j: the endpoints' real Cypher, only the admin check is stood in for. An event's
+ * save to its working copy (#584, #610, event/event-editor.neo4j.test.ts). Opt in with `npm run test:neo4j`. Like the other neo4j
  * tests it refuses anything but localhost and touches only nodes whose slug starts with `zz-test-`; they are removed afterwards.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 'zz-test-user', name: 'Test Editor', role: 'admin' })) }))
-const incAtLocation  = await import('./incident/[slug]/at-location.ts')
-const incInOperation = await import('./incident/[slug]/in-operation.ts')
-const incChildren    = await import('./incident/[slug]/sub-incidents.ts')
 const orgIncidents   = await import('./organization/[slug]/incidents.ts')
 const orgOperations  = await import('./organization/[slug]/operations.ts')
 const orgUnits       = await import('./organization/[slug]/units.ts')
@@ -43,25 +40,18 @@ async function cleanup() {
 }
 
 describe.skipIf(!ENABLED)('the relation endpoints write through the entity facade, against the local Neo4j', () => {
-  const op = `${P}op`, op2 = `${P}op2`, inc = `${P}inc`, inc2 = `${P}inc2`, org = `${P}org`, unit = `${P}unit`
-  const loc = `${P}loc`, stn = `${P}stn`, person = `${P}person`
-  beforeAll(async () => {
+  const op2 = `${P}op2`, inc = `${P}inc`, org = `${P}org`, unit = `${P}unit`
+    beforeAll(async () => {
     const host = env.NEO4J_URI.replace(/^[a-z0-9+.-]+:\/\//, '').replace(/[:/].*$/, '')
     if (!/^(localhost|127\.0\.0\.1|::1)$/.test(host)) throw new Error(`NEO4J_URI points at ${host}: this test only runs against localhost`)
     await cleanup()
-    await q(`CREATE (:Operation {slug: $op, state: 'published'}), (:Operation {slug: $op2, state: 'published'}),
-                    (:Incident {slug: $inc, state: 'published'}), (:Incident {slug: $inc2, state: 'published'}),
-                    (:Organization {slug: $org, state: 'published'}), (:Unit {slug: $unit, state: 'published'}),
-                    (:Location {slug: $loc, state: 'published'}), (:Station {slug: $stn, state: 'published'}),
-                    (:Person {slug: $person, state: 'published'})`, { op, op2, inc, inc2, org, unit, loc, stn, person })
+    await q(`CREATE (:Operation {slug: $op2, state: 'published'}), (:Incident {slug: $inc, state: 'published'}),
+                    (:Organization {slug: $org, state: 'published'}), (:Unit {slug: $unit, state: 'published'})`, { op2, inc, org, unit })
   })
   afterAll(cleanup)
 
   // [name, handler, label, anchor slug, body, the logged edge, a check that the edge is there]
   const CASES: [string, unknown, string, string, unknown, string, string][] = [
-    ['incident at-location',    incAtLocation.onRequestPatch,  'Incident',  inc, { locationSlug: loc },                       'edge:AT',              `MATCH (:Incident {slug: '${inc}'})-[r:AT]->(:Location {slug: '${loc}'}) RETURN count(r) AS n`],
-    ['incident in-operation',   incInOperation.onRequestPatch, 'Incident',  inc, { operationSlug: op2 },                      'edge:RELATED_TO',      `MATCH (:Operation {slug: '${op2}'})-[r:RELATED_TO]->(:Incident {slug: '${inc}'}) RETURN count(r) AS n`],
-    ['incident sub-incidents',  incChildren.onRequestPatch,    'Incident',  inc, { children: [{ incidentSlug: inc2 }] },      'edge:RELATED_TO',      `MATCH (:Incident {slug: '${inc}'})-[r:RELATED_TO]->(:Incident {slug: '${inc2}'}) RETURN count(r) AS n`],
     ['organization incidents',  orgIncidents.onRequestPatch,   'Organization', org, { incidents: [{ incidentSlug: inc }] },    'edge:ORCHESTRATED_BY', `MATCH (:Incident {slug: '${inc}'})-[r:ORCHESTRATED_BY]->(:Organization {slug: '${org}'}) RETURN count(r) AS n`],
     ['organization operations', orgOperations.onRequestPatch,  'Organization', org, { operations: [{ operationSlug: op2 }] },  'edge:ORCHESTRATED_BY', `MATCH (:Operation {slug: '${op2}'})-[r:ORCHESTRATED_BY]->(:Organization {slug: '${org}'}) RETURN count(r) AS n`],
     ['organization units',      orgUnits.onRequestPatch,       'Organization', org, { units: [{ unitSlug: unit }] },          'edge:PART_OF',         `MATCH (:Unit {slug: '${unit}'})-[r:PART_OF]->(:Organization {slug: '${org}'}) RETURN count(r) AS n`],

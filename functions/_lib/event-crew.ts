@@ -9,10 +9,11 @@
  * crew of a transport is CREW_OF (functions/_lib/crew.ts) and is not touched here.
  *
  * Adding someone as crew also makes them one of the event's people. Removing them from the crew leaves them there.
+ *
+ * The editors save to the event's working copy (working-crew.ts); publishing writes it with `crewStatements`.
  */
 
-import { runCypher, type CypherStatement, type Neo4jEnv } from './neo4j.ts'
-import { updateEntity, type Actor, type Channel } from './entity-facade.ts'
+import type { CypherStatement, Neo4jEnv } from './neo4j.ts'
 import { findInvalidRole } from './role-scopes.ts'
 import { findMisfitRole } from './crew-kind.ts'
 import { ADMIN_EDGE } from './edge-set.ts'
@@ -91,58 +92,4 @@ export async function checkRoles(env: Neo4jEnv, transportSlug: string, crew: Eve
   const bad = await findInvalidRole(env, 'crew', crew.map(c => c.role))
   if (bad) return `Ukjent rolle for mannskap: ${bad}`
   return await findMisfitRole(env, transportSlug, crew.map(c => c.role))
-}
-
-/**
- * Replace the crew of one transport on one event with `crew`, atomically. Returns the assignment ids in input order.
- * A bad row fails the whole save.
- */
-export async function replaceEventCrew(
-  env:           Neo4jEnv,
-  eventSlug:     string,
-  transportSlug: string,
-  crew:          EventCrewInput[],
-  by:            { actor: Actor; via: Channel },
-): Promise<{ ids: string[] } | { error: string; status: number }> {
-  const shape = crewShapeError(crew)
-  if (shape) return { error: shape, status: 400 }
-
-  const badRole = await checkRoles(env, transportSlug, crew)
-  if (badRole) return { error: badRole, status: 400 }
-
-  const params = { event: eventSlug, transport: transportSlug }
-  const found = await runCypher<{ label: string }>(env, `
-    MATCH ${EVENT}-[:USED]->(:Transport {slug: $transport})
-    RETURN CASE WHEN e:Operation THEN 'Operation' ELSE 'Incident' END AS label
-  `, params, 'Read')
-  if (!found.length) return { error: `Transportmiddelet ${transportSlug} er ikke knyttet til ${eventSlug}`, status: 404 }
-  const personEdge = found[0].label === 'Operation' ? 'PARTICIPATED_IN' : 'INVOLVED_IN'
-
-  const missing = await runCypher<{ slug: string }>(env, `
-    UNWIND $slugs AS slug
-    OPTIONAL MATCH (p:Person {slug: slug})
-    WITH slug, p WHERE p IS NULL
-    RETURN slug
-  `, { slugs: [...new Set(crew.map(c => c.personSlug))] }, 'Read')
-  if (missing.length) return { error: `Finnes ikke: ${missing.map(m => `person:${m.slug}`).join(', ')}`, status: 400 }
-
-  const old = await runCypher<{ id: string; personSlug: string }>(env, `
-    MATCH (p:Person)-[:SERVED_AS]->(a:CrewAssignment)-[:ON_EVENT]->${EVENT},
-          (a)-[:ABOARD]->(:Transport {slug: $transport})
-    RETURN a.id AS id, p.slug AS personSlug
-  `, params, 'Read')
-  const oldPerson = new Map(old.map(o => [o.id, o.personSlug]))
-
-  const items = crew.map((c, i) => {
-    // A row moved to another person is a new assignment; so is an id this list doesn't have.
-    const kept = !!c.id && oldPerson.get(c.id) === c.personSlug
-    return { kept, id: kept ? c.id! : crypto.randomUUID(), personSlug: c.personSlug!, role: c.role || null, order: i + 1 }
-  })
-
-  const res = await updateEntity(env, {
-    labels: [found[0].label], slug: eventSlug, actor: by.actor, via: by.via, summary: ['crew'],
-    extra: crewStatements(params, items, personEdge),
-  })
-  if (res === 'missing') return { error: `Finnes ikke: ${eventSlug}`, status: 404 }
-  return { ids: items.map(i => i.id) }
 }

@@ -25,7 +25,7 @@ const defs: Record<string, QueryDef> = {}
 for (const [what, { label, key }] of Object.entries(KINDS)) {
   defs[what] = {
     access: 'editor',
-    ...(what === 'operation' ? { workingNames: EVENT_NAMES } : {}),
+    ...(what === 'operation' || what === 'incident' ? { workingNames: EVENT_NAMES } : {}),
     params: { slugs: { list: 'string', max: 200 } },
     cypher: `
       MATCH (n:\`${label}\`) WHERE n.${key} IN $slugs

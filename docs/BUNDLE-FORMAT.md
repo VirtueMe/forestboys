@@ -149,9 +149,9 @@ review shows it. Ingest refuses all of this.
 | `set-note` | The whole note on a relation (membership, attendance, incident, operation, stay, rank); no sections removes it. `expectedSha` is what it was. |
 | `set-note` `owner` | The person whose note it is, when the copy is not theirs: a membership or attendance note saved on a unit's page (#583), a stay note on a place's page (#585). |
 | `set-names` | A station's other names, the whole list; publishing replaces them. `expectedSha` is what the list was (#585). |
-| `set-crew` | The crew of one transport on an operation, the whole list, people by `id`; publishing replaces it. `expectedSha` is what the list was (#584). |
+| `set-crew` | The crew of one transport on an event, the whole list, people by `id`; publishing replaces it. `expectedSha` is what the list was (#584). |
 
-Persons, units, locations, stations and operations (`event`; an incident's editors still write the graph) have working copies (`KINDS` in `functions/_lib/entity-working.ts`). A unit's copy holds its members
+Persons, units, locations, stations and events (operations and incidents, `event`) have working copies (`KINDS` in `functions/_lib/entity-working.ts`). A unit's copy holds its members
 and attendees as links that lead to it, with their `order` only when the editor changed the order. An event's kind cannot be
 changed while its copy holds edits.
 

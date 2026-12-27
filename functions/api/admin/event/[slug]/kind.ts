@@ -52,8 +52,8 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     if (!current?.kind) return json({ error: 'Node not found or not an Incident/Operation' }, 404)
     if (current.kind === target) return json({ ok: true, kind: target, unchanged: true })
 
-    // Saved edits are an Operation's (#584): changing the kind would strand them.
-    if (await hasWaitingCopy(env, env.WORKING, `Operation:${slug}`)) return json({ error: WAITING_COPY }, 409)
+    // Saved edits are made for the kind the event has (#584, #610): changing it would strand them.
+    if (await hasWaitingCopy(env, env.WORKING, `${current.kind === 'incident' ? 'Incident' : 'Operation'}:${slug}`)) return json({ error: WAITING_COPY }, 409)
 
     const slugs = [slug]
     if (target === 'operation') {

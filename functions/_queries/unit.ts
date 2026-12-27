@@ -106,7 +106,7 @@ export const unitQueries = defineQueries('unit', {
              coalesce(r.order, 999) AS \`order\`
       ORDER BY CASE WHEN r.description IS NOT NULL THEN 1 ELSE 0 END,
                \`order\`, name`,
-    workingNames: { ...UNIT_NAMES, only: { column: 'label', value: 'Unit' } },
+    workingNames: { ...UNIT_NAMES, only: { column: 'label', values: ['Unit'] } },
   },
 
   // Sub-units — exclude training courses (own table below).

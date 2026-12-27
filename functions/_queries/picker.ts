@@ -34,8 +34,8 @@ export const pickerQueries = defineQueries('picker', {
   incidents: picker(`
       MATCH (i:Incident)
       RETURN i.slug AS slug,
-             i.title + CASE WHEN i.date IS NOT NULL THEN ' · ' + i.date ELSE '' END AS name
-      ORDER BY i.date DESC, i.title`),
+             i.title + CASE WHEN i.date IS NOT NULL THEN ' · ' + i.date ELSE '' END AS name, i.date AS date
+      ORDER BY i.date DESC, i.title`, { workingNames: { ...EVENT_NAMES, date: 'date' } }),
   operations: picker(`
       MATCH (op:Operation)
       RETURN op.slug AS slug, op.codeName AS name

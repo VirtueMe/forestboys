@@ -7,7 +7,7 @@
 export type RelationList = 'memberships' | 'attendances' | 'operations' | 'incidents' | 'stays' | 'ranks' | 'members' | 'attendees' | EventList
 
 /** An event's lists. */
-export type EventList = 'people' | 'units' | 'organizations' | 'subOperations' | 'opIncidents' | 'fromLocation' | 'toLocation' | 'fromStation' | 'toStation' | 'transport'
+export type EventList = 'people' | 'units' | 'organizations' | 'subOperations' | 'opIncidents' | 'fromLocation' | 'toLocation' | 'fromStation' | 'toStation' | 'transport' | 'subIncidents' | 'inOperation' | 'atLocation' | 'atStation'
 
 export interface LinkChange {
   list:       RelationList

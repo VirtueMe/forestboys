@@ -68,7 +68,7 @@
       <label class="edit-label" for="edit-event-name">{{ nameLabel }}</label>
       <input id="edit-event-name" v-model="draft.name" class="edit-input" type="text" required />
     </div>
-    <ChangeMarks at="field" target="codeName" />
+    <ChangeMarks at="field" :target="baseline.kind === 'operation' ? 'codeName' : 'title'" />
 
     <div class="edit-row">
       <label class="edit-label" for="edit-event-slug">Slug</label>
@@ -260,7 +260,6 @@ async function flipKind(slug: string, force: boolean): Promise<boolean> {
     }
     return false
   }
-  emit('kindFlipped', draft.value.kind)
   baseline.value.kind = draft.value.kind
   blockerOpen.value   = false
   return true
@@ -277,7 +276,7 @@ async function forceDemote() {
   error.value  = null
   try {
     draft.value.kind = 'incident'
-    await flipKind(slug, true)
+    if (await flipKind(slug, true)) emit('kindFlipped', 'incident')
   } catch (e) {
     error.value = (e as Error).message
   } finally {
@@ -325,11 +324,14 @@ async function save() {
   renameConfirmed = false
   saving.value = true
   error.value  = null
+  // Told when the fields are saved too: the page is read again then, and would else be read in the middle of the save.
+  let flipped: EventKind | null = null
   try {
-    // The fields are saved while the event is the kind the page knows how to save: before a promotion, so an
-    // incident's go straight to the graph and follow it, and after a demotion, which is refused while edits wait.
-    const flips = draft.value.kind !== baseline.value.kind
-    if (flips && draft.value.kind === 'incident' && !await flipKind(slug, false)) return
+    // The kind first: it is refused while edits wait, and the fields below are edits that wait.
+    if (draft.value.kind !== baseline.value.kind) {
+      if (!await flipKind(slug, false)) return
+      flipped = draft.value.kind
+    }
 
     let renamed: string | null = null
     const body: Record<string, unknown> = {}
@@ -351,7 +353,6 @@ async function save() {
       emit('saved', out)
       if (out.slug && out.slug !== slug) renamed = out.slug
     }
-    if (flips && draft.value.kind === 'operation' && !await flipKind(renamed ?? slug, false)) return
     // Slug rename: the URL must change; tell parents so they can navigate.
     if (renamed) emit('slugChanged', renamed)
     snapshot()
@@ -359,6 +360,7 @@ async function save() {
     error.value = (e as Error).message
   } finally {
     saving.value = false
+    if (flipped) emit('kindFlipped', flipped)
   }
 }
 

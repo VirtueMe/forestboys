@@ -29,7 +29,7 @@ export const sourceQueries = defineQueries('source', {
   // (160 in December 2026). A source past 500 needs a count of its own.
   referrers: {
     access: 'public',
-    workingNames: { kind: 'event', slug: 'key', name: 'name', only: { column: 'kind', value: 'Operation' } },
+    workingNames: { kind: 'event', slug: 'key', name: 'name', only: { column: 'kind', values: ['Operation', 'Incident'] } },
     params: { id: 'string' },
     cypher: `
       MATCH (s:Source {id: $id})

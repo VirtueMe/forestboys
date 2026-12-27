@@ -37,7 +37,7 @@
       :saved-sections="savedSections"
       :data="relationsData"
       :demote-blockers="demoteBlockers"
-      :send="neoEvent.kind === 'operation' ? working.send : undefined"
+      :send="working.send"
       :pending-slug="working.state.newSlug"
       @saved-scalar="onSavedScalar"
       @kind-flipped="() => loadEditor(props.event.slug)"
@@ -296,7 +296,10 @@ const saved = computed(() => working.state.pending && working.state.slug === pro
 const shown = computed<IdbEventDetail>(() => {
   const view = saved.value
   if (!view) return props.event
-  const { codeName, date } = view.props
+  const { date } = view.props
+  const name = view.props.codeName ?? view.props.title
+  // An incident happens at one place, shown where an operation's «Fra Sted» is (fetchEventDetailFromNeo4j).
+  const incident = props.event.kind === 'incident'
 
   /** The one link of a slot: the new one, none when it was only taken off, else as published. */
   const slot = <T,>(list: string, was: T) => {
@@ -312,12 +315,12 @@ const shown = computed<IdbEventDetail>(() => {
 
   return {
     ...props.event,
-    title:        codeName ? String(codeName.to) : props.event.title,
+    title:        name ? String(name.to) : props.event.title,
     date:         date ? (typeof date.to === 'string' ? date.to : undefined) : props.event.date,
     description:  view.sections?.flatMap(s => blocksOf(s.content)) ?? props.event.description,
-    locationFrom: slot('fromLocation', props.event.locationFrom),
+    locationFrom: slot(incident ? 'atLocation' : 'fromLocation', props.event.locationFrom),
     locationTo:   slot('toLocation', props.event.locationTo),
-    stationFrom:  slot('fromStation', props.event.stationFrom),
+    stationFrom:  slot(incident ? 'atStation' : 'fromStation', props.event.stationFrom),
     stationTo:    slot('toStation', props.event.stationTo),
     people:       people.map(p => ({ slug: p.targetSlug, name: p.targetName })),
   }

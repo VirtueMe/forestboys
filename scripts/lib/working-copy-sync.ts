@@ -30,7 +30,7 @@ const COPIES: { kind: WorkingKind; label: string; linked: (label: string) => str
   { kind: 'unit',   label: 'Unit',   linked: label => `MATCH (e:Unit)<-[:MEMBER_OF|ATTENDED]-(n:${label})` },
   { kind: 'location', label: 'Location', linked: label => `MATCH (e:Location)<-[:STATIONED_AT]-(n:${label})` },
   { kind: 'station',  label: 'Station',  linked: label => `MATCH (e:Station)<-[:STATIONED_AT]-(n:${label})` },
-  { kind: 'event',    label: 'Operation', linked: label => `MATCH (e:Operation)-[:PARTICIPATED_IN|ORCHESTRATED_BY|RELATED_TO|FROM|TO|FROM_STATION|TO_STATION|USED]-(n:${label})` },
+  { kind: 'event',    label: 'Operation|Incident', linked: label => `MATCH (e:Operation|Incident)-[:PARTICIPATED_IN|INVOLVED_IN|ORCHESTRATED_BY|RELATED_TO|FROM|TO|FROM_STATION|TO_STATION|AT|AT_STATION|USED]-(n:${label})` },
 ]
 
 export interface Touched {
@@ -94,7 +94,7 @@ export async function touchedCopies(
         const RETURN = 'RETURN e.id AS id, e.slug AS slug'
         if (written[kind].length) await take(`MATCH (e:${label}) WHERE e.sanityId IN $ids ${RETURN}`, written[kind])
         for (const r of removed) {
-          if (r.label.split('|').includes(label)) await take(`MATCH (e:${label}) WHERE e.sanityId IN $ids ${RETURN}`, r.ids)
+          if (r.label.split('|').some(l => label.split('|').includes(l))) await take(`MATCH (e:${label}) WHERE e.sanityId IN $ids ${RETURN}`, r.ids)
           await take(`${linked(r.label)} WHERE n.sanityId IN $ids ${RETURN}`, r.ids)
         }
         // A copy that was emptied stays in R2 (it counts as none): it goes too, and is listed with the rest.

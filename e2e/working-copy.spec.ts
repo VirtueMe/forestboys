@@ -346,3 +346,54 @@ test.describe('an operation with a working copy', () => {
     expect(calls).toEqual([['PATCH', api, null, event.slug], ['POST', `${api}/publish`, 'e2', event.slug]])
   })
 })
+
+// And an incident's (#610). No incident is recorded: the operation's page is answered as one.
+test.describe('an incident with a working copy', () => {
+  const event = PAGES.find(p => p.kind === 'event')!
+  const api = `/api/admin/event/${event.slug}`
+
+  test('a save carries the version, and the saved title and place are shown', async ({ page }) => {
+    const calls: [string, string, string | null, string | null][] = []
+    let name: string | null = null
+    await replayPage(page, event, { as: 'admin' })
+    await page.route('**/api/neo4j/read', async route => {
+      const body = route.request().postDataJSON() as { name: string; params?: Record<string, unknown> }
+      const incident = { kind: 'incident', title: event.title, name: event.title, date: '1944-05-01' }
+      if (body.name === 'event.bySlug' || body.name === 'event.head') return route.fulfill({ json: { rows: [incident] } })
+      if (body.name.startsWith('event.incident') || body.name.startsWith('relation.') || body.name.startsWith('picker.')) return route.fulfill({ json: { rows: [] } })
+      return route.fallback()
+    })
+    await page.route(new RegExp(`${api}(/working)?$`), async route => {
+      const request = route.request()
+      const path = new URL(request.url()).pathname
+      const method = request.method()
+      if (method === 'GET' && path === `${api}/working`) {
+        const pending = name !== null
+        return route.fulfill({ json: {
+          etag: pending ? 'e2' : null, pending, editors: pending ? [EDITOR] : [], stamps: {}, sections: null, notes: [], knownRank: null,
+          props: pending ? { title: { from: event.title, to: name } } : {},
+          links: pending ? [{ list: 'atLocation', action: 'add', targetSlug: 'her', targetName: 'Her Gård', edgeId: null, fields: {} }] : [],
+          changes: pending ? [{ key: 'prop:title', at: 'field', target: 'title', action: 'change', label: 'Navn', published: event.title, by: EDITOR }] : [],
+        } })
+      }
+      if (method === 'GET') return route.fallback()
+      calls.push([method, path, request.headers()['x-working-etag'] ?? null, request.headers()['x-working-operation'] ?? null])
+      name = (request.postDataJSON() as { name: string }).name
+      return route.fulfill({ json: { ok: true, etag: 'e2', kind: 'incident', slug: event.slug, name } })
+    })
+    await page.goto(event.path)
+    await page.getByRole('button', { name: 'Rediger', exact: true }).click()
+
+    await page.locator('#edit-event-name').fill('Arrestasjonen')
+    await page.getByRole('button', { name: /^Lagre/ }).last().click()
+    await expect(bar(page)).toContainText('Kari Redaktør')
+    expect(calls).toEqual([['PATCH', api, null, event.slug]])
+
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Arrestasjonen' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Her Gård' })).toBeVisible()
+    await page.getByRole('button', { name: 'Rediger', exact: true }).click()
+    await expect(page.locator('#edit-event-name')).toHaveValue('Arrestasjonen')
+    await expect(page.getByTestId('change-mark')).toHaveCount(1)
+  })
+})

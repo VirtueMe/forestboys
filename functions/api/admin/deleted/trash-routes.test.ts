@@ -22,7 +22,7 @@ const call = (h: unknown, params: Record<string, string>, method = 'GET', query 
 
 const { findEntity } = await import('~/_lib/entity-working.ts')
 const { deletePersonStub } = await import('~/_lib/person-stub.ts')
-const stub = { kind: 'person' as const, id: '1', slug: 'berit', props: { state: 'draft' } }
+const stub = { kind: 'person' as const, label: 'Person', id: '1', slug: 'berit', props: { state: 'draft' } }
 
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(requireAdmin).mockResolvedValue({ id: 'u', name: 'Jan', role: 'admin' } as never) })
 

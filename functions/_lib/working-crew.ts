@@ -1,6 +1,6 @@
 /**
  * The crew of an event's transports in a working copy (#584): one `set-crew` op per transport, holding its whole list, as
- * the editor sends it. Publishing writes it with the statements a direct save uses (event-crew.ts).
+ * the editor sends it. Publishing writes it with `crewStatements` (event-crew.ts).
  */
 
 import type { R2Bucket } from '@cloudflare/workers-types'
@@ -23,9 +23,12 @@ interface LiveCrew {
 
 const slugOf = (ref: string) => ref.slice(ref.indexOf(':') + 1)
 
+/** The link from a person to an event of this label. */
+const personEdge = (label: string) => label === 'Incident' ? 'INVOLVED_IN' : 'PARTICIPATED_IN'
+
 export function readCrew(env: Neo4jEnv, eventSlug: string, transportSlug: string): Promise<LiveCrew[]> {
   return runCypher<LiveCrew>(env, `
-    MATCH (p:Person)-[:SERVED_AS]->(a:CrewAssignment)-[:ON_EVENT]->(:Operation {slug: $event}),
+    MATCH (p:Person)-[:SERVED_AS]->(a:CrewAssignment)-[:ON_EVENT]->(:Operation|Incident {slug: $event}),
           (a)-[:ABOARD]->(:Transport {slug: $transport})
     RETURN a.id AS id, 'Person:' + p.id AS person, p.slug AS personSlug, p.canonicalName AS personName, a.role AS role
     ORDER BY coalesce(a.order, 999), personName`, { event: eventSlug, transport: transportSlug }, 'Read')
@@ -33,13 +36,13 @@ export function readCrew(env: Neo4jEnv, eventSlug: string, transportSlug: string
 
 /** `op` with the slugs the pages have now, as publishing hands it to the apply. */
 export async function crewOpStatements(env: Neo4jEnv, kind: string, slug: string, op: SetCrewOp): Promise<CypherStatement[]> {
-  if (kind !== 'Operation') throw new Error(`set-crew: ${kind}:${slug} is not an Operation`)
+  if (kind !== 'Operation' && kind !== 'Incident') throw new Error(`set-crew: ${kind}:${slug} is not an event`)
   const transport = slugOf(op.transport)
   const live = new Map((await readCrew(env, slug, transport)).map(c => [c.id, c.personSlug]))
   const items = op.crew.map((c, i) => ({
     kept: live.get(c.id) === slugOf(c.person), id: c.id, personSlug: slugOf(c.person), role: c.role, order: i + 1,
   }))
-  return crewStatements({ event: slug, transport }, items, 'PARTICIPATED_IN')
+  return crewStatements({ event: slug, transport }, items, personEdge(kind))
 }
 
 /** The changed lists as the page shows them, by the transport's slug. */
@@ -73,12 +76,12 @@ export async function saveCrew(
 
   const [transport] = await runCypher<{ id: string; used: boolean }>(env, `
     MATCH (t:Transport {slug: $transport})
-    RETURN t.id AS id, EXISTS { (:Operation {slug: $event})-[:USED]->(t) } AS used`,
+    RETURN t.id AS id, EXISTS { (:Operation|Incident {slug: $event})-[:USED]->(t) } AS used`,
     { event: entity.slug, transport: transportSlug }, 'Read')
   const slugs = [...new Set(crew.map(c => c.personSlug!))]
   const people = await runCypher<{ slug: string; id: string; on: boolean }>(env, `
     MATCH (p:Person) WHERE p.slug IN $slugs
-    RETURN p.slug AS slug, p.id AS id, EXISTS { (p)-[:PARTICIPATED_IN]->(:Operation {slug: $event}) } AS on`,
+    RETURN p.slug AS slug, p.id AS id, EXISTS { (p)-[:PARTICIPATED_IN|INVOLVED_IN]->(:Operation|Incident {slug: $event}) } AS on`,
     { event: entity.slug, slugs }, 'Read')
   const person = new Map(people.map(p => [p.slug, p]))
   const missing = slugs.filter(s => !person.has(s))
@@ -98,7 +101,7 @@ export async function saveCrew(
     const own = new Map([...live, ...held?.crew ?? []].map(c => [c.id, c.person]))
     // Taken off the event and not published yet: the page still sends the places they have in the published crew, which
     // go with them. Only a new place puts them back.
-    const removed = new Set(before.ops.flatMap(o => o.op === 'remove-edge' && o.type === 'PARTICIPATED_IN' && o.to === self ? [o.from] : []))
+    const removed = new Set(before.ops.flatMap(o => o.op === 'remove-edge' && o.type === personEdge(entity.label) && o.to === self ? [o.from] : []))
     const rows = crew.map((c) => {
       const who = `Person:${person.get(c.personSlug!)!.id}`
       const kept = !!c.id && own.get(c.id) === who
@@ -114,11 +117,11 @@ export async function saveCrew(
 
     for (const p of people) {
       const from = `Person:${p.id}`
-      const link = (o: BundleOp) => (o.op === 'add-edge' || o.op === 'remove-edge') && o.type === 'PARTICIPATED_IN' && o.from === from
+      const link = (o: BundleOp) => (o.op === 'add-edge' || o.op === 'remove-edge') && o.type === personEdge(entity.label) && o.from === from
       if (!next.some(c => c.person === from) || ops.some(o => o.op === 'add-edge' && link(o))) continue
       // Taken off and put back as crew: they stay.
       if (p.on) ops = ops.filter(o => !link(o))
-      else ops.push({ op: 'add-edge', type: 'PARTICIPATED_IN', from, to: self, props: { ...ADMIN_EDGE }, was: null })
+      else ops.push({ op: 'add-edge', type: personEdge(entity.label), from, to: self, props: { ...ADMIN_EDGE }, was: null })
     }
     return { ops }
   })

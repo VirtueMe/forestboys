@@ -273,27 +273,8 @@ export const PersonInvolvementStrategy: RelationStrategy = {
   // saveNote flips the pivot — the note is stored on Person side, so the
   // person-note endpoint (incident-note) does the work. incidentSlug is the
   // "parent" here, targetSlug the person slug.
-  async saveNote(incidentSlug, personSlug, sections) {
-    const payload = {
-      sections: [...sections].sort((a, b) => a.order - b.order).map(s => ({
-        order:         s.order,
-        content:       s.content,
-        citations:     s.citations.map(c => ({ inline: c.inline, sourceId: c.source.id })),
-        sourcedFromId: s.sourcedFrom?.id ?? null,
-      })),
-    }
-    const res = await authFetch(
-      `/api/admin/person/${encodeURIComponent(personSlug)}/incident-note/${encodeURIComponent(incidentSlug)}`,
-      {
-        method:  'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify(payload),
-      },
-    )
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({})) as { error?: string }
-      throw new Error(body.error ?? `HTTP ${res.status} on note for ${personSlug}`)
-    }
+  async saveNote(incidentSlug, personSlug, sections, send) {
+    await saveNoteForPair(personSlug, incidentSlug, 'incident-note', sections, send)
   },
   targetRoute(entry) { return `/person/${entry.targetSlug}` },
 }

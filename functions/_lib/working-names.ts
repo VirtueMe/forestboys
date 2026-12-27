@@ -7,7 +7,8 @@
 import type { R2Bucket } from '@cloudflare/workers-types'
 import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { listWorkingCopies } from './working-copies.ts'
-import { KINDS } from './entity-working.ts'
+import { KIND_LABELS } from './duplicate.ts'
+import { labelExpr } from './entity-images.ts'
 import type { WorkingNames } from '../_queries/define.ts'
 
 /**
@@ -22,7 +23,7 @@ export async function decorateNames(
   if (within) rows = rows.flatMap(row => row[within] as Record<string, unknown>[])
   await fromCopies(env, bucket, rows, columns, params)
   for (const row of rows) {
-    if (!only || row[only.column] === only.value) row[columns.name] ??= row[columns.slug]
+    if (!only || only.values.includes(row[only.column] as string)) row[columns.name] ??= row[columns.slug]
   }
 }
 
@@ -36,7 +37,7 @@ async function fromCopies(
     const copies = (await listWorkingCopies(bucket)).filter(c => c.kind === kind)
     if (!copies.length) return
     const pages = await runCypher<{ id: string; slug: string; state: string; birthYear: number | null }>(env, `
-      MATCH (p:${KINDS[kind].label}) WHERE p.id IN $ids
+      MATCH (p:${labelExpr(...KIND_LABELS[kind])}) WHERE p.id IN $ids
       RETURN p.id AS id, p.slug AS slug, coalesce(p.state, 'published') AS state, p.birthYear AS birthYear`,
       { ids: copies.map(c => c.id) }, 'Read')
     const names = new Map(copies.map(c => [c.id, c.name]))
@@ -52,10 +53,11 @@ async function fromCopies(
     for (const row of rows) {
       const page = bySlug.get(row[columns.slug] as string)
       // Two kinds can share a slug: a row of another kind is not this page.
-      if (!page || (only && row[only.column] !== only.value)) continue
+      if (!page || (only && !only.values.includes(row[only.column] as string))) continue
       const year = columns.year ? row[columns.year] ?? page.birthYear : null
       const name = `${names.get(page.id)}${columns.suffix ?? ''}`
-      row[columns.name] = year ? `${name} (${year as number})` : name
+      const date = columns.date ? row[columns.date] : null
+      row[columns.name] = year ? `${name} (${year as number})` : date ? `${name} · ${date as string}` : name
       // A draft has no published version to differ from.
       if (page.state !== 'draft' && columns.mark !== false) row.changed = true
     }
