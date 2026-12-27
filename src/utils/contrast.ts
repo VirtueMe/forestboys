@@ -88,10 +88,15 @@ export interface TextSample {
   fontWeight: number
   /**
    * A glyph the page has declared decoration: hidden from assistive technology (aria-hidden) and made of
-   * no letter or digit (a separator dot, an arrow). WCAG asks no contrast of pure decoration. Words that
+   * no letter or digit (an arrow, an icon glyph). WCAG asks no contrast of pure decoration. Words that
    * are merely aria-hidden are not decoration: they are still read by the eye.
    */
   decorative?: boolean
+  /**
+   * A hidden separator dot, comma or bar. It is not text, but it is seen and groups what is next to it,
+   * so it must reach 3:1.
+   */
+  separator?: boolean
 }
 
 export interface Violation {
@@ -140,7 +145,7 @@ function background(sample: TextSample): { bg: Rgba } | { reason: string } {
   return { bg }
 }
 
-/** Judge every sample against WCAG AA for text: 4.5:1, or 3:1 for large text. Groups what is alike. */
+/** Judge every sample against WCAG AA for text: 4.5:1, or 3:1 for large text and hidden separators. Groups what is alike. */
 export function judgeText(samples: TextSample[]): Judged {
   const groups = new Map<string, Violation>()
   const skipped = new Map<string, { reason: string; count: number; examples: string[] }>()
@@ -165,10 +170,10 @@ export function judgeText(samples: TextSample[]): Judged {
     const fg = over({ ...fgRaw, a: fgRaw.a * s.opacity }, bgResult.bg)
     const ratio = contrastRatio(fg, bgResult.bg)
     const large = isLargeText(s.fontSize, s.fontWeight)
-    const required = large ? 3 : 4.5
+    const required = large || s.separator ? 3 : 4.5
     if (ratio >= required) { passed++; continue }
 
-    const key = [hex(fg), hex(bgResult.bg), s.fontSize, s.fontWeight].join('|')
+    const key = [hex(fg), hex(bgResult.bg), s.fontSize, s.fontWeight, required].join('|')
     const g = groups.get(key) ?? {
       ratio: Math.round(ratio * 100) / 100, required, fg: hex(fg), bg: hex(bgResult.bg),
       fontSize: s.fontSize, fontWeight: s.fontWeight, large, count: 0, examples: [],
