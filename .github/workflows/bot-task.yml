@@ -110,12 +110,17 @@ jobs:
               json.dump(payload, f)
           PYEOF
 
+      - name: Read the model
+        id: model
+        run: echo "id=$(cat scripts/bot/model.txt)" >> "$GITHUB_OUTPUT"
+
       - name: Build fixture for the prompt
         id: fixture
         env:
           OUTLINE_ID:   ${{ steps.parse.outputs.outlineId }}
           OUTLINE_REV:  ${{ steps.parse.outputs.outlineRev }}
           PROMPT_HASH:  ${{ steps.parse.outputs.promptHash }}
+          MODEL_ID:     ${{ steps.model.outputs.id }}
         run: |
           # similar-accepts / similar-denials remain empty placeholders for
           # phases 9–10 (denied-corpus + few-shot). Outline body + live
@@ -137,7 +142,7 @@ jobs:
                   'PROMPT_HASH':          os.environ['PROMPT_HASH'],
                   'BUNDLE_ID':            bundle_id,
                   'CREATED_AT':           created_at,
-                  'MODEL_ID':             'claude-opus-4-7',
+                  'MODEL_ID':             os.environ['MODEL_ID'],
                   'OUTLINE_JSON':         ctx['outline'],
                   'LIVE_ENTITIES_JSON':   ctx['referencedEntities'],
                   'SIMILAR_ACCEPTS_JSON': [],
@@ -184,10 +189,11 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Run Claude
+        id: claude
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          claude_args: "--allowedTools Read,Write"
+          claude_args: "--model ${{ steps.model.outputs.id }} --allowedTools Read,Write"
           prompt: ${{ steps.render.outputs.prompt }}
 
       - name: Validate output
@@ -268,3 +274,18 @@ jobs:
       # Closing on successful ingest is the ingest endpoint's responsibility
       # (it has the bundle URL to comment with). On failure the issue stays
       # open with the workflow's failure log so it can be re-run.
+
+      # Every run is recorded, the failed and skipped ones too (#338).
+      - name: Record the run
+        if: always()
+        env:
+          JOB_STATUS:        ${{ job.status }}
+          SKIPPED:           ${{ steps.skip_check.outputs.skipped }}
+          SKIP_REASON:       ${{ steps.skip_check.outputs.skip_reason }}
+          OUTPUT_PATH:       ${{ steps.fixture.outputs.output_path }}
+          EXECUTION_FILE:    ${{ steps.claude.outputs.execution_file }}
+          INGEST_URL:        ${{ vars.PROPOSAL_INGEST_URL }}
+          BOT_INGEST_SECRET: ${{ secrets.BOT_INGEST_SECRET }}
+          ISSUE_NUMBER:      ${{ github.event.issue.number }}
+          ACTIONS_RUN_URL:   ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/bot/report-run.ts

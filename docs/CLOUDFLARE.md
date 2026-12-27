@@ -53,7 +53,7 @@ applies to Standard only).
 | `SESSION_SECRET` | required | signs the session cookie and the direct-login token |
 | `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD` | required | the connection every function uses to the graph (the Query API, `functions/_lib/neo4j.ts`) |
 | `NEO4J_HTTP_URI`, `NEO4J_DATABASE` | optional | override the HTTP address and the database name derived from `NEO4J_URI` |
-| `BOT_INGEST_SECRET` | required for bundles | signs `POST /api/proposals/ingest` (the bot, `scripts/bundles/send-bundles.ts`), the request dispatch and the entity lookup/context endpoints |
+| `BOT_INGEST_SECRET` | required for bundles | signs `POST /api/proposals/ingest` (the bot, `scripts/bundles/send-bundles.ts`), the bot's run records (`POST /api/proposals/runs`), the request dispatch and the entity lookup/context endpoints |
 | `GITHUB_CLIENT_SECRET` | for GitHub login | the OAuth app's secret |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google login | the Google OAuth client |
 | `ADMIN_EMAILS` | optional | comma-separated emails that become `admin` on their first sign-in |
