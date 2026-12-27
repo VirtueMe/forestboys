@@ -1,5 +1,5 @@
 ---
-status: vision
+status: vision, open questions decided 2026-12-27
 audience: developer (Benny), editors (Jan, Rolf), future steward
 ---
 
@@ -91,11 +91,70 @@ Two kinds of output come from the same analysis:
 - **Small, removable parts.** Workers, issues and Actions are standard building blocks; any of them can be replaced
   without redesigning the loop.
 
-## Open questions
+## Decisions (#351)
 
-- Which events count as "a document changed", and how are they detected?
-- How often should scheduled analyses run, and over what selection of documents?
-- How should editors trigger analyses in the interface?
-- What is the cost ceiling per analysis and per month, and how is it enforced?
-- Who reviews system proposals before they become development work?
-- What is a "document"? Today it is an Outline. Source scans and archive pages are not analysable yet.
+All decided by Benny (developer) on 2026-12-27. None of them needed Jan or Rolf.
+
+| Question | Decision |
+| --- | --- |
+| What is a document? | An **Outline**. Source scans and archive pages come later, and need their own text and content version first. |
+| What starts an analysis? | A person, by hand: from the outline page, or a selection in a list (#343). |
+| What counts as changed? | A new content hash of the outline's text (`outlineContentSha`). A change to metadata only does not count. Automatic queuing on a change (#341) is **later**, once we know what a run uses of the quota. |
+| Schedule | **None** in the first version. #342 is later. |
+| Who may start one? | **Admins** only (`docs/ROLES.md`). Editors see the state, not the button. |
+| Cost ceiling | **Count runs**, not money or tokens. Defaults: **20 runs per month** and **200 000 characters of input per run**, both site settings an admin can change. |
+| Who reviews system proposals? | The developer. Jan or Rolf are asked, in Norwegian with the source quoted, when the need is about history rather than code. |
+
+The bot signs in with a Claude Code OAuth token, a subscription, so a run has no bill in kroner. Tokens are still
+recorded per run (#338) where the run reports them. The two default numbers are starting guesses, not measurements.
+
+The questions about change detection (#341) and the schedule (#342) come back when those are picked up: which events
+queue a job (saved by an editor, imported by the Sanity sync, created), and how often and over what selection.
+
+## The loop as designed
+
+Not all of this is built; *What is in place* above says what exists.
+
+```
+Admin: outline page or selected list
+        │
+        ▼
+  Trigger door (#340): refuses a duplicate, or when the month's runs are spent (#344)
+        │
+        ▼
+  GitHub issue (job) ──► GitHub Action runs Claude with the model snapshot (#339)
+        │
+        ▼
+  Run record in R2 (#338), also for failed and skipped runs
+        │
+        ├──► Bundle ──► /api/proposals/ingest ──► review: accept / deny (#345, #346)
+        │
+        └──► System proposals (#347, grouped by #348)
+                   │
+                   ▼
+             Issue: system-proposal + status: needs-triage
+                   │  a person adds `approved` (#349)
+                   ▼
+             Developer builds ──► re-analyse, after a person confirms (#350)
+```
+
+### Labels
+
+| Label | Meaning |
+| --- | --- |
+| `bot-task` | the job issue today; #340 may rename or alias it to `analysis` |
+| `outline:<slug>` | the document the job is for |
+| `system-proposal` | a need the model cannot express (not created yet) |
+| `status: needs-triage` | waiting for a person |
+| `approved` | a person has said work may start (not created yet) |
+
+### Secrets and variables
+
+| Name | Where | For |
+| --- | --- | --- |
+| `GITHUB_TOKEN`, `GITHUB_REPO` | Cloudflare | creating the job issue |
+| `BOT_INGEST_SECRET` | Cloudflare and GitHub Actions | the bot's calls to the site |
+| `PROPOSAL_INGEST_URL` | GitHub Actions variable | where the bundle is posted |
+| `CLAUDE_CODE_OAUTH_TOKEN` | GitHub Actions | running Claude |
+
+The decisions add no Cloudflare binding, cron or variable. `docs/CLOUDFLARE.md` changes when a build issue adds one.
