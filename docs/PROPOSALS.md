@@ -1250,6 +1250,9 @@ start and end time, the issue and the Actions run (`functions/_lib/analysis-run.
 
 The model is named once, in `scripts/bot/model.txt`.
 
+Admins see the runs at `/admin/proposals/runs` (`GET /api/admin/proposals/runs`), newest first. The row is kept in the
+record's custom metadata, so the list reads no record.
+
 **Replay.** `npm run analysis:replay -- <runId>` prints the recorded prompt. With `--run` it also runs Claude on it
 locally and leaves what it wrote in a new temporary folder; nothing is sent to the site. It reads the record with
 `GET /api/proposals/runs?id=<runId>` (bearer `BOT_INGEST_SECRET`) from the site `PROPOSAL_INGEST_URL` points at, so

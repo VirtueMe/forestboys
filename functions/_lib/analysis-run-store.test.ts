@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import { listRuns, writeRun } from './analysis-run-store.ts'
+import type { RunRecord } from './analysis-run.ts'
+import { memoryR2 } from './memory-r2.ts'
+
+const run = (outline: string, startedAt: string, rest: Partial<RunRecord> = {}): RunRecord => ({
+  runId: `run:${outline}:${startedAt}`, status: 'succeeded', error: null,
+  document: { kind: 'Outline', id: outline, rev: 'abc' }, model: { requested: 'model-a', used: [] },
+  prompt: { file: 'f', sha: 's', requestHash: 'h', text: 'long' }, modelVersion: null, context: null, output: null,
+  usage: null, costUsd: null, startedAt, finishedAt: startedAt, issueNumber: null, actionsRunUrl: null, ...rest,
+})
+
+describe('the list of analysis runs', () => {
+  it('is newest first, whatever the outline is called', async () => {
+    const bucket = memoryR2() as unknown as R2Bucket
+    await writeRun(bucket, run('a', '2026-12-01T10:00:00Z'))
+    await writeRun(bucket, run('b', '2026-11-01T10:00:00Z'))
+    await writeRun(bucket, run('c', '2026-12-02T10:00:00Z'))
+    expect((await listRuns(bucket)).map(r => r.outline)).toEqual(['c', 'a', 'b'])
+  })
+
+  it('adds up fresh and cached input, and shows the model asked for when none reported', async () => {
+    const bucket = memoryR2() as unknown as R2Bucket
+    await writeRun(bucket, run('a', '2026-12-01T10:00:00Z', { usage: { input_tokens: 2, cache_creation_input_tokens: 10, cache_read_input_tokens: 5, output_tokens: 7 } }))
+    expect((await listRuns(bucket))[0]).toMatchObject({ inputTokens: 17, outputTokens: 7, model: 'model-a' })
+  })
+})

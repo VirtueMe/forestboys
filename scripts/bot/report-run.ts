@@ -27,7 +27,7 @@ await sendRun(buildRun({
   requestHash:   request.promptHash,
   startedAt:     (fixture?.vars.CREATED_AT as string | undefined) ?? new Date().toISOString(),
   status,
-  error:         status === 'failed' ? `job ${env.JOB_STATUS}: see the Actions run` : env.SKIP_REASON || null,
+  error:         status === 'failed' ? `Jobben stoppet (${env.JOB_STATUS}). Se GitHub-kjøringen.` : env.SKIP_REASON || null,
   context:       fixture?.vars ?? null,
   promptText:    read('/tmp/prompt.txt'),
   output:        read(env.OUTPUT_PATH),

@@ -75,6 +75,11 @@
                 Alle bundles
               </router-link>
             </li>
+            <li>
+              <router-link to="/admin/proposals/runs" class="nav-link nav-link-nested" active-class="active">
+                Analyser
+              </router-link>
+            </li>
           </ul>
         </div>
 
@@ -199,6 +204,7 @@ const crumb = computed(() => {
   if (route.path.startsWith('/admin/sources'))   return 'Kilder'
   if (route.path.startsWith('/admin/users'))     return 'Brukere'
   if (route.path.startsWith('/admin/deleted'))   return 'Slettede sider'
+  if (route.path.startsWith('/admin/proposals/runs')) return 'Forslag · Analyser'
   if (route.path.startsWith('/admin/proposals')) return 'Forslag'
   if (route.path.startsWith('/admin/search'))    return 'Søk'
   if (route.path.startsWith('/admin/review'))    return 'Gjennomgang'
