@@ -17,7 +17,7 @@
  * Optional:
  *   ENTITY_CONTEXT_BASE  — defaults to PROPOSAL_INGEST_URL's origin
  *   PORT                 — defaults to 8789
- *   MODEL_ID             — defaults to claude-opus-4-7
+ *   MODEL_ID             — overrides scripts/bot/model.txt
  *
  * Then point the CF dev env (`.dev.vars`) at this runner:
  *   BOT_DISPATCH_URL=http://localhost:8789/dispatch
@@ -28,6 +28,7 @@
 import 'dotenv/config'
 import http from 'node:http'
 import crypto from 'node:crypto'
+import { analysisModel, buildRun, sendRun } from './run-record.ts'
 import { spawn } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
@@ -38,7 +39,7 @@ const INGEST_URL          = required('PROPOSAL_INGEST_URL')
 const CONTEXT_BASE        = (process.env.ENTITY_CONTEXT_BASE
                              ?? new URL(INGEST_URL).origin).replace(/\/$/, '')
 const PROMPT_PATH         = path.resolve('scripts/prompts/proposal-bundle.txt')
-const MODEL_ID            = process.env.MODEL_ID ?? 'claude-opus-4-7'
+const MODEL_ID            = analysisModel()
 
 interface DispatchBody {
   outlineId:  string
@@ -108,37 +109,60 @@ async function runBundlePipeline(payload: DispatchBody): Promise<void> {
   const bundleId  = `bundle:${payload.outlineId}:${createdAt}`
   const outputFile = `/tmp/bundle-${payload.outlineId}-${createdAt.replace(/:/g, '-')}.json`
 
-  // Fetch entity context (Outline + referencedEntities).
-  const ctxResp = await fetch(
-    `${CONTEXT_BASE}/api/entity/Outline/${payload.outlineId}/context`,
-    { headers: { Authorization: `Bearer ${SECRET}`, Accept: 'application/json' } },
-  )
-  if (!ctxResp.ok) throw new Error(`context fetch ${ctxResp.status}: ${await ctxResp.text()}`)
-  const ctx = await ctxResp.json() as { outline: unknown; referencedEntities: unknown }
-
+  // One record for the run, whatever happens from here (#338).
   const tmpl = await fs.readFile(PROMPT_PATH, 'utf8')
-  const vars: Record<string, unknown> = {
-    OUTLINE_ID:           payload.outlineId,
-    OUTLINE_REV:          payload.outlineRev,
-    PROMPT_HASH:          payload.promptHash,
-    BUNDLE_ID:            bundleId,
-    CREATED_AT:           createdAt,
-    MODEL_ID:             MODEL_ID,
-    OUTPUT_PATH:          outputFile,
-    OUTLINE_JSON:         ctx.outline,
-    LIVE_ENTITIES_JSON:   ctx.referencedEntities,
-    SIMILAR_ACCEPTS_JSON: [],
-    SIMILAR_DENIALS_JSON: [],
+  let vars: Record<string, unknown> | null = null
+  let rendered: string | null = null
+  let report: string | null = null
+  const record = async (status: 'succeeded' | 'skipped' | 'failed', error: string | null = null) => {
+    const output = await fs.readFile(outputFile, 'utf8').catch(() => null)
+    const run = { documentId: payload.outlineId, documentRev: payload.outlineRev, requestHash: payload.promptHash, startedAt: createdAt }
+    await sendRun(buildRun({ ...run, status, error, context: vars, promptText: rendered, output, report }, tmpl), INGEST_URL, SECRET)
+      .catch((e: Error) => console.error('[runner] run not recorded:', e.message))
   }
-  const rendered = tmpl.replace(/\$\{([A-Z_][A-Z0-9_]*)\}/g, (_, key: string) => {
-    if (!(key in vars)) throw new Error(`Template references undefined var: ${key}`)
-    const v = vars[key]
-    return typeof v === 'string' ? v : JSON.stringify(v, null, 2)
-  })
 
-  console.log(`[runner] running claude -p (output → ${outputFile})`)
-  await runClaude(rendered)
+  try {
+    // Fetch entity context (Outline + referencedEntities).
+    const ctxResp = await fetch(
+      `${CONTEXT_BASE}/api/entity/Outline/${payload.outlineId}/context`,
+      { headers: { Authorization: `Bearer ${SECRET}`, Accept: 'application/json' } },
+    )
+    if (!ctxResp.ok) throw new Error(`context fetch ${ctxResp.status}: ${await ctxResp.text()}`)
+    const ctx = await ctxResp.json() as { outline: unknown; referencedEntities: unknown }
 
+    const values: Record<string, unknown> = {
+      OUTLINE_ID:           payload.outlineId,
+      OUTLINE_REV:          payload.outlineRev,
+      PROMPT_HASH:          payload.promptHash,
+      BUNDLE_ID:            bundleId,
+      CREATED_AT:           createdAt,
+      MODEL_ID:             MODEL_ID,
+      OUTPUT_PATH:          outputFile,
+      OUTLINE_JSON:         ctx.outline,
+      LIVE_ENTITIES_JSON:   ctx.referencedEntities,
+      SIMILAR_ACCEPTS_JSON: [],
+      SIMILAR_DENIALS_JSON: [],
+    }
+    vars = values
+    rendered = tmpl.replace(/\$\{([A-Z_][A-Z0-9_]*)\}/g, (_, key: string) => {
+      if (!(key in values)) throw new Error(`Template references undefined var: ${key}`)
+      const v = values[key]
+      return typeof v === 'string' ? v : JSON.stringify(v, null, 2)
+    })
+
+    console.log(`[runner] running claude -p (output → ${outputFile})`)
+    report = await runClaude(rendered)
+    const skipReason = await ingestOutput(outputFile)
+    await record(skipReason === null ? 'succeeded' : 'skipped', skipReason)
+  } catch (e) {
+    if (e instanceof ClaudeFailed) report = e.report
+    await record('failed', (e as Error).message)
+    throw e
+  }
+}
+
+/** Sends what Claude wrote to ingest. Returns the reason when it opted out instead. */
+async function ingestOutput(outputFile: string): Promise<string | null> {
   // Read what Claude wrote.
   const bundleRaw = await fs.readFile(outputFile, 'utf8')
   const bundle    = JSON.parse(bundleRaw) as Record<string, unknown>
@@ -146,7 +170,7 @@ async function runBundlePipeline(payload: DispatchBody): Promise<void> {
   if (bundle.skip === true) {
     const reason = typeof bundle.reason === 'string' ? bundle.reason : '(no reason)'
     console.log(`[runner] bot opted out: ${reason}`)
-    return
+    return reason
   }
 
   // Validate edge targets exist (live or being created in this bundle).
@@ -197,6 +221,7 @@ async function runBundlePipeline(payload: DispatchBody): Promise<void> {
     throw new Error(`ingest ${ingestResp.status}: ${await ingestResp.text()}`)
   }
   console.log(`[runner] ingest ok: ${await ingestResp.text()}`)
+  return null
 }
 
 interface BundleEntity { entityId: string; ops: { op: string; to?: string; edges?: { to: string }[] }[] }
@@ -381,7 +406,7 @@ Write a single JSON object to ${v.outputPath} matching the bundle shape:
   "outlineRev": "${v.outlineRev}",
   "summary":    "Resolves ${v.kind}:${v.slug} for parent ${v.parentBundle}",
   "createdAt":  "${v.createdAt}",
-  "model":      "claude-opus-4-7",
+  "model":      "${analysisModel()}",
   "promptHash": "resolve000000",
   "entities": [
     {
@@ -408,15 +433,30 @@ Rules:
 `
 }
 
-function runClaude(prompt: string): Promise<void> {
+/** A failed `claude`, with the report it still wrote: the reason, the tokens and the cost are in it. */
+class ClaudeFailed extends Error {
+  report: string
+  constructor(code: number | null, report: string) {
+    let reason = report.trim()
+    try { reason = (JSON.parse(report) as { result?: string }).result ?? reason } catch { /* not a report: show it as it is */ }
+    super(`claude exited with ${code}: ${reason.slice(0, 500)}`)
+    this.report = report
+  }
+}
+
+/** Resolves with Claude Code's JSON report: model, tokens and cost. */
+function runClaude(prompt: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    const proc = spawn('claude', ['-p', prompt, '--allowedTools', 'Read,Write'], {
-      stdio: ['ignore', 'inherit', 'inherit'],
+    const proc = spawn('claude', ['-p', prompt, '--model', MODEL_ID, '--output-format', 'json', '--allowedTools', 'Read,Write'], {
+      stdio: ['ignore', 'pipe', 'inherit'],
     })
+    const out: Buffer[] = []
+    proc.stdout.on('data', (c: Buffer) => out.push(c))
     proc.on('error', reject)
-    proc.on('exit', (code) => {
-      if (code === 0) resolve()
-      else reject(new Error(`claude exited with ${code}`))
+    proc.on('close', (code) => {
+      const report = Buffer.concat(out).toString('utf8')
+      if (code === 0) resolve(report)
+      else reject(new ClaudeFailed(code, report))
     })
   })
 }

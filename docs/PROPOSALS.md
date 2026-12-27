@@ -1235,6 +1235,21 @@ repo. The R2 archive is the durable record; GitHub is just the live queue.
   `If-None-Match: *` returns 412, archiver detects "already archived"
   branch and proceeds to delete only.
 
+## Run records (#338)
+
+Every run that absorbs an outline writes one record, `proposals/runs/<runId>.json` (`runId` = `run:<outlineId>:<isoTimestamp>`), whether it
+succeeded, was skipped or failed. The bot posts it to `POST /api/proposals/runs`, signed like ingest, as the last step
+of `bot-task.yml` and from the local runner (`scripts/bot/run-record.ts`).
+
+The local runner's resolve jobs, which create one missing entity, are not recorded.
+
+The record holds the outline and its revision, the model asked for and the model that ran, the prompt (file, hash,
+rendered text) and the variables it was rendered from, what Claude wrote, the tokens and cost Claude Code reported,
+start and end time, the issue and the Actions run (`functions/_lib/analysis-run.ts`). The graph-model snapshot
+(`modelVersion`) is empty until #339.
+
+The model is named once, in `scripts/bot/model.txt`.
+
 ## Denial-analysis pipeline
 
 Every substantive denial fires off a second GitHub issue (label
