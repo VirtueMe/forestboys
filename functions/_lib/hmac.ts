@@ -26,3 +26,14 @@ function timingSafeEqual(a: string, b: string): boolean {
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
   return diff === 0
 }
+
+/** `Authorization: Bearer <secret>` with the same secret, for the bot's reads. */
+export function verifyBearer(header: string, expected: string): boolean {
+  const prefix = 'Bearer '
+  if (!header.startsWith(prefix)) return false
+  const got = header.slice(prefix.length)
+  if (got.length !== expected.length) return false
+  let mismatch = 0
+  for (let i = 0; i < got.length; i++) mismatch |= got.charCodeAt(i) ^ expected.charCodeAt(i)
+  return mismatch === 0
+}

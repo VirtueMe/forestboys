@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { RunRecord } from '~/_lib/analysis-run.ts'
-import { onRequestPost } from './runs.ts'
+import { onRequestGet, onRequestPost } from './runs.ts'
 
 const SECRET = 'test-secret'
 const run: RunRecord = {
@@ -38,5 +38,23 @@ describe('POST /api/proposals/runs', () => {
     const { status, put } = await send({ ...run, runId: 'run:other:2026-12-27T10:00:00Z' })
     expect(status).toBe(400)
     expect(put).not.toHaveBeenCalled()
+  })
+})
+
+describe('GET /api/proposals/runs', () => {
+  async function read(id: string, secret = SECRET) {
+    const get = vi.fn((key: string) => Promise.resolve(key === `proposals/runs/${run.runId}.json` ? { json: () => Promise.resolve(run) } : null))
+    const request = new Request(`https://site.example/api/proposals/runs?id=${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${secret}` } })
+    const response = await onRequestGet({ request, env: { PROPOSALS: { get }, BOT_INGEST_SECRET: SECRET } } as never)
+    return { status: response.status, body: await response.json() }
+  }
+
+  it('returns one record', async () => {
+    expect(await read(run.runId)).toEqual({ status: 200, body: run })
+  })
+
+  it('answers 404 for an unknown run and 401 for a wrong secret', async () => {
+    expect((await read('run:other:2026-12-27T10:00:00Z')).status).toBe(404)
+    expect((await read(run.runId, 'another-secret')).status).toBe(401)
   })
 })
