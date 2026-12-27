@@ -14,6 +14,7 @@ concurrency:
 permissions:
   contents: read       # checkout + read prompts/SCHEMA
   issues:  write       # comment + close on success/skip
+  id-token: write      # claude-code-action signs in with it
 
 jobs:
   generate:
