@@ -5,6 +5,7 @@
  */
 
 import { runKey, validateRun } from '~/_lib/analysis-run.ts'
+import { writeRun } from '~/_lib/analysis-run-store.ts'
 import { verifyBearer, verifyHmac } from '~/_lib/hmac.ts'
 
 interface Env {
@@ -31,7 +32,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const run = validateRun(body)
   if (typeof run === 'string') return json({ error: run }, 400)
 
-  await env.PROPOSALS.put(runKey(run.runId), JSON.stringify(run), { httpMetadata: { contentType: 'application/json' } })
+  await writeRun(env.PROPOSALS, run)
   return json({ ok: true, runId: run.runId })
 }
 

@@ -42,6 +42,7 @@ const AdminUsersView           = () => import('../pages/AdminUsersView.vue')
 const AdminProposalListView    = () => import('../pages/AdminProposalListView.vue')
 const AdminProposalBundleView  = () => import('../pages/AdminProposalBundleView.vue')
 const AdminProposalArchiveView = () => import('../pages/AdminProposalArchiveView.vue')
+const AdminAnalysisRunsView = () => import('../pages/AdminAnalysisRunsView.vue')
 const AdminProposalArchivedBundleView = () => import('../pages/AdminProposalArchivedBundleView.vue')
 const AdminProposalEntityPreview = () => import('../pages/AdminProposalEntityPreview.vue')
 
@@ -103,6 +104,7 @@ const router = createRouter({
         { path: 'proposals',                                 component: AdminProposalListView },
         { path: 'proposals/archive',                         component: AdminProposalArchiveView },
         { path: 'proposals/archive/:bundleId',                component: AdminProposalArchivedBundleView },
+        { path: 'proposals/runs',                            component: AdminAnalysisRunsView },
         { path: 'proposals/:bundleId',                       component: AdminProposalBundleView },
         { path: 'proposals/:bundleId/preview/:kind/:slug',   component: AdminProposalEntityPreview },
       ],
