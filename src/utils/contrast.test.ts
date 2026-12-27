@@ -124,6 +124,15 @@ describe('judgeText', () => {
     expect(r.violations[0].examples[0]).toContain('Skjult for skjermleser')
   })
 
+  it('asks 3:1 of a hidden separator: less than of text, but not nothing', () => {
+    const at = (color: string) => judgeText([sample({ color, text: '·', separator: true })])
+    expect(at('rgb(136, 136, 136)').passed).toBe(1)            // 3.5:1
+    expect(at('rgb(170, 170, 170)').violations).toMatchObject([{ required: 3 }])
+    // the same colour and size as failing text: reported apart, each with its own requirement
+    const faint = sample({ color: 'rgb(170, 170, 170)' })
+    expect(judgeText([{ ...faint, separator: true }, faint]).violations.map(v => v.required)).toEqual([3, 4.5])
+  })
+
   it('does not judge text over an image or a gradient, and says so', () => {
     const r = judgeText([sample({ backgrounds: null, text: 'På bilde', where: 'figure > figcaption' })])
     expect(r.violations).toEqual([])

@@ -17,14 +17,14 @@ test.describe('the contrast collector and judge', () => {
     const judged = judgeText(samples)
     const failing = judged.violations.flatMap(v => v.examples.map(e => e.replace(/ at .*/, '')))
     // `bad-aria-hidden-words`: hidden from screen readers, but the eye still reads it, so it is judged.
-    expect(failing.sort()).toEqual(['«bad-alpha-black»', '«bad-aria-hidden-words»', '«bad-grey-on-white»', '«bad-inline-grey»', '«bad-opacity-half»', '«bad-placeholder»'])
-    expect(judged.decorative).toBe(2)                           // the dot and the arrow: aria-hidden and no letter
+    expect(failing.sort()).toEqual(['«,»', '«bad-alpha-black»', '«bad-aria-hidden-words»', '«bad-grey-on-white»', '«bad-inline-grey»', '«bad-opacity-half»', '«bad-placeholder»', '«·»'])
+    expect(judged.decorative).toBe(1)                           // the arrow. The faint dot and comma are separators, and fail
 
     expect(judged.notJudged.map(n => [n.reason, n.examples.map(e => e.replace(/ at .*/, ''))])).toEqual([
       ['text over an image or a gradient', ['«notjudged-gradient»', '«notjudged-image»']],
     ])
-    // passing: black on white, large grey, bold large grey, layered. And the bare `ok ` text node before the span.
-    expect(seen.filter(t => t.startsWith('ok')).length).toBe(judged.passed)
+    // passing: black on white, large grey, bold large grey, layered, the bare `ok ` text nodes, and the `|` at 3.5:1.
+    expect(seen.filter(t => t.startsWith('ok') || t === '|').length).toBe(judged.passed)
   })
 
   test('report the numbers a person can check', async ({ page }) => {
