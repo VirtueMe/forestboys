@@ -73,17 +73,16 @@
 
 <script setup lang="ts">
 import EntityStateMarker from '../components/EntityStateMarker.vue'
-import { ref, computed, watch, useTemplateRef, inject, provide } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, computed, watch, useTemplateRef, inject } from 'vue'
 import { useLocationCache } from '../composables/useLocationCache.ts'
 import { usePersonData } from '../composables/usePersonData.ts'
-import { PersonDataKey, ProposalPreviewKey } from '../composables/proposalDataInjection.ts'
-import { provideChangeMarks } from '../composables/useChangeMarks.ts'
+import { PersonDataKey } from '../composables/proposalDataInjection.ts'
 import { useDetailCreateMode } from '../composables/useDetailCreateMode.ts'
-import { PublishElsewhereKey } from '../composables/publishElsewhere.ts'
+import { useRoute, useRouter } from 'vue-router'
 import DetailPage from '../components/DetailPage.vue'
 import AdminViewTabs from '../components/AdminViewTabs.vue'
 import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import { useWorkingPage } from '../composables/useWorkingPage.ts'
 import BundleReviewPanel from '../components/BundleReviewPanel.vue'
 import { useAuth } from '../composables/useAuth.ts'
 import { useEntityBundles } from '../composables/useEntityBundles.ts'
@@ -116,28 +115,10 @@ const {
 const { isCreate, mode, pendingDescription, onCreated, clearPending } =
   useDetailCreateMode({ kind: 'person', pathPrefix: '/person' })
 
-const isProposalPreview = inject(ProposalPreviewKey, false)
-
 const detail = useTemplateRef<{ refresh(): Promise<void> }>('detail')
 
-/** Remounts the header after a publish, which may have published a draft. */
-const published = ref(0)
-async function onWorkingDone(slug: string) {
-  published.value++
-  if (slug !== neo4jPerson.value?.slug) await router.replace({ path: `/person/${slug}`, query: route.query, hash: route.hash })
-  else await detail.value?.refresh()
-}
-
-provide(PublishElsewhereKey, computed(() => !isProposalPreview && working.state.pending))
-
-provideChangeMarks({
-  changes: () => isProposalPreview ? [] : working.state.changes,
-  async undo(key) {
-    const refused = await working.undo(key)
-    // Someone else's save refuses the undo: the page then shows theirs.
-    if (!refused || refused.moved) await detail.value?.refresh()
-    return refused?.error ?? null
-  },
+const { isProposalPreview, published, onWorkingDone } = useWorkingPage({
+  working, detail, pathPrefix: '/person', slug: () => neo4jPerson.value?.slug,
 })
 
 const { user } = useAuth()
@@ -203,7 +184,6 @@ const previewSections = computed<Section[]>(() =>
   editPane.value?.descDirty ? editPane.value.descDraft : savedSections.value,
 )
 
-
 // Merged view: Neo4j is authoritative for existence and core identity;
 // IDB cache layers on rich extras (description, locations, stations, movie,
 // events, gallery, thumbnailUrl) for persons that were in the
@@ -230,12 +210,10 @@ const person = computed(() => {
   return { ...(extras ?? {}), ...core, ...overlay }
 })
 
-
 const personTitle = computed(() => {
   if (!person.value) return ''
   return person.value.name
 })
-
 
 const heroUrl = computed<string | null>(() => {
   const url = heroImage.value?.url
