@@ -31,8 +31,8 @@ import { useSaveRegistry } from '@/composables/useSaveRegistry.ts'
 import type { WorkingCopyHandle } from '@/composables/useWorkingCopy.ts'
 
 const props = defineProps<{ working: WorkingCopyHandle }>()
-/** Published or discarded: the page reads the entity again, at the slug it has now. */
-const emit = defineEmits<{ done: [slug: string] }>()
+/** Published or discarded: the page reads the entity again. `from` is the slug it was asked for, `now` the one it has. */
+const emit = defineEmits<{ done: [from: string, now: string] }>()
 
 const registry   = useSaveRegistry()
 const busy       = ref(false)
@@ -53,12 +53,14 @@ async function run(action: 'publish' | 'discard') {
     return
   }
   busy.value = true
+  // The reader may have gone on to another page by the time the answer is here.
+  const from = props.working.state.slug
   try {
     const out = await props.working.finish(action)
     if ('error' in out) {
       error.value = out.error
-      if (out.moved) emit('done', props.working.state.slug)
-    } else emit('done', out.slug)
+      if (out.moved) emit('done', from, from)
+    } else emit('done', from, out.slug)
   } catch (e) {
     error.value = (e as Error).message
   } finally {
