@@ -160,6 +160,11 @@ validation»).
 
 ---
 
+## Who may start an analysis
+
+This is a user role, not a relation role. Only an **admin** may start an analysis of a document; editors see its
+state but not the button (decided 2026-12-27, #351; `docs/SELF-EVOLVING-ARCHIVE.md`).
+
 ## Later
 
 - **Editable role groups.** Groups (scopes) are fixed in code today: each

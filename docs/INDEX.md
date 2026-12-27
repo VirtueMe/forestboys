@@ -24,7 +24,7 @@ Entry point for all design and architecture documents.
 | [NAMED-QUERIES.md](NAMED-QUERIES.md) | Named queries: the server owns the browser's reads, so a draft can be hidden from visitors; how to add one (#371, #377) |
 | [TRASH.md](TRASH.md) | Delete an entity into a trash in R2, restore it as a draft, or delete it for good; the snapshot, the tombstone and what a restore reports (#519) |
 | [ACTIVITY.md](ACTIVITY.md) | The activity report: created, edited and deleted per type and Norwegian day, from the `Change` log; the day boundary, what is counted, deleted and renamed pages, the endpoint and its limits (#199) |
-| [SELF-EVOLVING-ARCHIVE.md](SELF-EVOLVING-ARCHIVE.md) | Vision: an analysis loop where AI proposes knowledge and system changes, editors decide, every run is recorded (epic #337) |
+| [SELF-EVOLVING-ARCHIVE.md](SELF-EVOLVING-ARCHIVE.md) | Vision and decisions: an analysis loop where AI proposes knowledge and system changes, editors decide, every run is recorded; started by hand by an admin, with a monthly run limit (epic #337, #351) |
 
 ---
 
