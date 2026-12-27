@@ -23,6 +23,7 @@
     <RelationListEditor
       v-if="kind === 'incident'"
       :send="send"
+      changes-at="inOperation"
       :parent-slug="slug"
       :entries="data.inOperation.entries"
       :targets="data.inOperation.targets"
@@ -40,6 +41,7 @@
     <template v-if="kind === 'incident'">
       <RelationListEditor
         :send="send"
+        changes-at="atLocation"
         :parent-slug="slug"
         :entries="data.atLocation.entries"
         :targets="data.atLocation.targets"
@@ -56,6 +58,7 @@
 
       <RelationListEditor
         :send="send"
+        changes-at="atStation"
         :parent-slug="slug"
         :entries="data.atStation.entries"
         :targets="data.atStation.targets"
@@ -74,6 +77,7 @@
     <RelationListEditor
       v-if="kind === 'incident'"
       :send="send"
+      changes-at="subIncidents"
       :parent-slug="slug"
       :entries="data.subIncident.entries"
       :targets="data.subIncident.targets"

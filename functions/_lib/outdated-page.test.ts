@@ -4,7 +4,7 @@ import { memoryR2 } from './memory-r2.ts'
 import { loadCopy, saveProps, type Entity } from './entity-working.ts'
 import { seenEtag } from './working-request.ts'
 
-const unit: Entity = { kind: 'unit', id: 'u1', slug: 'enhet', props: { canonicalName: 'Enhet' } }
+const unit: Entity = { kind: 'unit', label: 'Unit', id: 'u1', slug: 'enhet', props: { canonicalName: 'Enhet' } }
 const actor = { id: 'a', name: 'Kari' }
 const request = (headers: Record<string, string> = {}) => new Request('https://x.example/', { method: 'PATCH', headers })
 

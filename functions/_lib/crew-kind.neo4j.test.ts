@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { replaceCrew } from './crew.ts'
-import { replaceEventCrew } from './event-crew.ts'
+import { checkRoles } from './event-crew.ts'
 import { findMisfitRole } from './crew-kind.ts'
 
 const E = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
@@ -70,8 +70,7 @@ describe.skipIf(!ENABLED)('crew role against transport kind, against the local N
   })
 
   it('rejects a misfit role on an event crew', async () => {
-    const bad = await replaceEventCrew(env, op, boat, [{ personSlug: ola, role: pilot }], BY)
-    expect(bad).toEqual({ error: 'Rollen «pilot» passer ikke for fartøy', status: 400 })
-    expect('ids' in await replaceEventCrew(env, op, boat, [{ personSlug: ola, role: skipper }], BY)).toBe(true)
+    expect(await checkRoles(env, boat, [{ role: pilot }])).toBe('Rollen «pilot» passer ikke for fartøy')
+    expect(await checkRoles(env, boat, [{ role: skipper }])).toBeNull()
   })
 })

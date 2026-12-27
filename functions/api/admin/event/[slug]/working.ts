@@ -1,4 +1,4 @@
-/** The saved, unpublished edits of an Operation: read, discard, undo one (functions/_lib/working-endpoints.ts). */
+/** The saved, unpublished edits of an Operation or Incident: read, discard, undo one (functions/_lib/working-endpoints.ts). */
 
 import { workingDelete, workingGet } from '~/_lib/working-endpoints.ts'
 

@@ -35,6 +35,7 @@ const BUILDERS: Record<string, string> = {
   '_lib/working-ops.ts':           'statements for a working copy\'s links, notes and sources, run by the bundle apply, which logs',
   '_lib/names.ts':                 'a station\'s name statements, run by the bundle apply, which logs',
   '_lib/event-crew-cypher.ts':     'crew statements, run as `extra` by their callers',
+  '_lib/event-crew.ts':           'the crew statements of a publish, which the bundle apply runs and logs',
   '_lib/event-kind.ts':            'promote/demote statements, run by the event endpoints and bundle apply, which log',
   '_lib/slug-alias-cypher.ts':     'alias statements, run by slug-rename and the create paths, which log',
 }

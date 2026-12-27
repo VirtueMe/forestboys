@@ -511,8 +511,8 @@ A unit's copy (#583) is dropped when the run writes to the district, and when a 
 A location's or a station's copy (#585) is dropped when a place sync writes a value, gallery or slug to it, when a stay
 sync adds or removes a stay there, when a person stationed there is removed, and when the place itself is.
 
-An operation's copy (#584) is dropped when the event sync writes a value to it, when something linked to it is removed,
-and when the operation itself is.
+An event's copy (#584, #610), an operation's or an incident's, is dropped when the event sync writes a value to it, when
+something linked to it is removed, and when the event itself is.
 
 Only production's copies are reached, over R2's S3 API (`milorg-working`, the `R2_*` credentials). Where the bucket
 cannot be reached the sync still writes, and the step fails.

@@ -1,15 +1,4 @@
-/**
- * Description sections for an Operation or Incident (PATCH
- * /api/admin/event/:slug/sections). Pure parts: validating the payload and
- * planning what happens to the Description nodes already there.
- *
- * A section is a slot, numbered by `order`. A save updates the node that
- * holds a slot in place and keeps its id, so the text imported from Sanity
- * (`desc:event:<sanityId>`, order 1) stays that node: the nightly sync keeps
- * finding it, and an edit shows up as a graph-side change it will not
- * overwrite. New slots get `desc:event:<slug>:<order>`; nodes whose slot is
- * gone, and any second node in a slot, are deleted.
- */
+/** Description sections for an Operation or Incident (PATCH /api/admin/event/:slug/sections): validating the payload. */
 
 export interface CitationInput { inline: boolean; sourceId: string }
 
@@ -57,37 +46,4 @@ export function validateSections(input: unknown): { sections: CleanSection[] } |
     })
   }
   return { sections: out.sort((a, b) => a.order - b.order) }
-}
-
-export interface ExistingSection { id: string; order: number }
-
-export interface SectionPlan {
-  /** Nodes to delete: their slot is gone, or another node already holds it. */
-  deleteIds: string[]
-  /** Sections whose slot has a node: update it, keep the id. */
-  update: (CleanSection & { id: string })[]
-  /** Sections for a slot with no node: create it. */
-  create: (CleanSection & { id: string })[]
-}
-
-export function planSections(slug: string, existing: ExistingSection[], sections: CleanSection[]): SectionPlan {
-  const holder = new Map<number, string>()          // order -> id of the node that keeps the slot
-  const deleteIds: string[] = []
-  for (const e of [...existing].sort((a, b) => a.id.localeCompare(b.id))) {
-    const order = Number(e.order)
-    if (holder.has(order)) deleteIds.push(e.id)
-    else holder.set(order, e.id)
-  }
-
-  const wanted = new Set(sections.map(s => s.order))
-  for (const [order, id] of holder) if (!wanted.has(order)) { deleteIds.push(id); holder.delete(order) }
-
-  const update: SectionPlan['update'] = []
-  const create: SectionPlan['create'] = []
-  for (const s of sections) {
-    const id = holder.get(s.order)
-    if (id) update.push({ ...s, id })
-    else create.push({ ...s, id: `desc:event:${slug}:${s.order}` })
-  }
-  return { deleteIds, update, create }
 }

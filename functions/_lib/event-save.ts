@@ -1,23 +1,18 @@
 /**
- * The event editors' saves (#584). An Operation's go to its working copy (header `X-Working-Etag`), and nothing is written
- * to the graph until it is published. An Incident's still write the graph.
+ * The event editors' saves (#584, #610): to the working copy (header `X-Working-Etag`), and nothing is written to the
+ * graph until it is published.
  */
 
 import type { R2Bucket } from '@cloudflare/workers-types'
 import { requireAdmin } from './require-admin.ts'
-import { runCypher, type Neo4jEnv } from './neo4j.ts'
+import type { Neo4jEnv } from './neo4j.ts'
 import { actorOf } from './entity-facade.ts'
 import { saveRelations, type GroupName, type Link } from './entity-working-relations.ts'
 import { json, onEntity, seenEtag } from './working-request.ts'
 
 export interface EventEnv extends Neo4jEnv { SESSION_SECRET: string; WORKING: R2Bucket }
 
-export async function isOperation(env: Neo4jEnv, slug: string): Promise<boolean> {
-  const rows = await runCypher(env, `MATCH (e:Operation {slug: $slug}) RETURN e.slug AS slug`, { slug }, 'Read')
-  return rows.length > 0
-}
-
-/** Save one of an Operation's lists. `read` takes the links out of the body, or says what is wrong with it. */
+/** Save one of an event's lists. `read` takes the links out of the body, or says what is wrong with it. */
 export const eventListHandler = (
   list: GroupName, read: (body: Record<string, unknown>, slug: string) => Link[] | string,
 ): PagesFunction<EventEnv> => async ({ request, env, params }) => {

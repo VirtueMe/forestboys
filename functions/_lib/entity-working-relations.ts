@@ -9,7 +9,7 @@ import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { loadPageIndex } from './working-refs.ts'
 import { noteSha, readNote } from './working-ops.ts'
 import { withoutCrew } from './working-crew-ops.ts'
-import { KINDS, findEntity, loadCopy, otherEnd, saveOps, selfRef, type Entity, type Seen, type WorkingFailure } from './entity-working.ts'
+import { findEntity, loadCopy, otherEnd, saveOps, selfRef, type Entity, type Seen, type WorkingFailure } from './entity-working.ts'
 import type { WorkingKind } from '../../src/utils/workingCopy.ts'
 import type { Actor } from './entity-facade.ts'
 import type { RelationList } from '../../src/utils/relationChanges.ts'
@@ -19,6 +19,8 @@ import { contentToIds, referredKeys, toIds } from '../../src/utils/workingRefs.t
 interface Group {
   /** The kind whose page holds the list. */
   kind:    WorkingKind
+  /** The one kind of event that has the list; both when left out. */
+  on?:     'Operation' | 'Incident'
   /** The page's name for the list, where it is not the group's: a place's stays are `stays`, as a person's are. */
   list?:   RelationList
   /** The link leads to the page, not from it: a unit's members. */
@@ -57,15 +59,20 @@ export const RELATION_GROUPS = {
   attendees:   { kind: 'unit', inbound: true, ordered: true, type: 'ATTENDED', labels: ['Person'], fields: ['startDate', 'endDate', 'passed'], created: ADMIN_EDGE, changed: {} },
   locationStays: { kind: 'location', list: 'stays', inbound: true, type: 'STATIONED_AT', labels: ['Person'], keyed: true, fields: ['role', 'startDate', 'endDate', 'sourceRefs'], created: VERIFIED, changed: VERIFIED },
   stationStays:  { kind: 'station',  list: 'stays', inbound: true, type: 'STATIONED_AT', labels: ['Person'], keyed: true, fields: ['role', 'startDate', 'endDate', 'sourceRefs'], created: VERIFIED, changed: VERIFIED },
-  eventPeople:        { kind: 'event', list: 'people', inbound: true, ordered: true, type: 'PARTICIPATED_IN', labels: ['Person'], fields: [], created: ADMIN_EDGE, changed: {} },
-  eventUnits:         { kind: 'event', list: 'units', inbound: true, type: 'PARTICIPATED_IN', labels: ['Unit'], ...BARE },
-  eventOrganizations: { kind: 'event', list: 'organizations', type: 'ORCHESTRATED_BY', labels: ['Organization'], ...BARE },
-  eventSubOperations: { kind: 'event', list: 'subOperations', labels: ['Operation'], ...CONTAINS },
-  eventIncidents:     { kind: 'event', list: 'opIncidents', labels: ['Incident'], ...CONTAINS },
-  eventFromLocation:  { kind: 'event', list: 'fromLocation', type: 'FROM', labels: ['Location'], ...BARE },
-  eventToLocation:    { kind: 'event', list: 'toLocation', type: 'TO', labels: ['Location'], ...BARE },
-  eventFromStation:   { kind: 'event', list: 'fromStation', type: 'FROM_STATION', labels: ['Station'], ...BARE },
-  eventToStation:     { kind: 'event', list: 'toStation', type: 'TO_STATION', labels: ['Station'], ...BARE },
+  eventPeople:        { kind: 'event', on: 'Operation', list: 'people', inbound: true, ordered: true, type: 'PARTICIPATED_IN', labels: ['Person'], fields: [], created: ADMIN_EDGE, changed: {} },
+  eventUnits:         { kind: 'event', on: 'Operation', list: 'units', inbound: true, type: 'PARTICIPATED_IN', labels: ['Unit'], ...BARE },
+  eventOrganizations: { kind: 'event', on: 'Operation', list: 'organizations', type: 'ORCHESTRATED_BY', labels: ['Organization'], ...BARE },
+  eventSubOperations: { kind: 'event', on: 'Operation', list: 'subOperations', labels: ['Operation'], ...CONTAINS },
+  eventIncidents:     { kind: 'event', on: 'Operation', list: 'opIncidents', labels: ['Incident'], ...CONTAINS },
+  eventFromLocation:  { kind: 'event', on: 'Operation', list: 'fromLocation', type: 'FROM', labels: ['Location'], ...BARE },
+  eventToLocation:    { kind: 'event', on: 'Operation', list: 'toLocation', type: 'TO', labels: ['Location'], ...BARE },
+  eventFromStation:   { kind: 'event', on: 'Operation', list: 'fromStation', type: 'FROM_STATION', labels: ['Station'], ...BARE },
+  eventToStation:     { kind: 'event', on: 'Operation', list: 'toStation', type: 'TO_STATION', labels: ['Station'], ...BARE },
+  incidentPeople:     { kind: 'event', on: 'Incident', list: 'people', inbound: true, ordered: true, type: 'INVOLVED_IN', labels: ['Person'], fields: [], created: ADMIN_EDGE, changed: {} },
+  incidentSubs:       { kind: 'event', on: 'Incident', list: 'subIncidents', labels: ['Incident'], ...CONTAINS },
+  incidentOperation:  { kind: 'event', on: 'Incident', list: 'inOperation', inbound: true, labels: ['Operation'], ...CONTAINS },
+  incidentAtLocation: { kind: 'event', on: 'Incident', list: 'atLocation', type: 'AT', labels: ['Location'], ...BARE },
+  incidentAtStation:  { kind: 'event', on: 'Incident', list: 'atStation', type: 'AT_STATION', labels: ['Station'], ...BARE },
   eventTransport:     { kind: 'event', list: 'transport', ordered: true, type: 'USED', labels: ['Transport'], ...BARE },
 } satisfies Record<string, Group>
 
@@ -93,7 +100,7 @@ export async function liveLinks(env: Neo4jEnv, entity: Entity, name: GroupName):
   const group: Group = RELATION_GROUPS[name]
   const [a, b] = group.inbound ? ['<-', '-'] : ['-', '->']
   return runCypher<LiveLink>(env, `
-    MATCH (:${KINDS[group.kind].label} {slug: $slug})${a}[r:\`${group.type}\`]${b}(t:${group.labels.join('|')})
+    MATCH (:${entity.label} {slug: $slug})${a}[r:\`${group.type}\`]${b}(t:${group.labels.join('|')})
     ${group.where || group.edgeWhere ? `WHERE ${[group.where, group.edgeWhere].filter(Boolean).join(' AND ')}` : ''}
     RETURN labels(t)[0] AS label, t.slug AS slug, r.id AS edgeId, properties(r) AS props, coalesce(t.canonicalName, t.codeName, t.title, t.name) AS name
     ${group.ordered ? 'ORDER BY coalesce(r.order, 999), r.startDate, name' : ''}`, { slug: entity.slug }, 'Read')
@@ -112,6 +119,7 @@ async function there(env: Neo4jEnv, group: Group, links: Link[]): Promise<Set<st
 export function inGroup(name: GroupName, op: BundleOp, self: string): boolean {
   const group: Group = RELATION_GROUPS[name]
   if ((op.op !== 'add-edge' && op.op !== 'remove-edge') || op.type !== group.type) return false
+  if (group.on && !self.startsWith(`${group.on}:`)) return false
   const other = otherEnd(op, self)
   return group.labels.includes(other.slice(0, other.indexOf(':')))
 }
@@ -134,7 +142,7 @@ function orders(live: LiveLink[], keys: string[], keyOfLive: (l: LiveLink) => st
 }
 
 function edgeOps(group: Group, entity: Entity, live: LiveLink[], links: Link[]): EdgeOp[] {
-  const self = `${KINDS[entity.kind].label}:${entity.slug}`
+  const self = `${entity.label}:${entity.slug}`
   const ends = (other: string) => group.inbound ? { from: other, to: self } : { from: self, to: other }
   const liveKey = (l: LiveLink) => keyOf(group, `${l.label}:${l.slug}`, l.edgeId)
   const published = new Map<string, LiveLink[]>()
@@ -192,7 +200,7 @@ async function notesFollow(env: Neo4jEnv, group: Group, ops: BundleOp[], links: 
 
 /** A person or a transport taken off an event takes the waiting crew places with it, as publishing does in the graph. */
 function crewFollows(name: GroupName, ops: BundleOp[], self: string): Promise<BundleOp[]> {
-  if (name !== 'eventPeople' && name !== 'eventTransport') return Promise.resolve(ops)
+  if (name !== 'eventPeople' && name !== 'incidentPeople' && name !== 'eventTransport') return Promise.resolve(ops)
   return withoutCrew(ops, new Set(ops.flatMap(o => o.op === 'remove-edge' && inGroup(name, o, self) ? [otherEnd(o, self)] : [])))
 }
 
@@ -201,6 +209,7 @@ export async function saveRelations(
   env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: Seen, actor: Actor, name: GroupName, sent: Link[],
 ): Promise<{ etag: string; ids: string[] } | WorkingFailure> {
   const group: Group = RELATION_GROUPS[name]
+  if (group.on && group.on !== entity.label) return { error: `Finnes ikke: ${group.on}:${entity.slug}`, status: 404 }
   const live = await liveLinks(env, entity, name)
   const self = selfRef(entity)
   const known = await there(env, group, sent)
@@ -210,7 +219,7 @@ export async function saveRelations(
     const held = new Map(copy.ops.flatMap(o => inGroup(name, o, self) ? [[opKey(o as EdgeOp, self), o as EdgeOp] as const] : []))
     // An id the page has not been given by us is not taken over: it could be another person's link.
     const mine = new Set([...live.map(l => l.edgeId), ...[...held.values()].map(o => o.edgeId)])
-    const links = sent.filter(l => known.has(`${l.label}:${l.slug}`) && !(l.label === KINDS[entity.kind].label && l.slug === entity.slug)).map(l => group.keyed
+    const links = sent.filter(l => known.has(`${l.label}:${l.slug}`) && !(l.label === entity.label && l.slug === entity.slug)).map(l => group.keyed
       ? { ...l, edgeId: l.edgeId && mine.has(l.edgeId) ? l.edgeId : crypto.randomUUID() }
       : { ...l, edgeId: undefined })
     ids = links.flatMap(l => l.edgeId ? [l.edgeId] : [])

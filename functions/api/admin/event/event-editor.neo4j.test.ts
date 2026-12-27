@@ -1,5 +1,5 @@
 /**
- * The event editors write an operation's working copy and publishing writes the graph (#584), against the local Neo4j: the
+ * The event editors write an operation's or incident's working copy and publishing writes the graph (#584, #610), against the local Neo4j: the
  * endpoints' real Cypher, a store in memory for R2, only the admin check stood in for. Opt in with `npm run test:neo4j`.
  * Refuses anything but localhost and touches only nodes whose slug starts with `zz-test-`; they are removed afterwards.
  */
@@ -21,6 +21,12 @@ const units     = await import('../operation/[slug]/units.ts')
 const subs      = await import('../operation/[slug]/sub-operations.ts')
 const from      = await import('../operation/[slug]/from-location.ts')
 const note      = await import('../person/[slug]/operation-note/[operationSlug].ts')
+const incPersons  = await import('../incident/[slug]/persons.ts')
+const incParent   = await import('../incident/[slug]/in-operation.ts')
+const incSubs     = await import('../incident/[slug]/sub-incidents.ts')
+const incAt       = await import('../incident/[slug]/at-location.ts')
+const incAtBase   = await import('../incident/[slug]/at-station.ts')
+const incNote     = await import('../person/[slug]/incident-note/[incidentSlug].ts')
 const { decorateNames } = await import('~/_lib/working-names.ts')
 const { QUERIES } = await import('~/_queries/registry.ts')
 
@@ -43,6 +49,8 @@ const call = async (handler: unknown, method: string, params: Record<string, str
   } as never)
   return { status: res.status, body: await res.json<Record<string, unknown>>() }
 }
+
+const BLOCKS = (text: string) => JSON.stringify([{ _type: 'block', _key: 'k', children: [{ _type: 'span', _key: 's', text }] }])
 
 async function cleanup() {
   await q(`MATCH (a:CrewAssignment)-[:ON_EVENT]->(e) WHERE e.slug STARTS WITH 'zz-test-' DETACH DELETE a`)
@@ -82,7 +90,6 @@ describe.skipIf(!ENABLED)('the event editors, against the local Neo4j', () => {
   const publishNow = async () => call(publish.onRequestPost, 'POST', { slug: op }, {}, await seen())
   const discard = async () => call(working.onRequestDelete, 'DELETE', { slug: op }, undefined, await seen())
   const changes = async () => ((await view()).changes as { key: string; at: string; action: string; target?: string; published: string | null }[])
-  const BLOCKS = (text: string) => JSON.stringify([{ _type: 'block', _key: 'k', children: [{ _type: 'span', _key: 's', text }] }])
   const inGraph = () => q(`
     MATCH (o:Operation {id: $op})
     RETURN o.codeName AS name, o.slug AS slug,
@@ -232,9 +239,114 @@ describe.skipIf(!ENABLED)('the event editors, against the local Neo4j', () => {
     expect(await q(`MATCH (o:Operation {slug: $op}) RETURN o.slug AS slug`, { op })).toHaveLength(1)
     expect((await publishNow()).body).toMatchObject({ slug: `${op}-ny` })
   })
+})
 
-  it("an incident's editors still write the graph", async () => {
-    expect((await call(sections.onRequestPatch, 'PATCH', { slug: incident }, { sections: [{ order: 1, content: BLOCKS('rett inn') }] })).status).toBe(200)
-    expect(await q(`MATCH (:Incident {slug: $incident})-[:HAS_CONTENT]->(d) RETURN d.content AS content`, { incident })).toEqual([{ content: BLOCKS('rett inn') }])
+describe.skipIf(!ENABLED)('the incident editors, against the local Neo4j', () => {
+  const inc = `${P}inc`, sub = `${P}sub`, op = `${P}parent`, op2 = `${P}parent2`
+  const ada = `${P}inc-ada`, boat = `${P}inc-boat`, here = `${P}inc-here`, there = `${P}inc-there`, base = `${P}inc-base`
+  beforeAll(async () => {
+    await q(`
+      CREATE (i:Incident {slug: $inc, id: $inc, title: 'Arrest', date: '1944-05-01', state: 'published'})
+      CREATE (:Incident {slug: $sub, id: $sub, title: 'Forhør', date: '1944-05-02', state: 'published'})
+      CREATE (:Operation {slug: $op, id: $op, codeName: 'Gammel', state: 'published'})-[:RELATED_TO {kind: 'contains'}]->(i)
+      CREATE (:Operation {slug: $op2, id: $op2, codeName: 'Ny', state: 'published'})
+      CREATE (:Person {slug: $ada, id: $ada, canonicalName: 'Ada', state: 'published'})
+      CREATE (:Transport {slug: $boat, id: $boat, canonicalName: 'Skøyta', state: 'published'})
+      CREATE (i)-[:AT]->(:Location {slug: $here, id: $here, canonicalName: 'Her', state: 'published'})
+      CREATE (:Location {slug: $there, id: $there, canonicalName: 'Der', state: 'published'})
+      CREATE (:Station {slug: $base, id: $base, canonicalName: 'Basen', state: 'published'})`,
+    { inc, sub, op, op2, ada, boat, here, there, base })
+  })
+  afterAll(cleanup)
+
+  const view = async () => (await call(working.onRequestGet, 'GET', { slug: inc })).body
+  const seen = async () => {
+    const etag = (await view()).etag as string | null
+    return { 'X-Working-Operation': inc, ...(etag ? { 'X-Working-Etag': etag } : {}) } as Record<string, string>
+  }
+  const save = async (handler: unknown, body: unknown) => call(handler, 'PATCH', { slug: inc }, body, await seen())
+  const publishNow = async () => call(publish.onRequestPost, 'POST', { slug: inc }, {}, await seen())
+  const changes = async () => ((await view()).changes as { key: string; at: string; action: string; target?: string }[])
+  const undo = async (key: string) => call(working.onRequestDelete, 'DELETE', { slug: inc }, undefined, await seen(), `https://x.example/?change=${encodeURIComponent(key)}`)
+  const inGraph = () => q(`
+    MATCH (i:Incident {id: $inc})
+    RETURN i.title AS name,
+      [(p:Person)-[:INVOLVED_IN]->(i) | p.slug] AS people,
+      [(o:Operation)-[:RELATED_TO]->(i) | o.slug] AS parent,
+      [(i)-[:RELATED_TO]->(c:Incident) | c.slug] AS children,
+      [(i)-[:AT]->(l) | l.slug] AS at,
+      [(i)-[:AT_STATION]->(s) | s.slug] AS base,
+      [(i)-[:USED]->(t) | t.slug] AS transport,
+      [(p:Person)-[:SERVED_AS]->(:CrewAssignment)-[:ON_EVENT]->(i) | p.slug] AS crew,
+      [(i)-[:HAS_CONTENT]->(d) | d.content] AS texts,
+      [(:Person)-[:HAS_INCIDENT_NOTE]->(n:Description)-[:ABOUT_INCIDENT]->(i) | n.content] AS notes`, { inc }).then(r => r[0])
+
+  it('a save leaves the graph as it was, and the editor sees each change marked', async () => {
+    const before = await inGraph()
+    expect((await save(event.onRequestPatch, { name: 'Ny arrest' })).body).toMatchObject({ ok: true, kind: 'incident', name: 'Ny arrest' })
+    expect((await save(sections.onRequestPatch, { sections: [{ order: 1, content: BLOCKS('utkast') }] })).status).toBe(200)
+    expect((await save(incParent.onRequestPatch, { operationSlug: op2 })).status).toBe(200)
+    expect((await save(incSubs.onRequestPatch, { children: [{ incidentSlug: sub }] })).status).toBe(200)
+    expect((await save(incAt.onRequestPatch, { locationSlug: there })).status).toBe(200)
+    expect((await save(incAtBase.onRequestPatch, { stationSlug: base })).status).toBe(200)
+    expect((await save(incPersons.onRequestPatch, { persons: [{ personSlug: ada }] })).status).toBe(200)
+    expect((await save(transport.onRequestPatch, { transport: [{ transportSlug: boat }] })).status).toBe(200)
+    expect((await save(crew.onRequestPatch, { transportSlug: boat, crew: [{ personSlug: ada }] })).status).toBe(200)
+    expect((await call(incNote.onRequestPatch, 'PATCH', { slug: ada, incidentSlug: inc }, { sections: [{ order: 1, content: BLOCKS('notat') }] }, await seen())).status).toBe(200)
+    expect(await inGraph()).toEqual(before)
+
+    expect((await changes()).map(c => `${c.at} ${c.action} ${c.target ?? ''}`).sort()).toEqual([
+      'description add ', 'field change title', `atLocation add ${there}`, `atLocation remove ${here}`, `atStation add ${base}`,
+      `inOperation add ${op2}`, `inOperation remove ${op}`, `people add ${ada}`, `people add ${ada}`, `subIncidents add ${sub}`,
+      `transport add ${boat}`, `transport change ${boat}`,
+    ].sort())
+    expect(await view()).toMatchObject({ notes: [{ list: 'people', key: ada }], crew: { [boat]: [{ personSlug: ada }] } })
+  })
+
+  it('a list names the incident by its copy, keeping the date it is shown with', async () => {
+    const rows: Record<string, unknown>[] = [{ slug: inc, name: 'Arrest · 1944-05-01', date: '1944-05-01' }]
+    await decorateNames(env, WORKING as never, rows, { kind: 'event', slug: 'slug', name: 'name', date: 'date' })
+    expect(rows).toMatchObject([{ name: 'Ny arrest · 1944-05-01', changed: true }])
+  })
+
+  it('the kind cannot be changed while edits wait', async () => {
+    expect((await call(kind.onRequestPatch, 'PATCH', { slug: inc }, { kind: 'operation' })).status).toBe(409)
+    expect(await q(`MATCH (i:Incident {slug: $inc}) RETURN i.slug AS slug`, { inc })).toHaveLength(1)
+  })
+
+  it("an operation's endpoints do not take an incident", async () => {
+    expect((await save(persons.onRequestPatch, { persons: [] })).status).toBe(404)
+  })
+
+  it('undoing either half of a moved parent takes both, and leaves the sub-incidents', async () => {
+    const half = (await changes()).find(c => c.at === 'inOperation' && c.action === 'add')!
+    expect((await undo(half.key)).status).toBe(200)
+    const left = (await changes()).map(c => c.at)
+    expect(left).not.toContain('inOperation')
+    expect(left).toContain('subIncidents')
+    expect((await save(incParent.onRequestPatch, { operationSlug: op2 })).status).toBe(200)
+  })
+
+  it('publish gives the graph the whole copy', async () => {
+    expect((await publishNow()).body).toMatchObject({ ok: true })
+    expect(await inGraph()).toEqual({
+      name: 'Ny arrest', people: [ada], parent: [op2], children: [sub], at: [there], base: [base],
+      transport: [boat], crew: [ada], texts: [BLOCKS('utkast')], notes: [BLOCKS('notat')],
+    })
+    expect((await view()).pending).toBe(false)
+  })
+
+  it('taking a person off takes their crew place, and discard brings both back', async () => {
+    expect((await save(incPersons.onRequestPatch, { persons: [] })).status).toBe(200)
+    expect((await call(working.onRequestDelete, 'DELETE', { slug: inc }, undefined, await seen())).status).toBe(200)
+    expect((await view()).pending).toBe(false)
+    expect((await save(incPersons.onRequestPatch, { persons: [] })).status).toBe(200)
+    expect((await publishNow()).body).toMatchObject({ ok: true })
+    expect(await inGraph()).toMatchObject({ people: [], crew: [] })
+  })
+
+  it('a new address waits for publishing', async () => {
+    expect((await save(event.onRequestPatch, { slug: `${inc}-ny` })).body).toMatchObject({ slug: inc })
+    expect((await publishNow()).body).toMatchObject({ slug: `${inc}-ny` })
   })
 })

@@ -118,13 +118,16 @@ export function useEventData(options: { working?: boolean } = {}) {
     subOperations: subOperationEntries, opIncidents: opIncidentEntries,
     fromLocation: fromLocationEntries, toLocation: toLocationEntries,
     fromStation: fromStationEntries, toStation: toStationEntries,
+    subIncidents: subIncidentEntries, inOperation: inOperationEntries,
+    atLocation: atLocationEntries, atStation: atStationEntries,
   }
 
-  /** An editor sees an operation as it was last saved (#584). */
+  /** An editor sees an event as it was last saved (#584, #610). */
   function lay(view: WorkingView) {
     if (!event.value) return
-    const { codeName, date } = view.props
-    if (codeName) event.value.canonicalName = String(codeName.to)
+    const { date } = view.props
+    const name = view.props.codeName ?? view.props.title
+    if (name) event.value.canonicalName = String(name.to)
     if (date) event.value.date = typeof date.to === 'string' ? date.to : null
     if (view.sections) savedSections.value = view.sections
 
@@ -203,8 +206,7 @@ export function useEventData(options: { working?: boolean } = {}) {
       return []
     }
 
-    // Only an operation has a working copy: an incident's editors write the graph.
-    const layCopy = row.kind === 'operation' ? begin(slug) : null
+    const layCopy = begin(slug)
 
     const failed: string[] = []
     const soft = softPartsOf(failed)

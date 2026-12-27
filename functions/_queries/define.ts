@@ -32,9 +32,11 @@ export interface WorkingNames {
   /** `false` where the row is not the page named, as an event naming its district: it gets the name and no `changed`. */
   mark?: false
   /** In a list of several kinds: the column and value of the rows that are this kind. */
-  only?: { column: string; value: string }
+  only?: { column: string; values: string[] }
   /** A column with the birth year, shown after the name as the query itself shows it. */
   year?: string
+  /** A column with the date an incident's name is shown with, as the query itself shows it. */
+  date?: string
   /** The query sorts by name, so the rows are sorted again once the copies' names are in. */
   sort?: boolean
   /** A search: a page whose working copy's name matches the parameter is a hit too, within the same limit. */
@@ -53,7 +55,7 @@ export const PLACE_TARGET_NAMES: WorkingNames[] = [
   { ...TARGET_NAMES, kind: 'location', prefix: 'location:' },
   { ...TARGET_NAMES, kind: 'station', prefix: 'station:' },
 ]
-/** Operations, whose name an event's row holds under `name`, `title` or `targetName` (#584). */
+/** Events, whose name a row holds under `name`, `title` or `targetName` (#584, #610). */
 export const EVENT_NAMES: WorkingNames = { ...PERSON_NAMES, kind: 'event' }
 export const EVENT_TITLES: WorkingNames = { kind: 'event', slug: 'slug', name: 'title' }
 export const EVENT_TARGET_NAMES: WorkingNames = { ...TARGET_NAMES, kind: 'event' }

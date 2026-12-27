@@ -31,7 +31,7 @@ describe('decorateNames', () => {
     vi.mocked(listWorkingCopies).mockResolvedValue([{ ...copy('1', 'Ny enhet'), kind: 'unit' }, copy('2', 'En person')])
     vi.mocked(runCypher).mockResolvedValue([{ id: '1', slug: 'x', state: 'published' }])
     const list = [{ slug: 'x', name: 'Organisasjon', label: 'Organization' }, { slug: 'x', name: 'Enhet', label: 'Unit' }]
-    await decorateNames(env, bucket, list, { ...columns, kind: 'unit', only: { column: 'label', value: 'Unit' } })
+    await decorateNames(env, bucket, list, { ...columns, kind: 'unit', only: { column: 'label', values: ['Unit'] } })
     expect(list.map(r => r.name)).toEqual(['Organisasjon', 'Ny enhet'])
   })
 

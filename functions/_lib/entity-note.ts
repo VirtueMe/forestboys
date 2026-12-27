@@ -66,13 +66,13 @@ export const entityNoteHandler = (kind: EntityNoteKind): PagesFunction<Env> => a
     })
   }
 
-  // From an operation's page it is saved to the event's copy (#584): the note is still the person's.
+  // From an event's page it is saved to the event's copy (#584, #610): the note is still the person's.
   const eventPage = request.headers.get(pageHeader('event'))
-  if (kind.ownerLabel === 'Person' && kind.targetLabel === 'Operation' && eventPage) {
+  if (kind.ownerLabel === 'Person' && (kind.targetLabel === 'Operation' || kind.targetLabel === 'Incident') && eventPage) {
     if (eventPage !== target) return json({ error: `Notatet gjelder en annen hendelse enn siden: ${target}` }, 400)
     return onEntity(env, 'event', eventPage, async (event) => {
       const out = await saveNote(env, env.WORKING, event, seenEtag(request), actorOf(guard),
-        kind.idKind as NoteName, `Operation:${target}`, sections, ownerSlug)
+        kind.idKind as NoteName, `${kind.targetLabel}:${target}`, sections, ownerSlug)
       return 'error' in out ? out : { count: sections.length, etag: out.etag }
     })
   }

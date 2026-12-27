@@ -6,6 +6,8 @@
  */
 
 import type { R2Bucket } from '@cloudflare/workers-types'
+import { KIND_LABELS } from './duplicate.ts'
+import { labelExpr } from './entity-images.ts'
 import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { readWorkingCopy, writeWorkingCopy } from './working-copies.ts'
 import { loadPageIndex, publishableOps } from './working-refs.ts'
@@ -36,7 +38,8 @@ export const KINDS: Record<WorkingKind, { label: 'Person' | 'Unit' | 'Location' 
   unit:     { label: 'Unit', name: 'canonicalName', claims: [] },
   location: { label: 'Location', name: 'canonicalName', claims: [] },
   station:  { label: 'Station', name: 'canonicalName', claims: [] },
-  // Operations only: an incident's editors still write the graph.
+  // Operations and incidents: `label` and `name` are an operation's, and name the page header. A node's own are on its
+  // `Entity`.
   event:    { label: 'Operation', name: 'codeName', claims: [] },
 }
 
@@ -51,7 +54,11 @@ export interface SectionSave {
 
 export interface WorkingFailure { error: string; status: number; [detail: string]: unknown }
 
-export interface Entity { kind: WorkingKind; id: string; slug: string; props: Record<string, unknown> }
+/** `label`: the node's own, as an event is an Operation or an Incident. */
+export interface Entity { kind: WorkingKind; label: string; id: string; slug: string; props: Record<string, unknown> }
+
+/** The property a page's name is in. */
+export const nameProp = (entity: Entity): 'canonicalName' | 'codeName' | 'title' => entity.label === 'Incident' ? 'title' : KINDS[entity.kind].name
 interface Stored { copy: WorkingCopy; etag: string | null }
 /**
  * The version of the copy a request was made from: its ETag, `null` when there was none, and `undefined` when the request
@@ -60,16 +67,18 @@ interface Stored { copy: WorkingCopy; etag: string | null }
 export type Seen = string | null | undefined
 
 export async function findEntity(env: Neo4jEnv, kind: WorkingKind, slug: string): Promise<Entity | null> {
-  const [row] = await runCypher<{ props: Record<string, unknown> }>(env, `MATCH (n:${KINDS[kind].label} {slug: $slug}) RETURN properties(n) AS props`, { slug }, 'Read')
-  return typeof row?.props.id === 'string' ? { kind, id: row.props.id, slug, props: row.props } : null
+  const [row] = await runCypher<{ label: string; props: Record<string, unknown> }>(env, `
+    MATCH (n:${labelExpr(...KIND_LABELS[kind])} {slug: $slug})
+    RETURN [l IN labels(n) WHERE l IN $labels][0] AS label, properties(n) AS props`, { slug, labels: KIND_LABELS[kind] }, 'Read')
+  return typeof row?.props.id === 'string' ? { kind, label: row.label, id: row.props.id, slug, props: row.props } : null
 }
 
 /** How a copy's ops name the entity itself. */
-export const selfRef = (entity: Entity): string => `${KINDS[entity.kind].label}:${entity.id}`
+export const selfRef = (entity: Entity): string => `${entity.label}:${entity.id}`
 
 export async function entitySections(env: Neo4jEnv, entity: Entity): Promise<Required<SectionSave>[]> {
   const rows = await runCypher<Required<SectionSave>>(env, `
-    MATCH (:${KINDS[entity.kind].label} {slug: $slug})-[:HAS_CONTENT]->(d:Description)
+    MATCH (:${entity.label} {slug: $slug})-[:HAS_CONTENT]->(d:Description)
     OPTIONAL MATCH (d)-[c:CITES]->(cs:Source)
     WITH d, [x IN collect({inline: coalesce(c.inline, false), sourceId: cs.id}) WHERE x.sourceId IS NOT NULL] AS citations
     OPTIONAL MATCH (d)-[:SOURCED_FROM]->(f:Source)
@@ -82,7 +91,7 @@ export async function entitySections(env: Neo4jEnv, entity: Entity): Promise<Req
  * A page that has never been published is a stub (#542): a draft with no name in the graph, everything it holds being in
  * its working copy. So there is nothing to discard to, and nothing to publish without a name.
  */
-export const isStub = (props: Record<string, unknown>): boolean => props.state === 'draft' && !props.canonicalName && !props.codeName
+export const isStub = (props: Record<string, unknown>): boolean => props.state === 'draft' && !props.canonicalName && !props.codeName && !props.title
 
 const STUB_DISCARD: WorkingFailure = { code: 'stub', status: 409, error: 'Siden har aldri vært publisert. Slett den i stedet.' }
 
@@ -91,7 +100,7 @@ export async function loadCopy(bucket: R2Bucket, entity: Entity): Promise<Stored
   const stored = await readWorkingCopy(bucket, entity.kind, entity.id)
   return stored ?? {
     etag: null,
-    copy: { schemaVersion: 1, kind: entity.kind, id: entity.id, name: displayName(entity, entity.props[KINDS[entity.kind].name]), ops: [], editors: [] },
+    copy: { schemaVersion: 1, kind: entity.kind, id: entity.id, name: displayName(entity, entity.props[nameProp(entity)]), ops: [], editors: [] },
   }
 }
 
@@ -100,7 +109,7 @@ const displayName = (entity: Entity, name: unknown): string => typeof name === '
 /** The name a publish would give. Read from the ops each time, so a change taken back takes its name with it. */
 const nameOf = (entity: Entity, ops: readonly BundleOp[]): string => {
   const set = ops.find((o): o is Extract<BundleOp, { op: 'set-props' }> => o.op === 'set-props')
-  const { name } = KINDS[entity.kind]
+  const name = nameProp(entity)
   return displayName(entity, set?.props[name]?.to ?? entity.props[name])
 }
 
@@ -276,7 +285,7 @@ const NOTE_OF: Record<string, string> = {
 }
 
 /** An operation's places, one link each: taking the old one off and putting the new one on are one change. */
-const SLOTS = ['FROM', 'TO', 'FROM_STATION', 'TO_STATION']
+const SLOTS = ['FROM', 'TO', 'FROM_STATION', 'TO_STATION', 'AT', 'AT_STATION']
 
 /** Take one change out of the copy, by the key the page was given; `rank` is the known rank, both its links. */
 export function undoChange(bucket: R2Bucket, entity: Entity, etag: Seen, actor: Actor, key: string) {
@@ -286,6 +295,10 @@ export function undoChange(bucket: R2Bucket, entity: Entity, etag: Seen, actor: 
   return saveOps(bucket, entity, etag, actor, (copy) => {
     const slot = entity.kind === 'event' ? SLOTS.find(t => key.startsWith(`edge:${t}:`)) : undefined
     const goes = new Set([key])
+    // An incident's one parent operation is a slot as well, among links of a type that also holds its sub-incidents.
+    const parent = (o: BundleOp) => entity.label === 'Incident' && (o.op === 'add-edge' || o.op === 'remove-edge')
+      && o.type === 'RELATED_TO' && o.from.startsWith('Operation:')
+    const parentUndone = copy.ops.some(o => parent(o) && changeKey(o, self) === key)
     for (const op of copy.ops) {
       if ((op.op !== 'add-edge' && op.op !== 'remove-edge') || changeKey(op, self) !== key) continue
       if (op.op === 'remove-edge' || op.was === null) goes.add(`note:${NOTE_OF[op.type]}:${op.edgeId ?? otherEnd(op, self)}`)
@@ -296,12 +309,12 @@ export function undoChange(bucket: R2Bucket, entity: Entity, etag: Seen, actor: 
         return Object.keys(props).length ? [{ op: 'set-props', props }] : []
       }
       const linked = op.op === 'add-edge' || op.op === 'remove-edge' ? op.type : null
-      if ((key === 'rank' && linked === 'RANK') || (slot && linked === slot)) return []
+      if ((key === 'rank' && linked === 'RANK') || (slot && linked === slot) || (parentUndone && parent(op))) return []
       return goes.has(changeKey(op, self)) ? [] : [op]
     })
     // A transport or a person that was only added takes the waiting crew places it had with it.
     const unadded = new Set(copy.ops.flatMap(o => o.op === 'add-edge' && o.was === null && !ops.includes(o)
-      ? o.type === 'USED' ? [o.to] : o.type === 'PARTICIPATED_IN' ? [o.from] : []
+      ? o.type === 'USED' ? [o.to] : o.type === 'PARTICIPATED_IN' || o.type === 'INVOLVED_IN' ? [o.from] : []
       : []))
     return withoutCrew(ops, unadded).then(kept => ({ ops: kept }))
   })
@@ -341,8 +354,8 @@ export async function publishCopy(
   if (stored.etag !== etag || publishing(stored.copy)) return moved(stored)
   const { copy } = stored
   if (!hasChanges(copy)) return { code: 'nothing', error: 'Det er ingenting å publisere', status: 409 }
-  const { label } = KINDS[entity.kind]
-  if (isStub(entity.props) && !copy.ops.some(o => o.op === 'set-props' && o.props[KINDS[entity.kind].name]?.to)) {
+  const { label } = entity
+  if (isStub(entity.props) && !copy.ops.some(o => o.op === 'set-props' && o.props[nameProp(entity)]?.to)) {
     return { code: 'name', error: 'Siden trenger et navn før den kan publiseres.', status: 409 }
   }
 
@@ -406,7 +419,7 @@ export const WAITING_COPY = 'Siden har lagrede endringer som ikke er publisert. 
 /** True when this entity has saved edits that are not published: a bundle for it waits (#540). */
 export async function hasWaitingCopy(env: Neo4jEnv, bucket: R2Bucket | undefined, entityId: string): Promise<boolean> {
   const [, label, slug] = entityId.match(/^(\w+):(.+)$/) ?? []
-  const kind = (Object.keys(KINDS) as WorkingKind[]).find(k => KINDS[k].label === label)
+  const kind = (Object.keys(KINDS) as WorkingKind[]).find(k => KIND_LABELS[k].includes(label))
   if (!kind || !bucket) return false
   const entity = await findEntity(env, kind, slug)
   return !!entity && hasChanges((await loadCopy(bucket, entity)).copy)

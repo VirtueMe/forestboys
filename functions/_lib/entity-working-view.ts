@@ -6,7 +6,7 @@
 import type { R2Bucket } from '@cloudflare/workers-types'
 import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { loadPageIndex } from './working-refs.ts'
-import { KINDS, changeKey, entitySections, isStub, loadCopy, otherEnd, selfRef, type Entity } from './entity-working.ts'
+import { changeKey, entitySections, isStub, loadCopy, otherEnd, selfRef, type Entity } from './entity-working.ts'
 import { readNote } from './working-ops.ts'
 import { readNames } from './names.ts'
 import { STATION_CATEGORY_LABEL, isStationCategory } from '../../src/utils/stationCategory.ts'
@@ -25,12 +25,17 @@ const NOTE_LISTS: Partial<Record<string, Partial<Record<NoteName, RelationList>>
   unit:     { membership: 'members', attendance: 'attendees' },
   location: { stay: 'stays' },
   station:  { stay: 'stays' },
-  event:    { operation: 'people' },
+  event:    { operation: 'people', incident: 'people' },
+}
+
+const onSelf = (name: GroupName, self: string) => {
+  const group = RELATION_GROUPS[name]
+  return !('on' in group) || self.startsWith(`${group.on}:`)
 }
 
 // By the type alone when no list takes the target's label: an event can have changed kind since it was linked.
 const groupOf = (kind: string, op: EdgeOp, self: string) => {
-  const same = (Object.keys(RELATION_GROUPS) as GroupName[]).filter(g => RELATION_GROUPS[g].kind === kind && RELATION_GROUPS[g].type === op.type)
+  const same = (Object.keys(RELATION_GROUPS) as GroupName[]).filter(g => RELATION_GROUPS[g].kind === kind && RELATION_GROUPS[g].type === op.type && onSelf(g, self))
   return same.find(g => inGroup(g, op, self)) ?? same[0]
 }
 
@@ -78,7 +83,7 @@ async function withSources(env: Neo4jEnv, sections: Sourced[]) {
 const FIELD_LABELS: Record<string, string> = {
   canonicalName: 'Navn', slug: 'Adresse', secretName: 'Dekknavn', birthYear: 'Fødselsår', home: 'Hjemsted', type: 'Type',
   lat: 'Breddegrad', lng: 'Lengdegrad', category: 'Kategori', sourceRefs: 'Kilder', activeFrom: 'Aktiv fra', activeTo: 'Aktiv til',
-  formalName: 'Formelt navn', codeName: 'Navn', date: 'Dato', color: 'Farge', country: 'Land', foundedDate: 'Etablert', dissolvedDate: 'Oppløst',
+  formalName: 'Formelt navn', codeName: 'Navn', title: 'Navn', date: 'Dato', color: 'Farge', country: 'Land', foundedDate: 'Etablert', dissolvedDate: 'Oppløst',
 }
 const VALUE_LABELS: Record<string, string> = { civilian: 'Sivil', soldier: 'Soldat', true: 'ja', false: 'nei' }
 
@@ -112,7 +117,7 @@ const wasText = (was: Record<string, unknown> | null | undefined): string | null
 export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) {
   const { copy, etag } = await loadCopy(bucket, entity)
   const self = selfRef(entity)
-  const slugSelf = `${KINDS[entity.kind].label}:${entity.slug}`
+  const slugSelf = `${entity.label}:${entity.slug}`
   const props = copy.ops.find((o): o is Extract<BundleOp, { op: 'set-props' }> => o.op === 'set-props')?.props ?? {}
   const described = copy.ops.some(o => o.op === 'set-description' || o.op === 'remove-description')
   const live = described ? await entitySections(env, entity) : []
@@ -249,7 +254,7 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) 
   const order: Partial<Record<RelationList, string[]>> = {}
   for (const name of Object.keys(RELATION_GROUPS) as GroupName[]) {
     const group = RELATION_GROUPS[name]
-    if (group.kind !== entity.kind || !('ordered' in group)) continue
+    if (group.kind !== entity.kind || !('ordered' in group) || !onSelf(name, slugSelf)) continue
     const mine = edges.filter(o => inGroup(name, o, slugSelf))
     if (!mine.length) continue
     const rows = new Map((await liveLinks(env, entity, name)).map(l => [l.slug, { order: l.props.order, start: l.props.startDate, name: l.name }]))
