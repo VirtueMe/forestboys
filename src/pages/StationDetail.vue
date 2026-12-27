@@ -76,13 +76,11 @@
 
 <script setup lang="ts">
 import EntityStateMarker from '../components/EntityStateMarker.vue'
-import { computed, ref, useTemplateRef, inject, provide, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { provideChangeMarks } from '../composables/useChangeMarks.ts'
-import { PublishElsewhereKey } from '../composables/publishElsewhere.ts'
+import { computed, ref, useTemplateRef, inject, watch } from 'vue'
 import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import { useWorkingPage } from '../composables/useWorkingPage.ts'
 import { useStationData, type StationName, type StationNode } from '../composables/useStationData.ts'
-import { StationDataKey, ProposalPreviewKey } from '../composables/proposalDataInjection.ts'
+import { StationDataKey } from '../composables/proposalDataInjection.ts'
 import { useDetailCreateMode } from '../composables/useDetailCreateMode.ts'
 import { useAuth } from '../composables/useAuth.ts'
 import { useEntityBundles } from '../composables/useEntityBundles.ts'
@@ -127,29 +125,10 @@ const {
   working,
 } = inject(StationDataKey, () => useStationData(), true)
 
-const route  = useRoute()
-const router = useRouter()
-const isProposalPreview = inject(ProposalPreviewKey, false)
 const detail = useTemplateRef<{ refresh(): Promise<void> }>('detail')
 
-/** Remounts the header after a publish, which may have published a draft. */
-const published = ref(0)
-async function onWorkingDone(slug: string) {
-  published.value++
-  if (slug !== stationSlug.value) await router.replace({ path: `/station/${slug}`, query: route.query, hash: route.hash })
-  else await detail.value?.refresh()
-}
-
-provide(PublishElsewhereKey, computed(() => !isProposalPreview && working.state.pending))
-
-provideChangeMarks({
-  changes: () => isProposalPreview ? [] : working.state.changes,
-  async undo(key) {
-    const refused = await working.undo(key)
-    // Someone else's save refuses the undo: the page then shows theirs.
-    if (!refused || refused.moved) await detail.value?.refresh()
-    return refused?.error ?? null
-  },
+const { isProposalPreview, published, onWorkingDone } = useWorkingPage({
+  working, detail, pathPrefix: '/station', slug: () => stationSlug.value,
 })
 
 // Person picker for the Deltakere editor — admins only, loaded once.

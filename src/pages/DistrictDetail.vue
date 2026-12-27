@@ -68,13 +68,11 @@
 
 <script setup lang="ts">
 import EntityStateMarker from '../components/EntityStateMarker.vue'
-import { computed, ref, useTemplateRef, inject, provide } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, useTemplateRef, inject } from 'vue'
 import { useUnitData, type UnitNode } from '../composables/useUnitData.ts'
-import { provideChangeMarks } from '../composables/useChangeMarks.ts'
-import { PublishElsewhereKey } from '../composables/publishElsewhere.ts'
 import WorkingCopyBar from '../components/WorkingCopyBar.vue'
-import { UnitDataKey, ProposalPreviewKey } from '../composables/proposalDataInjection.ts'
+import { useWorkingPage } from '../composables/useWorkingPage.ts'
+import { UnitDataKey } from '../composables/proposalDataInjection.ts'
 import { useAuth } from '../composables/useAuth.ts'
 import { useEntityBundles } from '../composables/useEntityBundles.ts'
 import BundleReviewPanel from '../components/BundleReviewPanel.vue'
@@ -113,29 +111,10 @@ const {
   personEntries, personTargets,
 } = inject(UnitDataKey, () => useUnitData(), true)
 
-const route  = useRoute()
-const router = useRouter()
-const isProposalPreview = inject(ProposalPreviewKey, false)
 const detail = useTemplateRef<{ refresh(): Promise<void> }>('detail')
 
-/** Remounts the header after a publish, which may have published a draft. */
-const published = ref(0)
-async function onWorkingDone(slug: string) {
-  published.value++
-  if (slug !== unitSlug.value) await router.replace({ path: `/district/${slug}`, query: route.query, hash: route.hash })
-  else await detail.value?.refresh()
-}
-
-provide(PublishElsewhereKey, computed(() => !isProposalPreview && working.state.pending))
-
-provideChangeMarks({
-  changes: () => isProposalPreview ? [] : working.state.changes,
-  async undo(key) {
-    const refused = await working.undo(key)
-    // Someone else's save refuses the undo: the page then shows theirs.
-    if (!refused || refused.moved) await detail.value?.refresh()
-    return refused?.error ?? null
-  },
+const { isProposalPreview, published, onWorkingDone } = useWorkingPage({
+  working, detail, pathPrefix: '/district', slug: () => unitSlug.value,
 })
 
 // EditPane exposes scalar + description drafts so the header + Beskrivelse
