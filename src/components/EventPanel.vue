@@ -18,10 +18,10 @@
 
     <WorkingCopyBar :working="working" @done="onWorkingDone" />
 
-    <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
+    <template v-if="reviewing">
       <BundleReviewPanel
-        :key="bundlesPanel.currentBundle.value.bundleId"
-        :bundle-id="bundlesPanel.currentBundle.value.bundleId"
+        :key="reviewing.bundleId"
+        :bundle-id="reviewing.bundleId"
         :older-bundle="bundlesPanel.olderBundle.value"
         :newer-bundle="bundlesPanel.newerBundle.value"
         @deleted="bundlesPanel.onBundleDeleted"
@@ -29,8 +29,10 @@
       />
     </template>
 
+    <!-- Hidden, never unmounted, on the other tabs: the editors hold what has not been saved (#609). -->
     <EventEditPane
-      v-else-if="mode === 'edit' && neoEvent"
+      v-if="isAdmin && neoEvent"
+      v-show="mode === 'edit'"
       :event="neoEvent"
       :saved-sections="savedSections"
       :data="relationsData"
@@ -43,7 +45,7 @@
       @saved-sections="sections => savedSections = sections"
     />
 
-    <template v-else>
+    <template v-if="!reviewing && !(mode === 'edit' && neoEvent)">
       <!-- Beskrivelse -->
       <section v-if="shown.description?.length" class="section">
         <h2 class="section-heading">Beskrivelse</h2>
@@ -335,6 +337,8 @@ const bundlesPanel = useEntityBundles({
 
 const mode = ref<AdminViewMode>('preview')
 bundlesPanel.focusOnHash(mode)
+/** The proposal shown in place of the page, on the «Forslag» tab. */
+const reviewing = computed(() => mode.value === 'proposals' ? bundlesPanel.currentBundle.value : null)
 
 const relationsData = computed<EventRelationsData>(() => ({
   person:       { entries: personEntries.value,        targets: personTargets.value        },
