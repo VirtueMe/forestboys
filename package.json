@@ -7,6 +7,7 @@
     "dev": "vite",
     "dev:worker": "node scripts/tools/dev-worker.ts",
     "dev:bot": "node scripts/bot/local-runner.ts",
+    "analysis:replay": "node scripts/bot/replay.ts",
     "dev:do": "wrangler dev --config workers/bundle-events/wrangler.toml --port 8790",
     "deploy:do": "wrangler deploy --config workers/bundle-events/wrangler.toml",
     "dev:images": "wrangler dev --config workers/image-maker/wrangler.toml --port 8791",

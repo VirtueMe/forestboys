@@ -23,6 +23,7 @@
 
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { stableSha } from '~/_lib/stable-sha.ts'
+import { verifyBearer } from '~/_lib/hmac.ts'
 import { readOutlineVersion, readProduced, type OutlineVersion, type Produced } from '~/_lib/outline-version.ts'
 
 interface Env extends Neo4jEnv {
@@ -91,16 +92,6 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
   }
-}
-
-function verifyBearer(header: string, expected: string): boolean {
-  const prefix = 'Bearer '
-  if (!header.startsWith(prefix)) return false
-  const got = header.slice(prefix.length)
-  if (got.length !== expected.length) return false
-  let mismatch = 0
-  for (let i = 0; i < got.length; i++) mismatch |= got.charCodeAt(i) ^ expected.charCodeAt(i)
-  return mismatch === 0
 }
 
 async function loadOutlineContext(env: Env, slug: string): Promise<OutlineContext | null> {
