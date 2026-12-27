@@ -4,7 +4,7 @@
  * kind: the label is fixed here, never sent. Editor only, so the draft an editor proposed to link to is found too.
  */
 
-import { defineQueries, type QueryDef } from './define.ts'
+import { defineQueries, type QueryDef, EVENT_NAMES } from './define.ts'
 
 const KINDS: Record<string, { label: string; key: string }> = {
   person:       { label: 'Person',        key: 'slug' },
@@ -25,6 +25,7 @@ const defs: Record<string, QueryDef> = {}
 for (const [what, { label, key }] of Object.entries(KINDS)) {
   defs[what] = {
     access: 'editor',
+    ...(what === 'operation' ? { workingNames: EVENT_NAMES } : {}),
     params: { slugs: { list: 'string', max: 200 } },
     cypher: `
       MATCH (n:\`${label}\`) WHERE n.${key} IN $slugs

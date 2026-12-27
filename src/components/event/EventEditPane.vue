@@ -4,6 +4,8 @@
       ref="scalarEditor"
       :saved="event"
       :demote-blockers="demoteBlockers"
+      :send="send"
+      :pending-slug="pendingSlug"
       @saved="out => emit('savedScalar', out)"
       @kind-flipped="kind => emit('kindFlipped', kind)"
       @slug-changed="newSlug => emit('slugChanged', newSlug)"
@@ -12,6 +14,7 @@
     <DescriptionEditor
       ref="descEditor"
       :saved="savedSections"
+      :send="send"
       :endpoint="`/api/admin/event/${encodeURIComponent(event.slug)}/sections`"
       @saved="sections => emit('savedSections', sections)"
     />
@@ -25,6 +28,7 @@
         :kind="event.kind"
         :data="data"
         :date="event.date"
+        :send="send"
       />
     </div>
   </div>
@@ -51,6 +55,7 @@ import DescriptionEditor from '@/components/DescriptionEditor.vue'
 import PhotoEditor from '@/components/PhotoEditor.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { EventKind, EventNode } from '@/composables/useEventData.ts'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 
 interface ScalarSaved { name?: string; date?: string | null }
 
@@ -59,8 +64,13 @@ withDefaults(defineProps<{
   savedSections:   Section[]
   data:            EventRelationsData
   demoteBlockers?: DemoteBlockers
+  /** How an operation's editors save: to its working copy (#584). An incident's write the graph. */
+  send?:           Send
+  pendingSlug?:    string | null
 }>(), {
   demoteBlockers: () => ({ orgs: [], units: [] }),
+  send:           undefined,
+  pendingSlug:    null,
 })
 
 const emit = defineEmits<{

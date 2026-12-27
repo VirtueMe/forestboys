@@ -25,7 +25,9 @@ import { contentSha, stableSha } from '~/_lib/stable-sha.ts'
 import { isEntityStateKind } from '../../../../src/utils/entityState.ts'
 import { originStamp, sourceIndexKey, type BundleOriginFields, type DerivedFrom } from '~/_lib/bundle-origin.ts'
 import { bundleCounts } from '../../../../src/utils/bundleStatus.ts'
-import type { SetNamesOp, SetNoteOp } from '~/_lib/bundle-validate.ts'
+import type { SetCrewOp, SetNamesOp, SetNoteOp } from '~/_lib/bundle-validate.ts'
+import { crewOpStatements, readCrew } from '~/_lib/working-crew.ts'
+import { crewSha } from '~/_lib/working-crew-ops.ts'
 import { nameStatements, namesSha, readNames } from '~/_lib/names.ts'
 import type { MissingLink } from '../../../../src/utils/refusalText.ts'
 import { ENTITY_ID_RE, keyProp, nodePattern, parseNodeRef } from '~/_lib/entity-ref.ts'
@@ -50,6 +52,7 @@ export type BundleOp =
   | { op: 'remove-description'; order: number; expectedSha: string }
   | SetNoteOp
   | SetNamesOp
+  | SetCrewOp
   | { op: 'delete-entity' }
   | { op: 'obsolete-outline'; reason: string }
   /** Scalar properties on the payload's entity; `to: null` removes it. `from` is the value the proposal expects to replace. */
@@ -213,6 +216,10 @@ export async function checkWorkingDrift(env: Neo4jEnv, entityId: string, ops: Bu
     if (op.op === 'set-description' && op.expectedSourcesSha !== undefined) {
       const actual = await sourcesSha(await readSources(env, nodePattern('e', kind, 'slug'), { slug }, op.order))
       if (actual !== op.expectedSourcesSha) drifted.push({ prop: `sources ${op.order}`, expected: op.expectedSourcesSha, actual })
+    }
+    if (op.op === 'set-crew') {
+      const actual = await crewSha(await readCrew(env, slug, op.transport.slice(op.transport.indexOf(':') + 1)))
+      if (actual !== op.expectedSha) drifted.push({ prop: `crew ${op.transport}`, expected: op.expectedSha, actual })
     }
     if (op.op === 'set-names') {
       const actual = await namesSha(await readNames(env, slug))
@@ -496,6 +503,7 @@ export async function applyEntityOps(
       case 'remove-description':
       case 'set-note':
       case 'set-names':
+      case 'set-crew':
       case 'set-kind':
         // Handled below, after the entity and its links are there; set-kind last, as it relabels the entity.
         break
@@ -532,6 +540,10 @@ export async function applyEntityOps(
       txStatements.push(...noteStatements(noteOwner(op, kind, slug), op))
       summary.appliedOps.push(`${op.note} note ${op.target}`)
     }
+    if (op.op === 'set-crew') {
+      txStatements.push(...await crewOpStatements(env, kind, slug, op))
+      summary.appliedOps.push(`crew ${op.transport}`)
+    }
     if (op.op === 'set-names') {
       txStatements.push(...nameStatements(slug, op.names))
       summary.appliedOps.push(`names on ${entityId}`)
@@ -543,7 +555,7 @@ export async function applyEntityOps(
 
   // A removed link or entity can leave a crew assignment with nothing to stand on (functions/_lib/event-crew-cypher.ts).
   const breaksCrew = payload.ops.some(o =>
-    (o.op === 'remove-edge' && ['USED', 'PARTICIPATED_IN', 'INVOLVED_IN'].includes(o.type)) ||
+    (o.op === 'remove-edge' && ['USED', 'PARTICIPATED_IN', 'INVOLVED_IN'].includes(o.type)) || o.op === 'set-crew' ||
     (o.op === 'delete-entity' && ['Person', 'Transport', 'Operation', 'Incident'].includes(kind)))
   if (breaksCrew) txStatements.push({ statement: DROP_STRAY_CREW })
 
@@ -557,6 +569,7 @@ export async function applyEntityOps(
     : o.op === 'modify-block' || o.op === 'set-description' || o.op === 'remove-description' ? ['sections']
     : o.op === 'set-note' ? [`note:${NOTE_KINDS[o.note].noteEdge}`]
     : o.op === 'set-names' ? ['names']
+    : o.op === 'set-crew' ? ['crew']
     : o.op === 'set-kind' ? ['kind']
     : o.op === 'obsolete-outline' ? ['archived']
     : []))]

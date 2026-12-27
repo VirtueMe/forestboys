@@ -96,6 +96,16 @@ function translate(ops: readonly BundleOp[], look: Look): Translated<BundleOp[]>
         const owner = op.owner === undefined ? {} : { owner: ref(op.owner, look, missing, true) }
         return [{ ...op, ...owner, target, sections: op.sections.map(s => ({ ...s, content: content(s.content, look, missing) })) }]
       }
+      case 'set-crew':        return [{
+        ...op,
+        transport: ref(op.transport, look, missing, true),
+        // Someone whose page is gone has no crew place left to save.
+        crew: op.crew.flatMap(c => {
+          const gone = new Set<string>()
+          const person = ref(c.person, look, gone, true)
+          return gone.size ? [] : [{ ...c, person }]
+        }),
+      }]
       case 'remove-description':
       case 'set-names':
       case 'set-props':
@@ -128,6 +138,9 @@ export function referredKeys(ops: readonly BundleOp[], contents: readonly string
       for (const end of [op.from, op.to]) { const node = parseNodeRef(end); if (node && KIND_ROUTES[node.kind]) out.add(node.key) }
     }
     if (op.op === 'set-description') for (const t of linkTargets(op.content)) out.add(t.slug)
+    if (op.op === 'set-crew') {
+      for (const written of [op.transport, ...op.crew.map(c => c.person)]) { const node = parseNodeRef(written); if (node) out.add(node.key) }
+    }
     if (op.op === 'set-note') {
       if (notedOnPage(op.note)) { const node = parseNodeRef(op.target); if (node) out.add(node.key) }
       if (op.owner) { const node = parseNodeRef(op.owner); if (node) out.add(node.key) }

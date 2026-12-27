@@ -3,6 +3,8 @@
   <template v-if="mode === 'edit'">
     <RelationListEditor
       ref="personEditor"
+      :send="send"
+      changes-at="people"
       :parent-slug="slug"
       :entries="data.person.entries"
       :targets="data.person.targets"
@@ -20,6 +22,7 @@
 
     <RelationListEditor
       v-if="kind === 'incident'"
+      :send="send"
       :parent-slug="slug"
       :entries="data.inOperation.entries"
       :targets="data.inOperation.targets"
@@ -36,6 +39,7 @@
 
     <template v-if="kind === 'incident'">
       <RelationListEditor
+        :send="send"
         :parent-slug="slug"
         :entries="data.atLocation.entries"
         :targets="data.atLocation.targets"
@@ -51,6 +55,7 @@
       />
 
       <RelationListEditor
+        :send="send"
         :parent-slug="slug"
         :entries="data.atStation.entries"
         :targets="data.atStation.targets"
@@ -68,6 +73,7 @@
 
     <RelationListEditor
       v-if="kind === 'incident'"
+      :send="send"
       :parent-slug="slug"
       :entries="data.subIncident.entries"
       :targets="data.subIncident.targets"
@@ -84,6 +90,8 @@
 
     <RelationListEditor
       ref="transportEditor"
+      :send="send"
+      changes-at="transport"
       :parent-slug="slug"
       :entries="data.transport.entries"
       :targets="data.transport.targets"
@@ -108,6 +116,8 @@
 
     <template v-if="kind === 'operation'">
       <RelationListEditor
+        :send="send"
+        changes-at="organizations"
         :parent-slug="slug"
         :entries="data.org.entries"
         :targets="data.org.targets"
@@ -123,6 +133,8 @@
       />
 
       <RelationListEditor
+        :send="send"
+        changes-at="units"
         :parent-slug="slug"
         :entries="data.unit.entries"
         :targets="data.unit.targets"
@@ -138,6 +150,8 @@
       />
 
       <RelationListEditor
+        :send="send"
+        changes-at="fromLocation"
         :parent-slug="slug"
         :entries="data.fromLocation.entries"
         :targets="data.fromLocation.targets"
@@ -153,6 +167,8 @@
       />
 
       <RelationListEditor
+        :send="send"
+        changes-at="toLocation"
         :parent-slug="slug"
         :entries="data.toLocation.entries"
         :targets="data.toLocation.targets"
@@ -168,6 +184,8 @@
       />
 
       <RelationListEditor
+        :send="send"
+        changes-at="fromStation"
         :parent-slug="slug"
         :entries="data.fromStation.entries"
         :targets="data.fromStation.targets"
@@ -183,6 +201,8 @@
       />
 
       <RelationListEditor
+        :send="send"
+        changes-at="toStation"
         :parent-slug="slug"
         :entries="data.toStation.entries"
         :targets="data.toStation.targets"
@@ -198,6 +218,8 @@
       />
 
       <RelationListEditor
+        :send="send"
+        changes-at="opIncidents"
         :parent-slug="slug"
         :entries="data.opIncident.entries"
         :targets="data.opIncident.targets"
@@ -213,6 +235,8 @@
       />
 
       <RelationListEditor
+        :send="send"
+        changes-at="subOperations"
         :parent-slug="slug"
         :entries="data.subOperation.entries"
         :targets="data.subOperation.targets"
@@ -319,6 +343,7 @@ import {
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
 import type { AdminViewMode } from '@/components/AdminViewTabs.vue'
 import type { EventKind } from '@/composables/useEventData.ts'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 
 export interface EventRelationsData {
   person:       { entries: RelationEntry[]; targets: RelationTarget[] }
@@ -344,6 +369,7 @@ const props = defineProps<{
   data: EventRelationsData
   /** The event's date: which of a transport's regular crew «Hent fast mannskap» takes. */
   date?: string | null
+  send?: Send
 }>()
 
 const personStrategy = computed(() =>

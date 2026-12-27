@@ -7,7 +7,7 @@
  * The edge, the note edge and the label of each list are written here, never sent by a request: one query per list.
  */
 
-import { CREW_NAMES, PLACE_TARGET_NAMES, TARGET_NAMES, UNIT_TARGET_NAMES, defineQueries, visible, type QueryDef } from './define.ts'
+import { CREW_NAMES, PLACE_TARGET_NAMES, TARGET_NAMES, UNIT_TARGET_NAMES, defineQueries, visible, type QueryDef, EVENT_TARGET_NAMES } from './define.ts'
 
 const slug = { slug: 'string' } as const
 
@@ -82,14 +82,14 @@ function unitPeople(opts: { edge: string; noteEdge: string; field: string }): Qu
 
 /** A person's link to an event, with the person's own note about it. */
 function personEvent(opts: { edge: string; label: string; noteEdge: string; aboutEdge: string; name: string; start: string; end: string; order: string }): QueryDef {
-  return entries(`
+  return { ...(opts.label === 'Operation' ? { workingNames: EVENT_TARGET_NAMES } : {}), ...entries(`
       MATCH (p:Person {slug: $slug})-[:${opts.edge}]->(i:${opts.label})
       WHERE ${visible('p')} AND ${visible('i')}
       ${withNotes({ noteMatch: `(p)-[:${opts.noteEdge}]->(d:Description)-[:${opts.aboutEdge}]->(i)`, carry: 'p, i', group: 'i' })}
       RETURN i.slug AS targetSlug, i.${opts.name} AS targetName,
              ${opts.start} AS startDate, ${opts.end} AS endDate,
              ${SECTIONS}
-      ORDER BY ${opts.order}`)
+      ORDER BY ${opts.order}`) }
 }
 
 /** The people of an event, in the order an editor set (r.order), with each person's own note about the event. */
@@ -179,11 +179,11 @@ export const relationQueries = defineQueries('relation', {
              r.order         AS \`order\`,
              ${SECTIONS}
       ORDER BY coalesce(r.order, 999), targetName`) },
-  organizationOperations: plain(
+  organizationOperations: { workingNames: EVENT_TARGET_NAMES, ...plain(
     '(op:Operation)-[:ORCHESTRATED_BY]->(t:Organization {slug: $slug})', 't',
     'op.slug AS targetSlug, op.codeName AS targetName, coalesce(op.date, op.startDate) AS startDate, op.endDate AS endDate',
     'coalesce(startDate, endDate) IS NULL, coalesce(startDate, endDate), targetName',
-  ),
+  ) },
   organizationIncidents: plain(
     '(i:Incident)-[:ORCHESTRATED_BY]->(t:Organization {slug: $slug})', 't',
     'i.slug AS targetSlug, i.title AS targetName, i.date AS date',
@@ -196,17 +196,17 @@ export const relationQueries = defineQueries('relation', {
   subIncidents: plain(
     "(parent:Incident {slug: $slug})-[:RELATED_TO {kind: 'contains'}]->(t:Incident)", 'parent',
     't.slug AS targetSlug, t.title AS targetName', 'targetName'),
-  subOperations: plain(
+  subOperations: { workingNames: { ...EVENT_TARGET_NAMES, sort: true }, ...plain(
     "(parent:Operation {slug: $slug})-[:RELATED_TO {kind: 'contains'}]->(t:Operation)", 'parent',
-    't.slug AS targetSlug, t.codeName AS targetName', 'targetName'),
+    't.slug AS targetSlug, t.codeName AS targetName', 'targetName') },
   operationIncidents: plain(
     "(op:Operation {slug: $slug})-[:RELATED_TO {kind: 'contains'}]->(t:Incident)", 'op',
     "t.slug AS targetSlug, t.title + CASE WHEN t.date IS NOT NULL THEN ' · ' + t.date ELSE '' END AS targetName",
     't.date, targetName'),
   // The (single) Operation that contains this Incident.
-  incidentOperation: plain(
+  incidentOperation: { workingNames: EVENT_TARGET_NAMES, ...plain(
     "(t:Operation)-[:RELATED_TO {kind: 'contains'}]->(i:Incident {slug: $slug})", 'i',
-    't.slug AS targetSlug, t.codeName AS targetName', 'targetName', '\n      LIMIT 1'),
+    't.slug AS targetSlug, t.codeName AS targetName', 'targetName', '\n      LIMIT 1') },
   operationOrganizations: plain(
     '(op:Operation {slug: $slug})-[:ORCHESTRATED_BY]->(t:Organization)', 'op',
     't.slug AS targetSlug, t.canonicalName AS targetName', 'targetName'),

@@ -282,3 +282,67 @@ test.describe('a station with a working copy', () => {
     expect(calls).toEqual([['PATCH', api, null, station.slug], ['POST', `${api}/publish`, 'e2', station.slug]])
   })
 })
+
+// And an operation's (#584): the page is the panel on /events, and its lists are saved by their own endpoints.
+test.describe('an operation with a working copy', () => {
+  const event = PAGES.find(p => p.kind === 'event')!
+  const api = `/api/admin/event/${event.slug}`
+
+  test('a save and a publish carry the version, and the changes are marked', async ({ page }) => {
+    const calls: [string, string, string | null, string | null][] = []
+    let name: string | null = null
+    await replayPage(page, event, { as: 'admin' })
+    await page.route(new RegExp(`${api}(/working|/publish)?$`), async route => {
+      const request = route.request()
+      const path = new URL(request.url()).pathname
+      const method = request.method()
+      if (method === 'GET' && path === `${api}/working`) {
+        const pending = name !== null
+        return route.fulfill({ json: {
+          etag: pending ? 'e2' : null, pending, editors: pending ? [EDITOR] : [], stamps: {}, sections: null, notes: [], knownRank: null,
+          props: pending ? { codeName: { from: event.title, to: name } } : {},
+          links: pending ? [{ list: 'people', action: 'add', targetSlug: 'kari', targetName: 'Kari Deltaker', edgeId: null, fields: {} }] : [],
+          changes: pending ? [
+            { key: 'prop:codeName', at: 'field', target: 'codeName', action: 'change', label: 'Navn', published: event.title, by: EDITOR },
+            { key: 'edge:PARTICIPATED_IN:Person:k', at: 'people', target: 'kari', action: 'add', label: 'Kari Deltaker', published: null, by: EDITOR },
+          ] : [],
+        } })
+      }
+      if (method === 'GET') return route.fallback()
+      calls.push([method, path, request.headers()['x-working-etag'] ?? null, request.headers()['x-working-operation'] ?? null])
+      if (method === 'PATCH') {
+        name = (request.postDataJSON() as { name: string }).name
+        return route.fulfill({ json: { ok: true, etag: 'e2', kind: 'operation', slug: event.slug, name } })
+      }
+      name = null
+      return route.fulfill({ json: { ok: true, etag: 'e3', slug: event.slug } })
+    })
+    await page.goto(event.path)
+    await page.getByRole('button', { name: 'Rediger', exact: true }).click()
+
+    await page.locator('#edit-event-name').fill('Operasjon Anker')
+    await page.getByRole('button', { name: /^Lagre/ }).last().click()
+    await expect(bar(page)).toContainText('Kari Redaktør')
+
+    // On reload the saved name and participant are laid over the published page, each marked.
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Operasjon Anker' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Kari Deltaker' })).toBeVisible()
+    await page.getByRole('button', { name: 'Rediger', exact: true }).click()
+    await expect(page.locator('#edit-event-name')).toHaveValue('Operasjon Anker')
+    await expect(page.getByTestId('change-mark')).toHaveCount(2)
+
+    // Publishing reads the page again: what is typed and not saved stops it.
+    await page.locator('#edit-event-date').fill('1944-05-02')
+    await bar(page).getByTestId('publish-changes-btn').click()
+    await expect(bar(page)).toContainText('Lagre eller angre først')
+    await expect(page.locator('#edit-event-date')).toHaveValue('1944-05-02')
+    expect(calls).toHaveLength(1)
+    await page.getByTestId('save-row').getByRole('button', { name: /enheter|ulagrede/ }).click()
+    await page.getByTestId('save-row').getByRole('button', { name: 'Angre' }).click()
+
+    await bar(page).getByTestId('publish-changes-btn').click()
+    await expect(bar(page)).toHaveCount(0)
+    expect(calls).toEqual([['PATCH', api, null, event.slug], ['POST', `${api}/publish`, 'e2', event.slug]])
+  })
+})

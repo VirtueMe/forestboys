@@ -84,6 +84,16 @@ export interface SetNamesOp {
   expectedSha: string
 }
 
+/** The crew of one transport on an event, the whole list, as a working copy holds it (event-crew.ts writes it). */
+export interface SetCrewOp {
+  op:          'set-crew'
+  /** `Transport:<slug>`. */
+  transport:   string
+  crew:        { id: string; person: string; role: string | null }[]
+  /** The sha of the list it was made from. */
+  expectedSha: string
+}
+
 export type BundleOp =
   | { op: 'create-entity'; kind: string; slug: string; props: Record<string, unknown>; edges?: { type: string; to: string; props?: Record<string, unknown> }[]; descriptions?: InitialDescription[] }
   | { op: 'modify-block'; blockPath: string; expectedSha: string; newValue: Record<string, unknown> }
@@ -94,6 +104,7 @@ export type BundleOp =
   | { op: 'remove-description'; order: number; expectedSha: string }
   | SetNoteOp
   | SetNamesOp
+  | SetCrewOp
   | { op: 'delete-entity' }
   | { op: 'obsolete-outline'; reason: string }
   | { op: 'set-props';        props: Record<string, { from: unknown; to: unknown }> }
@@ -352,6 +363,7 @@ export function summarizeOp(op: BundleOp): string {
     case 'obsolete-outline': return 'archive'
     case 'remove-description': return `description ${op.order}: removed`
     case 'set-note':         return `${op.note} note ${op.target}`
+    case 'set-crew':         return `crew ${op.transport}: ${op.crew.length}`
     case 'set-names':        return `other names: ${op.names.map(n => n.value).join(', ') || 'none'}`
     case 'set-props':        return Object.entries(op.props)
       .map(([k, { from, to }]) => `${k}: ${fmt(from)} → ${fmt(to)}`).join('; ')

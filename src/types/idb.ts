@@ -5,6 +5,8 @@ export interface IdbEvent {
   _id: string
   /** `draft` only for an editor's list; absent counts as published (#373). */
   state?: EntityState
+  /** Edits waiting on a published operation, in an editor's list (#584). */
+  changed?: boolean
   title: string
   slug: string
   date?: string

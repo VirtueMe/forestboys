@@ -4,7 +4,7 @@
  * `$drafts`), which is why none of them filters. A visitor's browser does not ask for them (`forEditors`).
  */
 
-import { UNIT_NAMES, defineQueries, type QueryDef } from './define.ts'
+import { UNIT_NAMES, defineQueries, type QueryDef, EVENT_NAMES } from './define.ts'
 
 function picker(cypher: string, more: Pick<QueryDef, 'workingNames'> = {}): QueryDef {
   return { access: 'editor', params: {}, cypher, ...more }
@@ -39,7 +39,7 @@ export const pickerQueries = defineQueries('picker', {
   operations: picker(`
       MATCH (op:Operation)
       RETURN op.slug AS slug, op.codeName AS name
-      ORDER BY op.codeName`),
+      ORDER BY op.codeName`, { workingNames: { ...EVENT_NAMES, sort: true } }),
   organizations: picker(`
       MATCH (o:Organization)
       RETURN o.slug AS slug, o.canonicalName AS name

@@ -218,7 +218,7 @@ async function main() {
     }
     for (const c of created) for (const id of refs(c.doc.people)) moved.add(id)
     const copies = await touchedCopies(driver, {
-      people: [...moved], removed: [{ label: 'Operation|Incident', ids: deleted.map(g => g.sanityId) }],
+      people: [...moved], events: changed.filter(c => c.summary.length).map(c => c.id), removed: [{ label: 'Operation|Incident', ids: deleted.map(g => g.sanityId) }],
     }, write)
 
     if (!write) { console.log('\n(dry run — pass --write to apply)'); return }

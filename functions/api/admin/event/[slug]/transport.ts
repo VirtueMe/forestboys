@@ -9,15 +9,22 @@
  * Edges to Transport that stay in the list are kept (their `role` and
  * `sourceRef` survive) and get `order` = the list position; the rest are removed. USED edges to
  * EquipmentType are not touched.
+ *
+ * An Operation's list is saved to its working copy (#584); an Incident's is written to the graph.
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 import { DROP_STRAY_CREW } from '~/_lib/event-crew-cypher.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { isOperation } from '~/_lib/event-save.ts'
+import { saveRelations } from '~/_lib/entity-working-relations.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING: R2Bucket
 }
 
 interface TransportInput { transportSlug: string }
@@ -41,6 +48,9 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   const slugs = transport.map(t => t.transportSlug)
 
   try {
+    if (await isOperation(env, slug)) return await onEntity(env, 'event', slug, event => saveRelations(
+      env, env.WORKING, event, seenEtag(request), actorOf(guard), 'eventTransport', slugs.map(s => ({ label: 'Transport', slug: s }))))
+
     const res = await updateEntity(env, {
       labels: ['Operation', 'Incident'], slug, actor: actorOf(guard), via: 'editor', summary: ['edge:USED'],
       extra: [

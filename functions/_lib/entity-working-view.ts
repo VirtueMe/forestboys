@@ -10,7 +10,8 @@ import { KINDS, changeKey, entitySections, isStub, loadCopy, otherEnd, selfRef, 
 import { readNote } from './working-ops.ts'
 import { readNames } from './names.ts'
 import { STATION_CATEGORY_LABEL, isStationCategory } from '../../src/utils/stationCategory.ts'
-import { RELATION_GROUPS, liveLinks, type GroupName } from './entity-working-relations.ts'
+import { RELATION_GROUPS, inGroup, liveLinks, type GroupName } from './entity-working-relations.ts'
+import { crewText, crewView } from './working-crew.ts'
 import type { BundleOp, NoteName } from './bundle-validate.ts'
 import type { Change, LinkChange, NoteChange, RelationList } from '../../src/utils/relationChanges.ts'
 import { blocksToText } from '../../src/utils/portableText.ts'
@@ -24,10 +25,14 @@ const NOTE_LISTS: Partial<Record<string, Partial<Record<NoteName, RelationList>>
   unit:     { membership: 'members', attendance: 'attendees' },
   location: { stay: 'stays' },
   station:  { stay: 'stays' },
+  event:    { operation: 'people' },
 }
 
-const groupOf = (kind: string, type: string) =>
-  (Object.keys(RELATION_GROUPS) as GroupName[]).find(g => RELATION_GROUPS[g].kind === kind && RELATION_GROUPS[g].type === type)!
+// By the type alone when no list takes the target's label: an event can have changed kind since it was linked.
+const groupOf = (kind: string, op: EdgeOp, self: string) => {
+  const same = (Object.keys(RELATION_GROUPS) as GroupName[]).filter(g => RELATION_GROUPS[g].kind === kind && RELATION_GROUPS[g].type === op.type)
+  return same.find(g => inGroup(g, op, self)) ?? same[0]
+}
 
 /** The page's name for a group's list. */
 const listOf = (name: GroupName): RelationList | 'rank' => {
@@ -40,9 +45,9 @@ interface Target { ref: string; name: string | null; tier: number | null; startD
 async function targets(env: Neo4jEnv, refs: string[]): Promise<Map<string, Target>> {
   if (!refs.length) return new Map()
   const rows = await runCypher<Target>(env, `
-    MATCH (t:Person|Unit|Operation|Incident|Location|Station|Rank) WHERE labels(t)[0] + ':' + t.slug IN $refs
+    MATCH (t:Person|Unit|Operation|Incident|Location|Station|Rank|Organization|Transport) WHERE labels(t)[0] + ':' + t.slug IN $refs
     RETURN labels(t)[0] + ':' + t.slug AS ref,
-           CASE WHEN t:Operation THEN t.codeName ELSE coalesce(t.canonicalName, t.title) END AS name,
+           CASE WHEN t:Operation THEN t.codeName ELSE coalesce(t.canonicalName, t.title, t.name) END AS name,
            t.tier AS tier,
            CASE WHEN t:Operation THEN coalesce(t.date, t.startDate) WHEN t:Incident THEN t.date END AS startDate,
            CASE WHEN t:Operation THEN t.endDate END AS endDate`, { refs }, 'Read')
@@ -73,7 +78,7 @@ async function withSources(env: Neo4jEnv, sections: Sourced[]) {
 const FIELD_LABELS: Record<string, string> = {
   canonicalName: 'Navn', slug: 'Adresse', secretName: 'Dekknavn', birthYear: 'Fødselsår', home: 'Hjemsted', type: 'Type',
   lat: 'Breddegrad', lng: 'Lengdegrad', category: 'Kategori', sourceRefs: 'Kilder', activeFrom: 'Aktiv fra', activeTo: 'Aktiv til',
-  formalName: 'Formelt navn', color: 'Farge', country: 'Land', foundedDate: 'Etablert', dissolvedDate: 'Oppløst',
+  formalName: 'Formelt navn', codeName: 'Navn', date: 'Dato', color: 'Farge', country: 'Land', foundedDate: 'Etablert', dissolvedDate: 'Oppløst',
 }
 const VALUE_LABELS: Record<string, string> = { civilian: 'Sivil', soldier: 'Soldat', true: 'ja', false: 'nei' }
 
@@ -139,7 +144,7 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) 
     return { key, by: by(copy, key) }
   }
   for (const op of edges) {
-    const list = listOf(groupOf(entity.kind, op.type))
+    const list = listOf(groupOf(entity.kind, op, slugSelf))
     const other = otherEnd(op, slugSelf)
     const [label, slug] = [other.slice(0, other.indexOf(':')), other.slice(other.indexOf(':') + 1)]
     const target = at.get(other)
@@ -228,6 +233,13 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) 
     })
   }
 
+  const crew = await crewView(env, ops)
+  for (const op of ops) {
+    if (op.op !== 'set-crew') continue
+    const slug = op.transport.slice(op.transport.indexOf(':') + 1)
+    changes.push({ ...stamped(op), at: 'transport', target: slug, action: 'change', label: 'Mannskap', published: await crewText(env, entity.slug, slug) })
+  }
+
   // Publishing makes a ranked person a soldier (entity-working.ts): shown now, and undone with the rank.
   const ranked = edges.find(o => o.type === 'RANK' && o.op === 'add-edge')
   const soldier = !!ranked && !props.type && entity.props.type_sourceRef !== 'admin-edit' && entity.props.type !== 'soldier'
@@ -238,7 +250,7 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) 
   for (const name of Object.keys(RELATION_GROUPS) as GroupName[]) {
     const group = RELATION_GROUPS[name]
     if (group.kind !== entity.kind || !('ordered' in group)) continue
-    const mine = edges.filter(o => o.type === group.type)
+    const mine = edges.filter(o => inGroup(name, o, slugSelf))
     if (!mine.length) continue
     const rows = new Map((await liveLinks(env, entity, name)).map(l => [l.slug, { order: l.props.order, start: l.props.startDate, name: l.name }]))
     for (const op of mine) {
@@ -270,5 +282,6 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) 
     knownRank,
     order,
     names: renamed?.names ?? null,
+    crew,
   }
 }

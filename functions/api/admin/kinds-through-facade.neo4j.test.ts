@@ -121,9 +121,16 @@ describe.skipIf(!ENABLED)('the editors of every kind write through the entity fa
     const [e] = await q<{ n: number }>(`MATCH (:Person {slug: $p})-[:PARTICIPATED_IN]->(:Operation {slug: $s}) RETURN count(*) AS n`, { p: person, s: slug })
     expect(Number(e.n)).toBe(1)
     expect((await call(event.onRequestPost, 'POST', {}, { kind: 'operation', slug, name: 'Op' })).status).toBe(409)
+  })
+
+  // An operation's editors save to the working copy (#584): event/event-editor.neo4j.test.ts. An incident's write the graph.
+  it('incident: patch and sections', async () => {
+    const slug = `zz-test-${RUN}-inc`
+    const id = `Incident:${slug}`
+    expect((await call(event.onRequestPost, 'POST', {}, { kind: 'incident', slug, name: 'Inc' })).status).toBe(200)
 
     expect((await call(eventPatch.onRequestPatch, 'PATCH', { slug }, { name: 'Renamed op', date: '1944-03-01' })).status).toBe(200)
-    expect((await changes(id)).pop()?.summary as string[]).toEqual(expect.arrayContaining(['codeName', 'date']))
+    expect((await changes(id)).pop()?.summary as string[]).toEqual(expect.arrayContaining(['title', 'date']))
     expect((await call(eventPatch.onRequestPatch, 'PATCH', { slug: `${slug}-none` }, { name: 'x' })).status).toBe(404)
 
     expect((await call(eventSec.onRequestPatch, 'PATCH', { slug }, secs(2))).body).toMatchObject({ ok: true, count: 2 })

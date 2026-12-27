@@ -21,6 +21,7 @@ interface EventRow {
   district:     string | null
   thumbnailUrl: string | null
   state?:       EntityState
+  changed?:     boolean
 }
 
 export function useEventsList() {
@@ -28,23 +29,34 @@ export function useEventsList() {
   const loading = ref(false)
   const loaded  = ref(false)
 
+  async function fetchRows(): Promise<IdbEvent[]> {
+    const rows = await readQuery<EventRow>('eventlist.all')
+    return rows
+      .filter((r) => r.slug && r.title)
+      .map((r): IdbEvent => ({
+        _id:          r.slug,
+        slug:         r.slug,
+        title:        r.title!,
+        date:         r.date         ?? undefined,
+        organization: r.organization ?? undefined,
+        district:     r.district     ?? undefined,
+        thumbnailUrl: r.thumbnailUrl ?? undefined,
+        state:        r.state,
+        changed:      r.changed,
+      }))
+  }
+
+  /** Read the list again after an admin write, keeping it on screen. One that fails leaves the rows as they were. */
+  async function refresh(): Promise<void> {
+    if (!loaded.value) return
+    try { events.value = await fetchRows() } catch (e) { console.error('[events] list', e) }
+  }
+
   async function init(): Promise<void> {
     if (loaded.value || loading.value) return
     loading.value = true
     try {
-      const rows = await readQuery<EventRow>('eventlist.all')
-      events.value = rows
-        .filter((r) => r.slug && r.title)
-        .map((r): IdbEvent => ({
-          _id:          r.slug,
-          slug:         r.slug,
-          title:        r.title!,
-          date:         r.date         ?? undefined,
-          organization: r.organization ?? undefined,
-          district:     r.district     ?? undefined,
-          thumbnailUrl: r.thumbnailUrl ?? undefined,
-          state:        r.state,
-        }))
+      events.value = await fetchRows()
       loaded.value = true
     } finally {
       loading.value = false
@@ -63,7 +75,7 @@ export function useEventsList() {
     row._id  = newSlug
   }
 
-  return { events, loading, init, renameEvent }
+  return { events, loading, init, refresh, renameEvent }
 }
 
 export interface EventLink { _key: string; title?: string; link: string; sourceId?: string; sourceType?: string | null }

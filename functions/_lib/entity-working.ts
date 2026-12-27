@@ -10,6 +10,7 @@ import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { readWorkingCopy, writeWorkingCopy } from './working-copies.ts'
 import { loadPageIndex, publishableOps } from './working-refs.ts'
 import { sourcesSha } from './working-ops.ts'
+import { withoutCrew } from './working-crew-ops.ts'
 import { namesSha, readNames, type CleanName } from './names.ts'
 import { contentSha } from './stable-sha.ts'
 import { checkRename } from './rename-block.ts'
@@ -30,11 +31,13 @@ const PUBLISH_MS = 2 * 60 * 1000
  * The kinds that have working copies. `claims`: fields whose published change is marked as the editor's own, as a direct
  * save marked it.
  */
-export const KINDS: Record<WorkingKind, { label: 'Person' | 'Unit' | 'Location' | 'Station'; claims: string[] }> = {
-  person:   { label: 'Person', claims: ['canonicalName', 'secretName', 'birthYear', 'home', 'type'] },
-  unit:     { label: 'Unit', claims: [] },
-  location: { label: 'Location', claims: [] },
-  station:  { label: 'Station', claims: [] },
+export const KINDS: Record<WorkingKind, { label: 'Person' | 'Unit' | 'Location' | 'Station' | 'Operation'; name: 'canonicalName' | 'codeName'; claims: string[] }> = {
+  person:   { label: 'Person', name: 'canonicalName', claims: ['canonicalName', 'secretName', 'birthYear', 'home', 'type'] },
+  unit:     { label: 'Unit', name: 'canonicalName', claims: [] },
+  location: { label: 'Location', name: 'canonicalName', claims: [] },
+  station:  { label: 'Station', name: 'canonicalName', claims: [] },
+  // Operations only: an incident's editors still write the graph.
+  event:    { label: 'Operation', name: 'codeName', claims: [] },
 }
 
 type Scalar = string | number | boolean | null
@@ -79,7 +82,7 @@ export async function entitySections(env: Neo4jEnv, entity: Entity): Promise<Req
  * A page that has never been published is a stub (#542): a draft with no name in the graph, everything it holds being in
  * its working copy. So there is nothing to discard to, and nothing to publish without a name.
  */
-export const isStub = (props: Record<string, unknown>): boolean => props.state === 'draft' && !props.canonicalName
+export const isStub = (props: Record<string, unknown>): boolean => props.state === 'draft' && !props.canonicalName && !props.codeName
 
 const STUB_DISCARD: WorkingFailure = { code: 'stub', status: 409, error: 'Siden har aldri vært publisert. Slett den i stedet.' }
 
@@ -88,7 +91,7 @@ export async function loadCopy(bucket: R2Bucket, entity: Entity): Promise<Stored
   const stored = await readWorkingCopy(bucket, entity.kind, entity.id)
   return stored ?? {
     etag: null,
-    copy: { schemaVersion: 1, kind: entity.kind, id: entity.id, name: displayName(entity, entity.props.canonicalName), ops: [], editors: [] },
+    copy: { schemaVersion: 1, kind: entity.kind, id: entity.id, name: displayName(entity, entity.props[KINDS[entity.kind].name]), ops: [], editors: [] },
   }
 }
 
@@ -97,7 +100,8 @@ const displayName = (entity: Entity, name: unknown): string => typeof name === '
 /** The name a publish would give. Read from the ops each time, so a change taken back takes its name with it. */
 const nameOf = (entity: Entity, ops: readonly BundleOp[]): string => {
   const set = ops.find((o): o is Extract<BundleOp, { op: 'set-props' }> => o.op === 'set-props')
-  return displayName(entity, set?.props.canonicalName?.to ?? entity.props.canonicalName)
+  const { name } = KINDS[entity.kind]
+  return displayName(entity, set?.props[name]?.to ?? entity.props[name])
 }
 
 const publishing = (c: WorkingCopy) => !!c.publishing && Date.now() - Date.parse(c.publishing) < PUBLISH_MS
@@ -124,6 +128,7 @@ export const changeKey = (op: BundleOp, self: string): string => {
   if (op.op === 'add-edge' || op.op === 'remove-edge') return `edge:${op.type}:${op.edgeId ?? otherEnd(op, self)}`
   // A note on the entity's own page is kept by the person who owns it.
   // A stay's and a rank's note is about one link: a person can have several stays at one place.
+  if (op.op === 'set-crew') return `crew:${op.transport}`
   if (op.op === 'set-note') return `note:${op.note}:${op.note === 'stay' || op.note === 'rank' ? op.target : op.owner ?? op.target}`
   return op.op
 }
@@ -270,12 +275,16 @@ const NOTE_OF: Record<string, string> = {
   MEMBER_OF: 'membership', ATTENDED: 'attendance', PARTICIPATED_IN: 'operation', INVOLVED_IN: 'incident', STATIONED_AT: 'stay', HELD_RANK: 'rank',
 }
 
+/** An operation's places, one link each: taking the old one off and putting the new one on are one change. */
+const SLOTS = ['FROM', 'TO', 'FROM_STATION', 'TO_STATION']
+
 /** Take one change out of the copy, by the key the page was given; `rank` is the known rank, both its links. */
 export function undoChange(bucket: R2Bucket, entity: Entity, etag: Seen, actor: Actor, key: string) {
   // The name is all a stub is found by: it is changed, not taken back.
   if (key === 'prop:canonicalName' && isStub(entity.props)) return Promise.resolve(STUB_DISCARD)
   const self = selfRef(entity)
   return saveOps(bucket, entity, etag, actor, (copy) => {
+    const slot = entity.kind === 'event' ? SLOTS.find(t => key.startsWith(`edge:${t}:`)) : undefined
     const goes = new Set([key])
     for (const op of copy.ops) {
       if ((op.op !== 'add-edge' && op.op !== 'remove-edge') || changeKey(op, self) !== key) continue
@@ -286,10 +295,15 @@ export function undoChange(bucket: R2Bucket, entity: Entity, etag: Seen, actor: 
         const props = Object.fromEntries(Object.entries(op.props).filter(([name]) => !goes.has(`prop:${name}`)))
         return Object.keys(props).length ? [{ op: 'set-props', props }] : []
       }
-      if (key === 'rank' && (op.op === 'add-edge' || op.op === 'remove-edge') && op.type === 'RANK') return []
+      const linked = op.op === 'add-edge' || op.op === 'remove-edge' ? op.type : null
+      if ((key === 'rank' && linked === 'RANK') || (slot && linked === slot)) return []
       return goes.has(changeKey(op, self)) ? [] : [op]
     })
-    return Promise.resolve({ ops })
+    // A transport or a person that was only added takes the waiting crew places it had with it.
+    const unadded = new Set(copy.ops.flatMap(o => o.op === 'add-edge' && o.was === null && !ops.includes(o)
+      ? o.type === 'USED' ? [o.to] : o.type === 'PARTICIPATED_IN' ? [o.from] : []
+      : []))
+    return withoutCrew(ops, unadded).then(kept => ({ ops: kept }))
   })
 }
 
@@ -328,7 +342,7 @@ export async function publishCopy(
   const { copy } = stored
   if (!hasChanges(copy)) return { code: 'nothing', error: 'Det er ingenting å publisere', status: 409 }
   const { label } = KINDS[entity.kind]
-  if (isStub(entity.props) && !copy.ops.some(o => o.op === 'set-props' && o.props.canonicalName?.to)) {
+  if (isStub(entity.props) && !copy.ops.some(o => o.op === 'set-props' && o.props[KINDS[entity.kind].name]?.to)) {
     return { code: 'name', error: 'Siden trenger et navn før den kan publiseres.', status: 409 }
   }
 

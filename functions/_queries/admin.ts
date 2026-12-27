@@ -5,7 +5,7 @@
  * Editor only; an editor sees drafts too, so none of them filters.
  */
 
-import { defineQueries } from './define.ts'
+import { defineQueries, EVENT_NAMES } from './define.ts'
 import { STATE_KIND_LABELS, STATE_LABELS } from '../_lib/entity-state.ts'
 
 const KINDS = Object.keys(STATE_KIND_LABELS)
@@ -44,6 +44,7 @@ RETURN sum(linked) AS linked`,
   },
   eventParents: {
     access: 'editor',
+    workingNames: EVENT_NAMES,
     params: { slug: 'string' },
     cypher: `
       MATCH (p:Operation|Incident)-[:RELATED_TO {kind: 'contains'}]->(:Operation|Incident {slug: $slug})

@@ -29,6 +29,8 @@ export interface WorkingView {
   order?:   Partial<Record<RelationList, string[]>>
   /** A station's other names as they would be; null when the copy does not touch them. */
   names?:   CleanName[] | null
+  /** The crew of the transports whose list the copy changes, by the transport's slug. */
+  crew?:    Record<string, { id: string; personSlug: string; personName: string; role: string | null }[]> | null
 }
 
 export type Send = typeof authFetch
@@ -43,14 +45,14 @@ const newSlugOf = (v: WorkingView): string | null => {
 }
 
 /** As the server reads it (functions/_lib/working-request.ts). */
-const PAGE_HEADER = { person: 'X-Working-Person', unit: 'X-Working-Unit', location: 'X-Working-Location', station: 'X-Working-Station' }
+const PAGE_HEADER = { person: 'X-Working-Person', unit: 'X-Working-Unit', location: 'X-Working-Location', station: 'X-Working-Station', event: 'X-Working-Operation' }
 
 export function useWorkingCopy(kind: WorkingKind) {
-  const state = reactive({ slug: '', etag: null as string | null, pending: false, stub: false, editors: [] as Editor[], changes: [] as Change[], newSlug: null as string | null })
+  const state = reactive({ slug: '', etag: null as string | null, pending: false, stub: false, editors: [] as Editor[], changes: [] as Change[], newSlug: null as string | null, view: null as WorkingView | null })
   const base = (slug: string) => `/api/admin/${kind}/${encodeURIComponent(slug)}`
 
   function reset() {
-    Object.assign(state, { slug: '', etag: null, pending: false, stub: false, editors: [], changes: [], newSlug: null })
+    Object.assign(state, { slug: '', etag: null, pending: false, stub: false, editors: [], changes: [], newSlug: null, view: null })
   }
 
   async function read(slug: string): Promise<WorkingView> {
@@ -60,7 +62,7 @@ export function useWorkingCopy(kind: WorkingKind) {
   }
 
   const take = (slug: string, v: WorkingView) =>
-    Object.assign(state, { slug, etag: v.etag, pending: v.pending, stub: !!v.stub, editors: v.editors, changes: v.changes ?? [], newSlug: newSlugOf(v) })
+    Object.assign(state, { slug, etag: v.etag, pending: v.pending, stub: !!v.stub, editors: v.editors, changes: v.changes ?? [], newSlug: newSlugOf(v), view: v })
 
   async function load(slug: string): Promise<WorkingView> {
     state.slug = slug
@@ -88,7 +90,7 @@ export function useWorkingCopy(kind: WorkingKind) {
     if (body.etag !== undefined && (res.ok || body.code === 'conflict') && state.slug === slug) {
       state.etag = body.etag ?? null
       const view = await read(slug).catch(() => null)
-      if (view && state.slug === slug) Object.assign(state, { pending: view.pending, editors: view.editors, changes: view.changes ?? [], newSlug: newSlugOf(view) })
+      if (view && state.slug === slug) Object.assign(state, { pending: view.pending, editors: view.editors, changes: view.changes ?? [], newSlug: newSlugOf(view), view })
     }
     return res
   }

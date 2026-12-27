@@ -68,6 +68,7 @@
       <label class="edit-label" for="edit-event-name">{{ nameLabel }}</label>
       <input id="edit-event-name" v-model="draft.name" class="edit-input" type="text" required />
     </div>
+    <ChangeMarks at="field" target="codeName" />
 
     <div class="edit-row">
       <label class="edit-label" for="edit-event-slug">Slug</label>
@@ -76,10 +77,13 @@
         ref="slugField"
         v-model="draft.slug"
         :saved="baseline.slug"
+        :own="saved.slug"
         query="slug.event"
         taken-message="Slug finnes allerede for en hendelse eller operasjon."
       />
     </div>
+    <p v-if="pendingSlug" class="edit-pending-slug">Adressen endres når du publiserer.</p>
+    <ChangeMarks at="field" target="slug" />
 
     <RenameConfirm
       v-model="renameOpen"
@@ -100,6 +104,7 @@
         placeholder="YYYY-MM-DD"
       />
     </div>
+    <ChangeMarks at="field" target="date" />
   </section>
 
   <footer v-if="dirty && !inRow" class="edit-save-bar">
@@ -131,6 +136,8 @@ import SlugField from '@/components/SlugField.vue'
 import RenameConfirm from '@/components/RenameConfirm.vue'
 import type { RenamePreview } from '@/utils/renameSummary.ts'
 import type { EventKind, EventNode } from '@/composables/useEventData.ts'
+import type { Send } from '@/composables/useWorkingCopy.ts'
+import ChangeMarks from '@/components/ChangeMarks.vue'
 
 export interface DemoteBlockers {
   orgs:  { slug: string; name: string }[]
@@ -156,8 +163,14 @@ const props = withDefaults(defineProps<{
   /** Edges that block a demote (Operation → Incident). Surfaced via an
    *  (i) marker next to the "Hendelse" radio. Default empty. */
   demoteBlockers?: DemoteBlockers
+  /** How the save is sent; an operation's goes to its working copy (#584). */
+  send?:           Send
+  /** The address publishing would give the page. */
+  pendingSlug?:    string | null
 }>(), {
   demoteBlockers: () => ({ orgs: [], units: [] }),
+  send:           undefined,
+  pendingSlug:    null,
 })
 
 const emit = defineEmits<{
@@ -192,7 +205,7 @@ function snapshot() {
   const snap: EventScalarDraft = {
     name: props.saved.canonicalName ?? '',
     date: props.saved.date ?? '',
-    slug: props.saved.slug ?? '',
+    slug: props.pendingSlug ?? props.saved.slug ?? '',
     kind: props.saved.kind,
   }
   draft.value    = { ...snap }
@@ -200,7 +213,7 @@ function snapshot() {
   error.value    = null
   slugField.value?.lock()
 }
-watch(() => props.saved, snapshot, { immediate: true, deep: true })
+watch([() => props.saved, () => props.pendingSlug], snapshot, { immediate: true, deep: true })
 
 const dirty = computed(() =>
   draft.value.name !== baseline.value.name ||
@@ -307,24 +320,24 @@ async function save() {
   if (!dirty.value || saving.value) return
   const slug = props.saved.slug
   if (!slug) return
-  if (draft.value.slug !== baseline.value.slug && !renameConfirmed) { await askRename(slug); return }
+  // Back to the published address is no rename: there is nothing to ask about.
+  if (draft.value.slug !== baseline.value.slug && draft.value.slug.trim() !== slug && !renameConfirmed) { await askRename(slug); return }
   renameConfirmed = false
   saving.value = true
   error.value  = null
   try {
-    // Kind flip first — it changes the node label, so subsequent
-    // name/date PATCH must run after.
-    if (draft.value.kind !== baseline.value.kind) {
-      const ok = await flipKind(slug, false)
-      if (!ok) return
-    }
+    // The fields are saved while the event is the kind the page knows how to save: before a promotion, so an
+    // incident's go straight to the graph and follow it, and after a demotion, which is refused while edits wait.
+    const flips = draft.value.kind !== baseline.value.kind
+    if (flips && draft.value.kind === 'incident' && !await flipKind(slug, false)) return
 
+    let renamed: string | null = null
     const body: Record<string, unknown> = {}
     if (draft.value.name !== baseline.value.name) body.name = draft.value.name.trim()
     if (draft.value.date !== baseline.value.date) body.date = draft.value.date.trim() || null
     if (draft.value.slug !== baseline.value.slug) body.slug = draft.value.slug.trim()
     if (Object.keys(body).length) {
-      const res = await authFetch(`/api/admin/event/${encodeURIComponent(slug)}`, {
+      const res = await (props.send ?? authFetch)(`/api/admin/event/${encodeURIComponent(slug)}`, {
         method:  'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify(body),
@@ -336,9 +349,11 @@ async function save() {
         return
       }
       emit('saved', out)
-      // Slug rename: the URL must change; tell parents so they can navigate.
-      if (out.slug && out.slug !== slug) emit('slugChanged', out.slug)
+      if (out.slug && out.slug !== slug) renamed = out.slug
     }
+    if (flips && draft.value.kind === 'operation' && !await flipKind(renamed ?? slug, false)) return
+    // Slug rename: the URL must change; tell parents so they can navigate.
+    if (renamed) emit('slugChanged', renamed)
     snapshot()
   } catch (e) {
     error.value = (e as Error).message
@@ -405,6 +420,13 @@ defineExpose({ draft, dirty })
   border-color: var(--focus);
 }
 .edit-input-narrow { max-width: 160px; }
+
+.edit-pending-slug {
+  margin: 0 0 var(--space-sm);
+  font-family: var(--font-sans);
+  font-size: var(--size-label);
+  color: var(--ink-soft);
+}
 
 .kind-stack { display: flex; flex-direction: column; gap: var(--space-sm); position: relative; }
 
