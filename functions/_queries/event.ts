@@ -4,7 +4,7 @@
  * pick one. The relation lists (people, sub-events, places, transport) are #383.
  */
 
-import { DISTRICT_NAMES, PERSON_NAMES, defineQueries, sectionsOf, visible, type QueryDef } from './define.ts'
+import { DISTRICT_NAMES, PERSON_NAMES, defineQueries, citedSectionsOf, visible, type QueryDef, EVENT_NAMES, EVENT_TITLES } from './define.ts'
 
 const KINDS = { operation: 'Operation', incident: 'Incident' } as const
 
@@ -33,7 +33,8 @@ function eventPage(label: string): Record<string, QueryDef> {
       RETURN s.slug AS slug, coalesce(s.canonicalName, s.title) AS title`,
   })
   return {
-    sections: sectionsOf(label, 'slug'),
+    // With their citations and source: the editor saves what it was given, so what is not read here is removed.
+    sections: citedSectionsOf(label, 'slug'),
     fromLocation: place('FROM', 'Location'),
     toLocation: place('TO', 'Location'),
     fromStation: place('FROM_STATION', 'Station'),
@@ -79,6 +80,7 @@ export const eventQueries = defineQueries('event', {
   // Which kind the slug is, and its name and date.
   bySlug: {
     access: 'public',
+    workingNames: EVENT_NAMES,
     params: { slug: 'string' },
     cypher: `
       MATCH (n {slug: $slug})
@@ -105,7 +107,7 @@ export const eventQueries = defineQueries('event', {
              dist.canonicalName AS district,
              dist.slug AS districtSlug
       LIMIT 1`,
-    workingNames: DISTRICT_NAMES,
+    workingNames: [DISTRICT_NAMES, EVENT_TITLES],
   },
   // An incident happens AT a place (an operation runs FROM → TO).
   incidentAtLocation: {

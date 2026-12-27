@@ -257,8 +257,8 @@ export const PersonInvolvementStrategy: RelationStrategy = {
     const rows = await readQuery<PersonEntryRow>('relation.incidentPersons', { slug: incidentSlug })
     return rows.map(personRowToEntry)
   },
-  async saveEntries(incidentSlug, entries) {
-    const res = await authFetch(`/api/admin/incident/${encodeURIComponent(incidentSlug)}/persons`, {
+  async saveEntries(incidentSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/incident/${encodeURIComponent(incidentSlug)}/persons`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -308,8 +308,8 @@ export const PersonParticipationStrategy: RelationStrategy = {
     const rows = await readQuery<PersonEntryRow>('relation.operationPersons', { slug: operationSlug })
     return rows.map(personRowToEntry)
   },
-  async saveEntries(operationSlug, entries) {
-    const res = await authFetch(`/api/admin/operation/${encodeURIComponent(operationSlug)}/persons`, {
+  async saveEntries(operationSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/operation/${encodeURIComponent(operationSlug)}/persons`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ persons: entries.map(e => ({ personSlug: e.targetSlug })) }),
@@ -319,8 +319,8 @@ export const PersonParticipationStrategy: RelationStrategy = {
       throw new Error(body.error ?? `HTTP ${res.status}`)
     }
   },
-  async saveNote(operationSlug, personSlug, sections) {
-    return saveNoteForPair(personSlug, operationSlug, 'operation-note', sections)
+  async saveNote(operationSlug, personSlug, sections, send) {
+    return saveNoteForPair(personSlug, operationSlug, 'operation-note', sections, send)
   },
   targetRoute(entry) { return `/person/${entry.targetSlug}` },
 }
@@ -489,9 +489,9 @@ function singleEdgeStrategy(opts: {
       const rows = await readQuery<HierarchyRow>(opts.query, { slug: parentSlug })
       return rows.map(hierarchyRowToEntry)
     },
-    async saveEntries(parentSlug, entries) {
+    async saveEntries(parentSlug, entries, send = authFetch) {
       const targetSlug = entries[0]?.targetSlug ?? null
-      const res = await authFetch(opts.endpointPath(parentSlug), {
+      const res = await send(opts.endpointPath(parentSlug), {
         method:  'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ [opts.bodyField]: targetSlug }),
@@ -565,8 +565,8 @@ export const SubIncidentsStrategy: RelationStrategy = {
     const rows = await readQuery<HierarchyRow>('relation.subIncidents', { slug: parentSlug })
     return rows.map(hierarchyRowToEntry)
   },
-  async saveEntries(parentSlug, entries) {
-    const res = await authFetch(`/api/admin/incident/${encodeURIComponent(parentSlug)}/sub-incidents`, {
+  async saveEntries(parentSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/incident/${encodeURIComponent(parentSlug)}/sub-incidents`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ children: entries.map(e => ({ incidentSlug: e.targetSlug })) }),
@@ -587,8 +587,8 @@ export const SubOperationsStrategy: RelationStrategy = {
     const rows = await readQuery<HierarchyRow>('relation.subOperations', { slug: parentSlug })
     return rows.map(hierarchyRowToEntry)
   },
-  async saveEntries(parentSlug, entries) {
-    const res = await authFetch(`/api/admin/operation/${encodeURIComponent(parentSlug)}/sub-operations`, {
+  async saveEntries(parentSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/operation/${encodeURIComponent(parentSlug)}/sub-operations`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ children: entries.map(e => ({ operationSlug: e.targetSlug })) }),
@@ -609,8 +609,8 @@ export const OperationIncidentsStrategy: RelationStrategy = {
     const rows = await readQuery<HierarchyRow>('relation.operationIncidents', { slug: operationSlug })
     return rows.map(hierarchyRowToEntry)
   },
-  async saveEntries(operationSlug, entries) {
-    const res = await authFetch(`/api/admin/operation/${encodeURIComponent(operationSlug)}/incidents`, {
+  async saveEntries(operationSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/operation/${encodeURIComponent(operationSlug)}/incidents`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ incidents: entries.map(e => ({ incidentSlug: e.targetSlug })) }),
@@ -636,9 +636,9 @@ export const IncidentInOperationStrategy: RelationStrategy = {
     const rows = await readQuery<HierarchyRow>('relation.incidentOperation', { slug: incidentSlug })
     return rows.map(hierarchyRowToEntry)
   },
-  async saveEntries(incidentSlug, entries) {
+  async saveEntries(incidentSlug, entries, send = authFetch) {
     const opSlug = entries[0]?.targetSlug ?? null
-    const res = await authFetch(`/api/admin/incident/${encodeURIComponent(incidentSlug)}/in-operation`, {
+    const res = await send(`/api/admin/incident/${encodeURIComponent(incidentSlug)}/in-operation`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ operationSlug: opSlug }),
@@ -662,8 +662,8 @@ export const OperationOrganizationsStrategy: RelationStrategy = {
     const rows = await readQuery<HierarchyRow>('relation.operationOrganizations', { slug: operationSlug })
     return rows.map(hierarchyRowToEntry)
   },
-  async saveEntries(operationSlug, entries) {
-    const res = await authFetch(`/api/admin/operation/${encodeURIComponent(operationSlug)}/organizations`, {
+  async saveEntries(operationSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/operation/${encodeURIComponent(operationSlug)}/organizations`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ organizations: entries.map(e => ({ organizationSlug: e.targetSlug })) }),
@@ -714,8 +714,8 @@ export const OperationUnitsStrategy: RelationStrategy = {
     const rows = await readQuery<HierarchyRow>('relation.operationUnits', { slug: operationSlug })
     return rows.map(hierarchyRowToEntry)
   },
-  async saveEntries(operationSlug, entries) {
-    const res = await authFetch(`/api/admin/operation/${encodeURIComponent(operationSlug)}/units`, {
+  async saveEntries(operationSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/operation/${encodeURIComponent(operationSlug)}/units`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ units: entries.map(e => ({ unitSlug: e.targetSlug })) }),
@@ -742,8 +742,8 @@ export const EventTransportStrategy: RelationStrategy = {
     const rows = await readQuery<HierarchyRow>('relation.eventTransport', { slug: eventSlug })
     return rows.map(hierarchyRowToEntry)
   },
-  async saveEntries(eventSlug, entries) {
-    const res = await authFetch(`/api/admin/event/${encodeURIComponent(eventSlug)}/transport`, {
+  async saveEntries(eventSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/event/${encodeURIComponent(eventSlug)}/transport`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ transport: entries.map(e => ({ transportSlug: e.targetSlug })) }),

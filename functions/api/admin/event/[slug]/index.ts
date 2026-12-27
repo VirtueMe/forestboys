@@ -12,6 +12,8 @@
  * property). Returns the new slug so the client can navigate.
  *
  * Response: { name, date, slug, kind }
+ *
+ * An Operation's fields are saved to its working copy (#584): the new address is live when it is published.
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
@@ -20,10 +22,13 @@ import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { renameSlug } from '~/_lib/slug-rename.ts'
 import { checkRename } from '~/_lib/rename-block.ts'
+import { saveProps } from '~/_lib/entity-working.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string
   PROPOSALS?:     R2Bucket
+  WORKING:        R2Bucket
 }
 
 interface Body {
@@ -78,7 +83,25 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params,
       if ('error' in check) return json({ error: check.error }, check.status)
     }
 
-    const nameProp = current.kind === 'operation' ? 'codeName' : 'title'
+    if (current.kind === 'operation') {
+      const edits: Record<string, string | null> = {}
+      if (body.name !== undefined) edits.codeName = body.name.trim()
+      if (body.date !== undefined) edits.date = body.date
+      // Set back to the published address, it is no change (saveProps): it must be sent for that.
+      if (body.slug !== undefined) edits.slug = body.slug
+      if (!Object.keys(edits).length) return json({ ok: true, kind: current.kind, unchanged: true })
+      return await onEntity(env, 'event', slug, async (event) => {
+        const out = await saveProps(env.WORKING, event, seenEtag(request), actorOf(guard), edits)
+        if ('error' in out) return out
+        const set = out.copy.ops.find(o => o.op === 'set-props')
+        const saved = set?.op === 'set-props' ? set.props : {}
+        const value = (prop: string) => prop in saved ? saved[prop].to : event.props[prop] ?? null
+        return { etag: out.etag, kind: current.kind, slug, name: value('codeName'), date: value('date') }
+      })
+    }
+
+    // What follows is an Incident's.
+    const nameProp = 'title'
     const props: Record<string, unknown> = {}
     if (body.name !== undefined) props[nameProp] = body.name.trim()
     if (body.date !== undefined) props.date = body.date

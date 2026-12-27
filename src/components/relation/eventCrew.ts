@@ -19,7 +19,7 @@ interface Row {
   role:          string | null
 }
 
-function crewEntry(slug: string, name: string, role: string | null, id: string | null): RelationEntry {
+export function crewEntry(slug: string, name: string, role: string | null, id: string | null): RelationEntry {
   return {
     edgeId: id, targetSlug: slug, targetName: name, role,
     startDate: null, endDate: null, sections: [], hasDescription: false,
@@ -39,17 +39,17 @@ export const EventTransportCrewStrategy: RelationStrategy = {
       crew: rows.filter(r => r.transportSlug === e.targetSlug).map(r => crewEntry(r.personSlug, r.personName, r.role, r.id)),
     }))
   },
-  async saveEntries(eventSlug, entries) {
+  async saveEntries(eventSlug, entries, send) {
     // Checked first, so an unfinished crew row saves nothing at all.
     if (entries.some(e => e.crew?.some(c => !c.targetSlug))) throw new Error('Velg person på alle mannskapsrader før du lagrer.')
-    await EventTransportStrategy.saveEntries(eventSlug, entries)
+    await EventTransportStrategy.saveEntries(eventSlug, entries, send)
     for (const t of entries) {
       if (!t.crew) continue
       await saveEdgeEntries(
         `/api/admin/event/${encodeURIComponent(eventSlug)}/crew`, 'crew',
         t.crew,
         t.crew.map(c => ({ id: c.edgeId ?? null, personSlug: c.targetSlug, role: c.role ?? null })),
-        { transportSlug: t.targetSlug },
+        { transportSlug: t.targetSlug }, send,
       )
     }
   },

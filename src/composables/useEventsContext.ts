@@ -54,7 +54,7 @@ export function useEventsContext() {
   // Events list now comes from Neo4j; orgColors/districtColors stay
   // sourced from the Sanity-derived cache for now.
   const { orgColors, districtColors } = useLocationCache()
-  const { events, loading, init, renameEvent: renameEventRow } = useEventsList()
+  const { events, loading, init, refresh: refreshList, renameEvent: renameEventRow } = useEventsList()
 
   // ── Colours ───────────────────────────────────────────────────────────────
   function orgColor(name: string): string {
@@ -282,9 +282,10 @@ export function useEventsContext() {
     if (event) void loadDetail(event)
   }, { immediate: true })
 
-  // An admin saved something: drop the details held for other events and
-  // reload the open one in place (the old text stays up until the new arrives).
+  // An admin saved something: the list may name or mark an event differently, the details held for other events are
+  // dropped and the open one is reloaded in place (the old text stays up until the new arrives).
   watch(cacheVersion, () => {
+    void refreshList()
     const open = visibleEvent.value
     for (const slug of Object.keys(detailCache)) if (slug !== open?.slug) delete detailCache[slug]
     if (open) void loadDetail(open, true)

@@ -14,7 +14,7 @@ import { actorOf, updateEntity } from './entity-facade.ts'
 import { SECTION_SOURCES, sectionRows } from './section-statements.ts'
 import { parseSections } from './edge-note.ts'
 import { saveNote } from './entity-working-relations.ts'
-import { onEntity, PERSON_HEADER, UNIT_HEADER, seenEtag } from './working-request.ts'
+import { onEntity, pageHeader, PERSON_HEADER, UNIT_HEADER, seenEtag } from './working-request.ts'
 import type { NoteName } from './bundle-validate.ts'
 import type { R2Bucket } from '@cloudflare/workers-types'
 import type { Neo4jEnv } from './neo4j.ts'
@@ -62,6 +62,17 @@ export const entityNoteHandler = (kind: EntityNoteKind): PagesFunction<Env> => a
     return onEntity(env, 'unit', unitPage, async (unit) => {
       const out = await saveNote(env, env.WORKING, unit, seenEtag(request), actorOf(guard),
         kind.idKind as NoteName, `Unit:${target}`, sections, ownerSlug)
+      return 'error' in out ? out : { count: sections.length, etag: out.etag }
+    })
+  }
+
+  // From an operation's page it is saved to the event's copy (#584): the note is still the person's.
+  const eventPage = request.headers.get(pageHeader('event'))
+  if (kind.ownerLabel === 'Person' && kind.targetLabel === 'Operation' && eventPage) {
+    if (eventPage !== target) return json({ error: `Notatet gjelder en annen hendelse enn siden: ${target}` }, 400)
+    return onEntity(env, 'event', eventPage, async (event) => {
+      const out = await saveNote(env, env.WORKING, event, seenEtag(request), actorOf(guard),
+        kind.idKind as NoteName, `Operation:${target}`, sections, ownerSlug)
       return 'error' in out ? out : { count: sections.length, etag: out.etag }
     })
   }

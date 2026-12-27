@@ -1,6 +1,6 @@
 /** Unit queries: the Unit page (useUnitData). The relation lists (attendees, …) are #383. */
 
-import { PERSON_NAMES, UNIT_NAMES, defineQueries, visible } from './define.ts'
+import { PERSON_NAMES, UNIT_NAMES, defineQueries, visible, EVENT_TITLES } from './define.ts'
 
 /**
  * The unit's members with those of its sub-units (#355). The unit's own members come first, in the order the
@@ -134,6 +134,7 @@ export const unitQueries = defineQueries('unit', {
   // overlaps it. An incident has a date, an operation startDate / endDate (#284).
   events: {
     access: 'public',
+    workingNames: EVENT_TITLES,
     params: { slug: 'string' },
     cypher: `
       MATCH (u:Unit {slug: $slug})<-[:MEMBER_OF]-(p:Person)-[:INVOLVED_IN|PARTICIPATED_IN]->(i:Incident|Operation)

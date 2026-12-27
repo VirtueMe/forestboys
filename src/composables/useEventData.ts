@@ -23,7 +23,12 @@ import {
   OperationFromStationStrategy,  OperationToStationStrategy,
   IncidentAtLocationStrategy, IncidentAtStationStrategy,
 } from '@/components/relation/strategies.ts'
-import { EventTransportCrewStrategy } from '@/components/relation/eventCrew.ts'
+import { EventTransportCrewStrategy, crewEntry } from '@/components/relation/eventCrew.ts'
+import { usePageWorking } from './usePageWorking.ts'
+import type { WorkingView } from './useWorkingCopy.ts'
+import { layRelations } from '@/utils/layRelations.ts'
+import { rowToSection, type SectionRow } from './useLocationData.ts'
+import type { EventList } from '@/utils/relationChanges.ts'
 
 export type EventKind = 'incident' | 'operation'
 
@@ -52,18 +57,8 @@ export interface EventGalleryImage {
   caption: string | null
 }
 
-interface SectionRow { order: number | null; content: string | null }
-
-function rowToSection(r: SectionRow): Section {
-  return {
-    order:       r.order ?? 1,
-    content:     r.content ?? '[]',
-    citations:   [],
-    sourcedFrom: null,
-  }
-}
-
-export function useEventData() {
+/** `working: false` leaves the saved, unpublished edits out: a proposal preview shows the published event. */
+export function useEventData(options: { working?: boolean } = {}) {
   const event         = ref<EventNode | null>(null)
   const savedSections = ref<Section[]>([])
 
@@ -118,7 +113,36 @@ export function useEventData() {
     }
   })
 
+  const LISTS: Record<EventList, typeof personEntries> = {
+    people: personEntries, units: unitEntries, organizations: orgEntries, transport: transportEntries,
+    subOperations: subOperationEntries, opIncidents: opIncidentEntries,
+    fromLocation: fromLocationEntries, toLocation: toLocationEntries,
+    fromStation: fromStationEntries, toStation: toStationEntries,
+  }
+
+  /** An editor sees an operation as it was last saved (#584). */
+  function lay(view: WorkingView) {
+    if (!event.value) return
+    const { codeName, date } = view.props
+    if (codeName) event.value.canonicalName = String(codeName.to)
+    if (date) event.value.date = typeof date.to === 'string' ? date.to : null
+    if (view.sections) savedSections.value = view.sections
+
+    const links = view.links ?? []
+    for (const [list, entries] of Object.entries(LISTS) as [EventList, typeof personEntries][]) {
+      entries.value = layRelations(entries.value, list, links, view.notes ?? [], view.order?.[list])
+    }
+    const removed = new Set(links.filter(l => l.list === 'people' && l.action === 'remove').map(l => l.targetSlug))
+    transportEntries.value = transportEntries.value.map(t => {
+      const crew = view.crew?.[t.targetSlug]
+      const rows = crew ? crew.map(c => crewEntry(c.personSlug, c.personName, c.role, c.id)) : t.crew ?? []
+      return { ...t, crew: rows.filter(c => !removed.has(c.targetSlug)) }
+    })
+  }
+  const { working, begin, reset } = usePageWorking('event', lay, () => !!event.value, options.working !== false)
+
   function resetEvent() {
+    reset()
     event.value                = null
     savedSections.value        = []
     locationFrom.value         = null
@@ -170,6 +194,7 @@ export function useEventData() {
       event.value = { slug: '', kind: 'incident', canonicalName: '', date: null }
       return []
     }
+    if (working.state.slug && working.state.slug !== slug) reset()
     const rows = await readQuery<{ kind: EventKind; name: string | null; date: string | null }>('event.bySlug', { slug })
     if (mine !== current) return []
     const row = rows[0]
@@ -177,6 +202,9 @@ export function useEventData() {
       event.value = null
       return []
     }
+
+    // Only an operation has a working copy: an incident's editors write the graph.
+    const layCopy = row.kind === 'operation' ? begin(slug) : null
 
     const failed: string[] = []
     const soft = softPartsOf(failed)
@@ -249,10 +277,12 @@ export function useEventData() {
       ] = operation
     }
     event.value = { slug, kind: row.kind, canonicalName: row.name ?? slug, date: row.date }
+    await layCopy?.(failed)
     return failed
   }
 
   return {
+    working,
     event,
     savedSections,
     locationFrom, locationTo,

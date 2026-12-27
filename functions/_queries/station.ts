@@ -1,6 +1,6 @@
 /** Station queries: the Station page (useStationData). The people stationed there (StationStaysStrategy) are #383. */
 
-import { citedSectionsOf, defineQueries, visible } from './define.ts'
+import { citedSectionsOf, defineQueries, visible, EVENT_TITLES } from './define.ts'
 
 export const stationQueries = defineQueries('station', {
   // canonicalName from new model; fall back to legacy `title` on pre-migration nodes so the page renders
@@ -42,6 +42,7 @@ export const stationQueries = defineQueries('station', {
   // A draft event is not listed to a visitor.
   events: {
     access: 'public',
+    workingNames: EVENT_TITLES,
     params: { slug: 'string' },
     cypher: `
       MATCH (e:Operation|Incident)-[r:FROM_STATION|TO_STATION]->(s:Station {slug: $slug})

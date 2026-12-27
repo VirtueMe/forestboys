@@ -11,7 +11,7 @@ test('the people of an event move from a panel, and the page asks to save', asyn
   await openRecordedEditMode(page, EVENT)
   const list = page.locator('section.edit-section').filter({ has: page.getByRole('button', { name: /^Flytt / }).first() })
   const names = () => list.locator('.membership-unit-name').allTextContents()
-  const saveBar = page.getByText('Ser det bra ut?')
+  const saveBar = page.getByTestId('save-row')
 
   const before = await names()
   const last = before.length

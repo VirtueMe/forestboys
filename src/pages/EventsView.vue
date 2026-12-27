@@ -65,7 +65,7 @@
         class="panel"
         @retry="retryDetail"
         @select-event-slug="slug => router.push(`/events/${slug}`)"
-        @event-renamed="({ from, to }) => { renameEvent(from, to); router.replace(`/events/${to}`) }"
+        @event-renamed="onEventRenamed"
         @select-date="openDateModal"
       />
     </div>
@@ -102,7 +102,7 @@
               />
               <span v-else class="event-thumb-placeholder"></span>
               <span class="event-date">{{ fmtDate(event.date) }}</span>
-              <span class="event-title">{{ event.title }} <DraftBadge v-if="event.state === 'draft'" /></span>
+              <span class="event-title">{{ event.title }} <DraftBadge v-if="event.state === 'draft'" /> <ChangedBadge v-if="event.changed" /></span>
               <span class="event-tags">
                 <span
                   v-if="event.organization"
@@ -136,6 +136,7 @@ import { eventHash, useEventsContext } from '../composables/useEventsContext.ts'
 import EventPanel from '../components/EventPanel.vue'
 import LoadError from '../components/LoadError.vue'
 import DraftBadge from '../components/DraftBadge.vue'
+import ChangedBadge from '../components/ChangedBadge.vue'
 import DraftFilter from '../components/DraftFilter.vue'
 import AppModal   from '../components/AppModal.vue'
 import DatePanel  from '../components/DatePanel.vue'
@@ -180,6 +181,15 @@ const {
   slugError, lookUpSlug, detailMissing, failedParts, retryDetail,
   orgColor,
 } = useEventsContext()
+
+async function onEventRenamed({ from, to }: { from: string; to: string }): Promise<void> {
+  renameEvent(from, to)
+  // A publish can answer after the reader has left the event: it must not pull them back (#602).
+  if (route.params.slug !== from) return
+  await router.replace(`/events/${to}`)
+  // What was carried across to the new address was read before the publish.
+  retryDetail()
+}
 
 // The timeline's height is fixed, but the list below it moves when the events change.
 watch(filteredEvents, async () => {

@@ -1,6 +1,6 @@
 /** Location queries: the Location page (useLocationData). The people stationed there (LocationStaysStrategy) are #383. */
 
-import { citedSectionsOf, defineQueries, visible } from './define.ts'
+import { citedSectionsOf, defineQueries, visible, EVENT_TITLES } from './define.ts'
 
 export const locationQueries = defineQueries('location', {
   bySlug: {
@@ -20,6 +20,7 @@ export const locationQueries = defineQueries('location', {
   // show too. A draft event is not listed to a visitor.
   events: {
     access: 'public',
+    workingNames: EVENT_TITLES,
     params: { slug: 'string' },
     cypher: `
       MATCH (e)-[r:AT|FROM|TO]->(l:Location {slug: $slug})

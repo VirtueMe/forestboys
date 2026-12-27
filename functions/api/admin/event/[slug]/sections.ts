@@ -8,6 +8,8 @@
  * The node that holds a section's slot is updated in place, so the text
  * imported from Sanity keeps the id the nightly sync tracks
  * (functions/_lib/event-sections.ts).
+ *
+ * An Operation's sections are saved to its working copy (#584); what follows is how an Incident's are written.
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
@@ -16,9 +18,14 @@ import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 import { guardSections } from '~/_lib/link-guard.ts'
 import { guardHeadings } from '~/_lib/heading-guard.ts'
 import { planSections, validateSections } from '~/_lib/event-sections.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { isOperation } from '~/_lib/event-save.ts'
+import { saveSections } from '~/_lib/entity-working.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING: R2Bucket
 }
 
 const EVENT = `(e:Operation|Incident {slug: $slug})`
@@ -42,6 +49,11 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
 
     const links = await guardSections(env, { labels: ['Operation', 'Incident'], key: slug }, checked.sections.map(s => s.content))
     if (links.blocked) return links.blocked
+
+    if (await isOperation(env, slug)) return await onEntity(env, 'event', slug, async (event) => {
+      const out = await saveSections(env, env.WORKING, event, seenEtag(request), actorOf(guard), checked.sections)
+      return 'error' in out ? out : { count: checked.sections.length, warnings: links.warnings, etag: out.etag }
+    })
 
     const existing = await runCypher<{ id: string; order: number }>(env, `
       MATCH ${EVENT}

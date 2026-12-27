@@ -5,7 +5,7 @@
  * `_id` is Sanity's id, or the page's own `id` for one made in the app: the app tells rows apart by it (#562).
  */
 
-import { DISTRICT_NAMES, PERSON_NAMES, defineQueries, visible, type QueryDef, type WorkingNames } from './define.ts'
+import { DISTRICT_NAMES, PERSON_NAMES, defineQueries, visible, type QueryDef, type WorkingNames, EVENT_TITLES } from './define.ts'
 
 /** The events of node `n` through `edge`, each with its organization and district; a draft one is left out. */
 function withEvents(match: string, node: string, edge: string, ret: string, names: WorkingNames[] = []): QueryDef {
@@ -28,7 +28,7 @@ function withEvents(match: string, node: string, edge: string, ret: string, name
               state: coalesce(i.state, 'published')}
            END) AS events
       ${ret}`,
-    workingNames: [{ ...DISTRICT_NAMES, within: 'events' }, ...names],
+    workingNames: [{ ...DISTRICT_NAMES, within: 'events' }, { ...EVENT_TITLES, within: 'events' }, ...names],
   }
 }
 
@@ -69,7 +69,7 @@ export const sitecacheQueries = defineQueries('sitecache', {
              org.canonicalName AS organization, dist.canonicalName AS district, dist.slug AS districtSlug,
              coalesce(i.state, 'published') AS state
       ORDER BY i.date`,
-    workingNames: DISTRICT_NAMES,
+    workingNames: [DISTRICT_NAMES, EVENT_TITLES],
   },
 
   orgColors: {

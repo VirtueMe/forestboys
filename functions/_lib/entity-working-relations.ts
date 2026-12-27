@@ -8,6 +8,7 @@ import type { R2Bucket } from '@cloudflare/workers-types'
 import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { loadPageIndex } from './working-refs.ts'
 import { noteSha, readNote } from './working-ops.ts'
+import { withoutCrew } from './working-crew-ops.ts'
 import { KINDS, findEntity, loadCopy, otherEnd, saveOps, selfRef, type Entity, type Seen, type WorkingFailure } from './entity-working.ts'
 import type { WorkingKind } from '../../src/utils/workingCopy.ts'
 import type { Actor } from './entity-facade.ts'
@@ -28,6 +29,8 @@ interface Group {
   labels:  string[]
   /** Narrows the targets of the list, as Cypher on `t`. */
   where?:  string
+  /** Narrows the links of the list, as Cypher on `r`. */
+  edgeWhere?: string
   /** Several links to one target, told apart by their own id. */
   keyed?:  boolean
   fields:  string[]
@@ -38,6 +41,9 @@ interface Group {
 
 const ADMIN_EDGE = { state: 'verified', sourceRef: 'admin-edit' }
 const VERIFIED = { state: 'verified' }
+const CONTAINS = { type: 'RELATED_TO', edgeWhere: "r.kind = 'contains'", fields: [], created: { kind: 'contains' }, changed: {} }
+/** A link with nothing on it but its ends. */
+const BARE = { fields: [], created: {}, changed: {} }
 
 export const RELATION_GROUPS = {
   memberships: { kind: 'person', type: 'MEMBER_OF', labels: ['Unit'], where: "coalesce(t.type, '') <> 'course'", fields: ['role', 'startDate', 'endDate'], created: ADMIN_EDGE, changed: {} },
@@ -51,6 +57,16 @@ export const RELATION_GROUPS = {
   attendees:   { kind: 'unit', inbound: true, ordered: true, type: 'ATTENDED', labels: ['Person'], fields: ['startDate', 'endDate', 'passed'], created: ADMIN_EDGE, changed: {} },
   locationStays: { kind: 'location', list: 'stays', inbound: true, type: 'STATIONED_AT', labels: ['Person'], keyed: true, fields: ['role', 'startDate', 'endDate', 'sourceRefs'], created: VERIFIED, changed: VERIFIED },
   stationStays:  { kind: 'station',  list: 'stays', inbound: true, type: 'STATIONED_AT', labels: ['Person'], keyed: true, fields: ['role', 'startDate', 'endDate', 'sourceRefs'], created: VERIFIED, changed: VERIFIED },
+  eventPeople:        { kind: 'event', list: 'people', inbound: true, ordered: true, type: 'PARTICIPATED_IN', labels: ['Person'], fields: [], created: ADMIN_EDGE, changed: {} },
+  eventUnits:         { kind: 'event', list: 'units', inbound: true, type: 'PARTICIPATED_IN', labels: ['Unit'], ...BARE },
+  eventOrganizations: { kind: 'event', list: 'organizations', type: 'ORCHESTRATED_BY', labels: ['Organization'], ...BARE },
+  eventSubOperations: { kind: 'event', list: 'subOperations', labels: ['Operation'], ...CONTAINS },
+  eventIncidents:     { kind: 'event', list: 'opIncidents', labels: ['Incident'], ...CONTAINS },
+  eventFromLocation:  { kind: 'event', list: 'fromLocation', type: 'FROM', labels: ['Location'], ...BARE },
+  eventToLocation:    { kind: 'event', list: 'toLocation', type: 'TO', labels: ['Location'], ...BARE },
+  eventFromStation:   { kind: 'event', list: 'fromStation', type: 'FROM_STATION', labels: ['Station'], ...BARE },
+  eventToStation:     { kind: 'event', list: 'toStation', type: 'TO_STATION', labels: ['Station'], ...BARE },
+  eventTransport:     { kind: 'event', list: 'transport', ordered: true, type: 'USED', labels: ['Transport'], ...BARE },
 } satisfies Record<string, Group>
 
 export type GroupName = keyof typeof RELATION_GROUPS
@@ -78,8 +94,8 @@ export async function liveLinks(env: Neo4jEnv, entity: Entity, name: GroupName):
   const [a, b] = group.inbound ? ['<-', '-'] : ['-', '->']
   return runCypher<LiveLink>(env, `
     MATCH (:${KINDS[group.kind].label} {slug: $slug})${a}[r:\`${group.type}\`]${b}(t:${group.labels.join('|')})
-    ${group.where ? `WHERE ${group.where}` : ''}
-    RETURN labels(t)[0] AS label, t.slug AS slug, r.id AS edgeId, properties(r) AS props, t.canonicalName AS name
+    ${group.where || group.edgeWhere ? `WHERE ${[group.where, group.edgeWhere].filter(Boolean).join(' AND ')}` : ''}
+    RETURN labels(t)[0] AS label, t.slug AS slug, r.id AS edgeId, properties(r) AS props, coalesce(t.canonicalName, t.codeName, t.title, t.name) AS name
     ${group.ordered ? 'ORDER BY coalesce(r.order, 999), r.startDate, name' : ''}`, { slug: entity.slug }, 'Read')
 }
 
@@ -90,6 +106,14 @@ async function there(env: Neo4jEnv, group: Group, links: Link[]): Promise<Set<st
     MATCH (t:${group.labels.join('|')}) WHERE t.slug IN $slugs ${group.where ? `AND ${group.where}` : ''}
     RETURN labels(t)[0] + ':' + t.slug AS ref`, { slugs: links.map(l => l.slug) }, 'Read')
   return new Set(rows.map(r => r.ref))
+}
+
+/** Whether the op is a link of this list: two lists can share a type, and be told apart by what they lead to. */
+export function inGroup(name: GroupName, op: BundleOp, self: string): boolean {
+  const group: Group = RELATION_GROUPS[name]
+  if ((op.op !== 'add-edge' && op.op !== 'remove-edge') || op.type !== group.type) return false
+  const other = otherEnd(op, self)
+  return group.labels.includes(other.slice(0, other.indexOf(':')))
 }
 
 const keyOf = (group: Group, ref: string, edgeId: string | null | undefined) => group.keyed ? edgeId ?? ref : ref
@@ -166,6 +190,12 @@ async function notesFollow(env: Neo4jEnv, group: Group, ops: BundleOp[], links: 
   return out
 }
 
+/** A person or a transport taken off an event takes the waiting crew places with it, as publishing does in the graph. */
+function crewFollows(name: GroupName, ops: BundleOp[], self: string): Promise<BundleOp[]> {
+  if (name !== 'eventPeople' && name !== 'eventTransport') return Promise.resolve(ops)
+  return withoutCrew(ops, new Set(ops.flatMap(o => o.op === 'remove-edge' && inGroup(name, o, self) ? [otherEnd(o, self)] : [])))
+}
+
 /** Save one of the lists. Returns the link ids in the order sent, for the lists that have them. */
 export async function saveRelations(
   env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: Seen, actor: Actor, name: GroupName, sent: Link[],
@@ -177,11 +207,10 @@ export async function saveRelations(
   let ids: string[] = []
 
   const out = await saveOps(bucket, entity, etag, actor, async (copy) => {
-    const held = new Map(copy.ops.flatMap(o =>
-      (o.op === 'add-edge' || o.op === 'remove-edge') && o.type === group.type ? [[opKey(o, self), o] as const] : []))
+    const held = new Map(copy.ops.flatMap(o => inGroup(name, o, self) ? [[opKey(o as EdgeOp, self), o as EdgeOp] as const] : []))
     // An id the page has not been given by us is not taken over: it could be another person's link.
     const mine = new Set([...live.map(l => l.edgeId), ...[...held.values()].map(o => o.edgeId)])
-    const links = sent.filter(l => known.has(`${l.label}:${l.slug}`)).map(l => group.keyed
+    const links = sent.filter(l => known.has(`${l.label}:${l.slug}`) && !(l.label === KINDS[entity.kind].label && l.slug === entity.slug)).map(l => group.keyed
       ? { ...l, edgeId: l.edgeId && mine.has(l.edgeId) ? l.edgeId : crypto.randomUUID() }
       : { ...l, edgeId: undefined })
     ids = links.flatMap(l => l.edgeId ? [l.edgeId] : [])
@@ -194,8 +223,8 @@ export async function saveRelations(
       const before = held.get(opKey(op, self))
       return before && before.was !== undefined ? { ...op, was: before.was } : op
     })
-    const rest = copy.ops.filter(o => !((o.op === 'add-edge' || o.op === 'remove-edge') && o.type === group.type))
-    return { ops: [...await notesFollow(env, group, rest, links), ...ops] }
+    const rest = copy.ops.filter(o => !inGroup(name, o, self))
+    return { ops: await crewFollows(name, [...await notesFollow(env, group, rest, links), ...ops], self) }
   })
   return 'error' in out ? out : { etag: out.etag, ids }
 }

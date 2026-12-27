@@ -5,16 +5,22 @@
  * Body: { transportSlug, crew: [{ id?, personSlug, role? }] }
  * Returns: { ok, ids } — assignment ids in input order (new rows get fresh ids).
  *
- * See functions/_lib/event-crew.ts.
+ * An Operation's crew is saved to its working copy (#584, functions/_lib/working-crew.ts); an Incident's is written to the
+ * graph (functions/_lib/event-crew.ts).
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import { replaceEventCrew, type EventCrewInput } from '~/_lib/event-crew.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { isOperation } from '~/_lib/event-save.ts'
+import { saveCrew } from '~/_lib/working-crew.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING: R2Bucket
 }
 
 interface Body {
@@ -32,6 +38,11 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   if (!Array.isArray(body.crew)) return json({ error: 'crew must be an array' }, 400)
 
   try {
+    const slug = String(params.slug)
+    const { transportSlug, crew } = body
+    if (await isOperation(env, slug)) return await onEntity(env, 'event', slug, event =>
+      saveCrew(env, env.WORKING, event, seenEtag(request), actorOf(guard), transportSlug, crew))
+
     const out = await replaceEventCrew(env, String(params.slug), body.transportSlug, body.crew, { actor: actorOf(guard), via: 'editor' })
     if ('error' in out) return json({ error: out.error }, out.status)
     return json({ ok: true, ids: out.ids })

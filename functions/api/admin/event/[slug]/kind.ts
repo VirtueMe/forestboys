@@ -6,14 +6,18 @@
  * The rewrite is functions/_lib/event-kind.ts (one transaction). Demotion
  * refuses with the blocker list (ORCHESTRATED_BY orgs, participating units)
  * unless `force` — then those edges are stripped.
+ * Refused while the event has saved edits that are not published.
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { DEMOTE_BLOCKERS, DEMOTE_TO_INCIDENT, PROMOTE_TO_OPERATION } from '~/_lib/event-kind.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { WAITING_COPY, hasWaitingCopy } from '~/_lib/entity-working.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING: R2Bucket
 }
 
 interface Body {
@@ -47,6 +51,9 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
 
     if (!current?.kind) return json({ error: 'Node not found or not an Incident/Operation' }, 404)
     if (current.kind === target) return json({ ok: true, kind: target, unchanged: true })
+
+    // Saved edits are an Operation's (#584): changing the kind would strand them.
+    if (await hasWaitingCopy(env, env.WORKING, `Operation:${slug}`)) return json({ error: WAITING_COPY }, 409)
 
     const slugs = [slug]
     if (target === 'operation') {

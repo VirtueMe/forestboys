@@ -77,6 +77,15 @@ describe.skipIf(!ENABLED)('the working copies a sync drops', () => {
     expect((await touched({ removed: [{ label: 'Person', ids: [`${P}sb`] }] }, false)).slugs).toEqual([`${P}b`, `${P}l`])
   })
 
+  it('drops the copy of an operation written to, and of one that loses someone', async () => {
+    await run(`MATCH (b:Person {slug: $p + 'b'})
+               CREATE (b)-[:PARTICIPATED_IN]->(:Operation {slug: $p + 'o', id: $p + 'o', sanityId: $p + 'so'})`)
+    held.add(workingKey('event', `${P}o`))
+    expect((await touched({ events: [`${P}so`] }, false)).slugs).toEqual([`${P}o`])
+    expect((await touched({ removed: [{ label: 'Person', ids: [`${P}sb`] }] }, false)).slugs).toContain(`${P}o`)
+    expect((await touched({ removed: [{ label: 'Operation|Incident', ids: [`${P}so`] }] }, false)).slugs).toContain(`${P}o`)
+  })
+
   it('a run that changes nobody does not ask the store', async () => {
     const listKeys = vi.fn(store.listKeys)
     expect((await touchedCopies(driver, { people: [], removed: [{ label: 'Unit', ids: [] }] }, true, () => ({ ...store, listKeys }))).slugs).toEqual([])

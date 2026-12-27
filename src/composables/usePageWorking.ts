@@ -37,6 +37,8 @@ export function usePageWorking(kind: WorkingKind, lay: (view: WorkingView) => vo
       const late = !early && enabled && mayEdit() ? ask() : early
       if (!late) return
       const [view] = await late
+      // The reader may have gone on to another page.
+      if (shown !== slug) return
       if (view.status === 'fulfilled') lay(view.value)
       else failed.push('lagrede endringer')
     }

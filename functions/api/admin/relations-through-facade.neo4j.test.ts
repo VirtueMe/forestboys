@@ -1,19 +1,13 @@
 /**
- * The relation endpoints of operations, incidents and organizations write through the entity facade (#198), against the local
- * Neo4j: the endpoints' real Cypher, only the admin check is stood in for. Opt in with `npm run test:neo4j`. Like the other neo4j
+ * The relation endpoints of incidents and organizations write through the entity facade (#198), against the local
+ * Neo4j: the endpoints' real Cypher, only the admin check is stood in for. An Operation's
+ * save to its working copy (#584, event/event-editor.neo4j.test.ts). Opt in with `npm run test:neo4j`. Like the other neo4j
  * tests it refuses anything but localhost and touches only nodes whose slug starts with `zz-test-`; they are removed afterwards.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 'zz-test-user', name: 'Test Editor', role: 'admin' })) }))
-const opFromLocation = await import('./operation/[slug]/from-location.ts')
-const opToStation    = await import('./operation/[slug]/to-station.ts')
-const opIncidents    = await import('./operation/[slug]/incidents.ts')
-const opOrgs         = await import('./operation/[slug]/organizations.ts')
-const opChildren     = await import('./operation/[slug]/sub-operations.ts')
-const opUnits        = await import('./operation/[slug]/units.ts')
-const opPersons      = await import('./operation/[slug]/persons.ts')
 const incAtLocation  = await import('./incident/[slug]/at-location.ts')
 const incInOperation = await import('./incident/[slug]/in-operation.ts')
 const incChildren    = await import('./incident/[slug]/sub-incidents.ts')
@@ -65,13 +59,6 @@ describe.skipIf(!ENABLED)('the relation endpoints write through the entity facad
 
   // [name, handler, label, anchor slug, body, the logged edge, a check that the edge is there]
   const CASES: [string, unknown, string, string, unknown, string, string][] = [
-    ['operation from-location', opFromLocation.onRequestPatch, 'Operation', op,  { locationSlug: loc },                       'edge:FROM',            `MATCH (:Operation {slug: '${op}'})-[r:FROM]->(:Location {slug: '${loc}'}) RETURN count(r) AS n`],
-    ['operation to-station',    opToStation.onRequestPatch,    'Operation', op,  { stationSlug: stn },                        'edge:TO_STATION',      `MATCH (:Operation {slug: '${op}'})-[r:TO_STATION]->(:Station {slug: '${stn}'}) RETURN count(r) AS n`],
-    ['operation incidents',     opIncidents.onRequestPatch,    'Operation', op,  { incidents: [{ incidentSlug: inc }] },      'edge:RELATED_TO',      `MATCH (:Operation {slug: '${op}'})-[r:RELATED_TO]->(:Incident {slug: '${inc}'}) RETURN count(r) AS n`],
-    ['operation organizations', opOrgs.onRequestPatch,         'Operation', op,  { organizations: [{ organizationSlug: org }] }, 'edge:ORCHESTRATED_BY', `MATCH (:Operation {slug: '${op}'})-[r:ORCHESTRATED_BY]->(:Organization {slug: '${org}'}) RETURN count(r) AS n`],
-    ['operation sub-operations', opChildren.onRequestPatch,    'Operation', op,  { children: [{ operationSlug: op2 }] },      'edge:RELATED_TO',      `MATCH (:Operation {slug: '${op}'})-[r:RELATED_TO]->(:Operation {slug: '${op2}'}) RETURN count(r) AS n`],
-    ['operation units',         opUnits.onRequestPatch,        'Operation', op,  { units: [{ unitSlug: unit }] },             'edge:PARTICIPATED_IN', `MATCH (:Unit {slug: '${unit}'})-[r:PARTICIPATED_IN]->(:Operation {slug: '${op}'}) RETURN count(r) AS n`],
-    ['operation persons',       opPersons.onRequestPatch,      'Operation', op,  { persons: [{ personSlug: person }] },       'edge:PARTICIPATED_IN', `MATCH (:Person {slug: '${person}'})-[r:PARTICIPATED_IN]->(:Operation {slug: '${op}'}) RETURN count(r) AS n`],
     ['incident at-location',    incAtLocation.onRequestPatch,  'Incident',  inc, { locationSlug: loc },                       'edge:AT',              `MATCH (:Incident {slug: '${inc}'})-[r:AT]->(:Location {slug: '${loc}'}) RETURN count(r) AS n`],
     ['incident in-operation',   incInOperation.onRequestPatch, 'Incident',  inc, { operationSlug: op2 },                      'edge:RELATED_TO',      `MATCH (:Operation {slug: '${op2}'})-[r:RELATED_TO]->(:Incident {slug: '${inc}'}) RETURN count(r) AS n`],
     ['incident sub-incidents',  incChildren.onRequestPatch,    'Incident',  inc, { children: [{ incidentSlug: inc2 }] },      'edge:RELATED_TO',      `MATCH (:Incident {slug: '${inc}'})-[r:RELATED_TO]->(:Incident {slug: '${inc2}'}) RETURN count(r) AS n`],

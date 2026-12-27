@@ -1,10 +1,11 @@
 /** The day panel of /events (DatePanel): the events of one date, and the nearest dates before and after with any. */
 
-import { defineQueries, visible } from './define.ts'
+import { defineQueries, visible, EVENT_TITLES } from './define.ts'
 
 export const eventdayQueries = defineQueries('eventday', {
   byDate: {
     access: 'public',
+    workingNames: EVENT_TITLES,
     params: { date: 'string' },
     cypher: `
       MATCH (e:Incident|Operation)

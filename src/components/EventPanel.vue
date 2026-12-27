@@ -3,18 +3,20 @@
     <div class="panel-header">
       <p v-if="displayDate" class="event-date">{{ formatDate(displayDate) }}</p>
       <h1 class="event-title">{{ displayName }}</h1>
-      <EntityStateMarker v-if="isAdmin" kind="event" :slug="event.slug" />
+      <EntityStateMarker v-if="isAdmin" :key="published" kind="event" :slug="event.slug" />
       <p v-if="meta" class="event-meta">{{ meta }}</p>
     </div>
 
     <FailedParts v-if="allFailed.length" :parts="allFailed" @retry="retry" />
 
     <AdminViewTabs
-      v-if="isAdmin" v-model="mode"
+      v-if="isAdmin" :key="published" v-model="mode"
       kind="event"
       :slug="event.slug"
       :proposal-count="bundlesPanel.openBundles.value.length"
     />
+
+    <WorkingCopyBar :working="working" @done="onWorkingDone" />
 
     <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
       <BundleReviewPanel
@@ -33,6 +35,8 @@
       :saved-sections="savedSections"
       :data="relationsData"
       :demote-blockers="demoteBlockers"
+      :send="neoEvent.kind === 'operation' ? working.send : undefined"
+      :pending-slug="working.state.newSlug"
       @saved-scalar="onSavedScalar"
       @kind-flipped="() => loadEditor(props.event.slug)"
       @slug-changed="newSlug => emit('event-renamed', { from: props.event.slug, to: newSlug })"
@@ -41,49 +45,49 @@
 
     <template v-else>
       <!-- Beskrivelse -->
-      <section v-if="event.description?.length" class="section">
+      <section v-if="shown.description?.length" class="section">
         <h2 class="section-heading">Beskrivelse</h2>
         <!-- eslint-disable vue/no-v-html -->
         <div
           class="portable-text"
-          v-html="blocksToHtml(event.description)"
+          v-html="blocksToHtml(shown.description)"
         ></div>
         <!-- eslint-enable vue/no-v-html -->
       </section>
 
       <!-- Sted (incident: AT) / Fra Sted (operation: FROM) -->
-      <section v-if="event.locationFrom" class="section">
-        <h2 class="section-heading">{{ event.kind === 'operation' ? 'Fra Sted' : 'Sted' }}</h2>
-        <RouterLink :to="placeRoute(event.locationFrom.slug)" class="section-link">
-          {{ event.locationFrom.title }}
+      <section v-if="shown.locationFrom" class="section">
+        <h2 class="section-heading">{{ shown.kind === 'operation' ? 'Fra Sted' : 'Sted' }}</h2>
+        <RouterLink :to="placeRoute(shown.locationFrom.slug)" class="section-link">
+          {{ shown.locationFrom.title }}
         </RouterLink>
       </section>
 
       <!-- Til Sted — operation only -->
-      <section v-if="event.kind === 'operation' && event.locationTo" class="section">
+      <section v-if="shown.kind === 'operation' && shown.locationTo" class="section">
         <h2 class="section-heading">Til Sted</h2>
-        <RouterLink :to="placeRoute(event.locationTo.slug)" class="section-link">
-          {{ event.locationTo.title }}
+        <RouterLink :to="placeRoute(shown.locationTo.slug)" class="section-link">
+          {{ shown.locationTo.title }}
         </RouterLink>
       </section>
 
       <!-- Base (incident: AT_STATION) / Stasjoner (operation: FROM/TO_STATION) -->
-      <section v-if="event.stationFrom || event.stationTo" class="section">
+      <section v-if="shown.stationFrom || shown.stationTo" class="section">
         <h2 class="section-heading">{{ stationHeading }}</h2>
-        <RouterLink v-if="event.stationFrom" :to="`/station/${event.stationFrom.slug}`" class="section-link">
-          {{ event.stationFrom.title }}
+        <RouterLink v-if="shown.stationFrom" :to="`/station/${shown.stationFrom.slug}`" class="section-link">
+          {{ shown.stationFrom.title }}
         </RouterLink>
-        <RouterLink v-if="event.kind === 'operation' && event.stationTo" :to="`/station/${event.stationTo.slug}`" class="section-link">
-          {{ event.stationTo.title }}
+        <RouterLink v-if="shown.kind === 'operation' && shown.stationTo" :to="`/station/${shown.stationTo.slug}`" class="section-link">
+          {{ shown.stationTo.title }}
         </RouterLink>
       </section>
 
       <!-- Deltakere -->
-      <section v-if="event.people?.length" class="section">
+      <section v-if="shown.people?.length" class="section">
         <h2 class="section-heading">Deltakere</h2>
         <div class="link-list">
           <RouterLink
-            v-for="person in event.people"
+            v-for="person in shown.people"
             :key="person.slug"
             :to="`/person/${person.slug}`"
             class="section-link"
@@ -107,25 +111,25 @@
       </section>
 
       <!-- Galleri -->
-      <section v-if="event.gallery?.length" class="section">
+      <section v-if="shown.gallery?.length" class="section">
         <h2 class="section-heading">Galleri</h2>
         <div class="carousel">
-          <button v-if="event.gallery.length > 1" class="carousel-btn" @click="prevImage">&#x2039;</button>
-          <img :src="currentImageUrl" :alt="`${event.title} bilde ${currentImageIndex + 1}`" class="carousel-img" />
-          <button v-if="event.gallery.length > 1" class="carousel-btn" @click="nextImage">&#x203a;</button>
+          <button v-if="shown.gallery.length > 1" class="carousel-btn" @click="prevImage">&#x2039;</button>
+          <img :src="currentImageUrl" :alt="`${shown.title} bilde ${currentImageIndex + 1}`" class="carousel-img" />
+          <button v-if="shown.gallery.length > 1" class="carousel-btn" @click="nextImage">&#x203a;</button>
         </div>
         <p v-if="currentImageCaption" class="carousel-caption">{{ currentImageCaption }}</p>
-        <p v-if="event.gallery.length > 1" class="carousel-count">
-          {{ currentImageIndex + 1 }} / {{ event.gallery.length }}
+        <p v-if="shown.gallery.length > 1" class="carousel-count">
+          {{ currentImageIndex + 1 }} / {{ shown.gallery.length }}
         </p>
       </section>
 
       <!-- Nyttige lenker -->
-      <section v-if="event.links?.length" class="section">
+      <section v-if="shown.links?.length" class="section">
         <h2 class="section-heading">Nyttige lenker</h2>
         <div class="link-list">
           <SourceRow
-            v-for="link in event.links"
+            v-for="link in shown.links"
             :id="link.sourceId"
             :key="link.link"
             :type="link.sourceType"
@@ -141,14 +145,15 @@
         </div>
       </section>
     </template>
+    <SaveRow />
   </div>
 </template>
 
 <script setup lang="ts">
 import EventCrewList from './event/EventCrewList.vue'
 import SourceRow from './SourceRow.vue'
-import { ref, computed, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { ref, computed, provide, watch, onActivated, onBeforeUnmount, onDeactivated, onMounted } from 'vue'
+import { RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { blocksToHtml } from '../utils/portableText.ts'
 import { stationHeading as stationHeadingFor } from '../utils/stationHeading.ts'
 import type { IdbEventDetail } from '../types/idb.ts'
@@ -162,6 +167,12 @@ import { usePlaceRoute } from '../composables/usePlaceRoute.ts'
 import { useEventData } from '../composables/useEventData.ts'
 import { provideFailedParts } from '../composables/useFailedParts.ts'
 import FailedParts from './FailedParts.vue'
+import WorkingCopyBar from './WorkingCopyBar.vue'
+import SaveRow from './SaveRow.vue'
+import { mayLeave, provideSaveRegistry } from '../composables/useSaveRegistry.ts'
+import { layRelations } from '../utils/layRelations.ts'
+import { provideChangeMarks } from '../composables/useChangeMarks.ts'
+import { PublishElsewhereKey } from '../composables/publishElsewhere.ts'
 import { useEntityBundles } from '../composables/useEntityBundles.ts'
 
 const props = defineProps<{
@@ -205,6 +216,7 @@ const {
   atStationEntries,    atStationTargets,
   demoteBlockers,
   loadEvent,
+  working,
 } = eventData
 
 // The editors' own lists. They are replaced only when a load is done, so a retry does not open the edit mode meanwhile.
@@ -230,6 +242,87 @@ provideFailedParts(() => allFailed.value)
 function retry() {
   emit('retry')
   void loadEditor(props.event.slug)
+}
+
+// One save row, as on the detail pages (#427): publishing, discarding and undoing look here before they read the page
+// again, and leaving for another event asks first.
+const registry = provideSaveRegistry()
+onBeforeRouteLeave(() => mayLeave(registry))
+onBeforeRouteUpdate((to, from) => to.params.slug === from.params.slug || mayLeave(registry))
+function warnOnUnload(e: BeforeUnloadEvent) {
+  if (!registry.dirtyCount.value) return
+  e.preventDefault()
+  e.returnValue = ''
+}
+// The events page is kept alive, so the listener follows activation too.
+const listen   = () => window.addEventListener('beforeunload', warnOnUnload)
+const unlisten = () => window.removeEventListener('beforeunload', warnOnUnload)
+onMounted(listen)
+onActivated(listen)
+onDeactivated(unlisten)
+onBeforeUnmount(unlisten)
+
+/** Remounts the header after a publish, which may have published a draft. */
+const published = ref(0)
+
+/** Published or discarded: both the read view and the editors are read again. */
+function onWorkingDone(from: string, now: string) {
+  published.value++
+  if (props.event.slug !== from) return
+  if (now !== from) emit('event-renamed', { from, to: now })
+  else retry()
+}
+
+provide(PublishElsewhereKey, computed(() => working.state.pending))
+provideChangeMarks({
+  changes: () => working.state.changes,
+  async undo(key) {
+    const refused = await working.undo(key)
+    // Someone else's save refuses the undo: the page then shows theirs.
+    if (!refused || refused.moved) await loadEditor(props.event.slug)
+    return refused?.error ?? null
+  },
+})
+
+/** The saved copy, while it holds something and is this event's. */
+const saved = computed(() => working.state.pending && working.state.slug === props.event.slug ? working.state.view : null)
+
+/**
+ * The read view: while there are saved edits, an editor's shows them (#584). From the copy and not from the editors'
+ * lists, which also hold what has not been saved.
+ */
+const shown = computed<IdbEventDetail>(() => {
+  const view = saved.value
+  if (!view) return props.event
+  const { codeName, date } = view.props
+
+  /** The one link of a slot: the new one, none when it was only taken off, else as published. */
+  const slot = <T,>(list: string, was: T) => {
+    const links = view.links.filter(l => l.list === list)
+    const added = links.find(l => l.action !== 'remove')
+    if (added) return { slug: added.targetSlug, title: added.targetName }
+    return links.length ? undefined : was
+  }
+  const people = layRelations(
+    (props.event.people ?? []).map(p => ({ targetSlug: p.slug, targetName: p.name, startDate: null, endDate: null, sections: [], hasDescription: false })),
+    'people', view.links, view.notes, view.order?.people,
+  )
+
+  return {
+    ...props.event,
+    title:        codeName ? String(codeName.to) : props.event.title,
+    date:         date ? (typeof date.to === 'string' ? date.to : undefined) : props.event.date,
+    description:  view.sections?.flatMap(s => blocksOf(s.content)) ?? props.event.description,
+    locationFrom: slot('fromLocation', props.event.locationFrom),
+    locationTo:   slot('toLocation', props.event.locationTo),
+    stationFrom:  slot('fromStation', props.event.stationFrom),
+    stationTo:    slot('toStation', props.event.stationTo),
+    people:       people.map(p => ({ slug: p.targetSlug, name: p.targetName })),
+  }
+})
+
+function blocksOf(content: string) {
+  try { return JSON.parse(content) as NonNullable<IdbEventDetail['description']> } catch { return [] }
 }
 
 const slugRef = computed(() => props.event.slug)
@@ -267,9 +360,9 @@ function onSavedScalar(out: { name?: string; date?: string | null }) {
   }
 }
 
-const displayName = computed(() => neoEvent.value?.canonicalName || props.event.title)
-const displayDate = computed(() => neoEvent.value?.date || props.event.date || '')
-const stationHeading = computed(() => stationHeadingFor(props.event.kind, props.event.stationFrom, props.event.stationTo))
+const displayName = computed(() => saved.value ? shown.value.title : neoEvent.value?.canonicalName || props.event.title)
+const displayDate = computed(() => saved.value ? shown.value.date ?? '' : neoEvent.value?.date || props.event.date || '')
+const stationHeading = computed(() => stationHeadingFor(shown.value.kind, shown.value.stationFrom, shown.value.stationTo))
 
 const meta = computed(() => {
   const parts: string[] = []
@@ -313,7 +406,8 @@ function nextImage() {
   background: var(--paper-raised);
   border: 1px solid var(--rule);
   border-radius: var(--radius-md);
-  overflow: hidden;
+  /* Not `hidden`, which would make the panel the save row's scroll container. */
+  overflow: clip;
 }
 
 .panel-header {
