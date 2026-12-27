@@ -19,6 +19,23 @@ describe('the list of analysis runs', () => {
     expect((await listRuns(bucket)).map(r => r.outline)).toEqual(['c', 'a', 'b'])
   })
 
+  it('lists one outline, and not one whose name only starts the same', async () => {
+    const bucket = memoryR2() as unknown as R2Bucket
+    await writeRun(bucket, run('a', '2026-12-01T10:00:00Z'))
+    await writeRun(bucket, run('a-b', '2026-12-02T10:00:00Z'))
+    expect((await listRuns(bucket, 'a')).map(r => r.outline)).toEqual(['a'])
+  })
+
+  it('puts the runs from before a rename under the present name', async () => {
+    const bucket = memoryR2() as unknown as R2Bucket
+    await writeRun(bucket, run('old', '2026-12-01T10:00:00Z'))
+    await writeRun(bucket, run('new', '2026-12-02T10:00:00Z'))
+    await writeRun(bucket, run('other', '2026-12-03T10:00:00Z'))
+    const renamed = new Map([['old', 'new']])
+    expect((await listRuns(bucket, undefined, renamed)).map(r => r.outline)).toEqual(['other', 'new', 'new'])
+    expect((await listRuns(bucket, 'new', renamed)).map(r => r.runId)).toEqual(['run:new:2026-12-02T10:00:00Z', 'run:old:2026-12-01T10:00:00Z'])
+  })
+
   it('adds up fresh and cached input, and shows the model asked for when none reported', async () => {
     const bucket = memoryR2() as unknown as R2Bucket
     await writeRun(bucket, run('a', '2026-12-01T10:00:00Z', { usage: { input_tokens: 2, cache_creation_input_tokens: 10, cache_read_input_tokens: 5, output_tokens: 7 } }))
