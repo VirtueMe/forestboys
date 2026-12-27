@@ -62,7 +62,7 @@ async function run(action: 'publish' | 'discard') {
       if (out.moved) emit('done', from, from)
     } else emit('done', from, out.slug)
   } catch (e) {
-    error.value = (e as Error).message
+    if (props.working.state.slug === from) error.value = (e as Error).message
   } finally {
     busy.value = false
   }

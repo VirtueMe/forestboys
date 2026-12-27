@@ -94,22 +94,25 @@ export function useWorkingCopy(kind: WorkingKind) {
   }
 
   /** Publish, discard and undo act on the whole of what is on the page, so a refusal says to look again first. */
-  async function refusal(res: Response): Promise<Refused | { etag?: string | null; slug?: string }> {
+  async function refusal(res: Response, slug: string): Promise<Refused | { etag?: string | null; slug?: string }> {
     const body = await res.json().catch(() => ({})) as {
       etag?: string | null; error?: string; slug?: string; code?: string; publishing?: boolean; editors?: Editor[]
     }
-    if (body.etag !== undefined) state.etag = body.etag
+    // The page may have moved on while this was asked: the version is the other page's by then.
+    if (body.etag !== undefined && state.slug === slug) state.etag = body.etag
     if (res.ok) return body
     const moved = body.code === 'conflict'
     const error = moved && !body.publishing
       ? `${body.editors?.at(-1)?.name ?? 'Noen andre'} har lagret i mellomtiden. Siden viser nå det nyeste: se gjennom endringene og prøv igjen.`
       : body.error ?? `HTTP ${res.status}`
-    return { error, moved }
+    // Another page's refusal says nothing about the one now open.
+    return { error: state.slug === slug ? error : '', moved }
   }
 
   /** Undo one change. */
   async function undo(key: string): Promise<Refused | null> {
-    const out = await refusal(await call(`${base(state.slug)}/working?change=${encodeURIComponent(key)}`, { method: 'DELETE' }))
+    const slug = state.slug
+    const out = await refusal(await call(`${base(slug)}/working?change=${encodeURIComponent(key)}`, { method: 'DELETE' }), slug)
     return 'error' in out ? out : null
   }
 
@@ -119,7 +122,7 @@ export function useWorkingCopy(kind: WorkingKind) {
     const res = action === 'publish'
       ? await call(`${base(slug)}/publish`, { method: 'POST' })
       : await call(`${base(slug)}/working`, { method: 'DELETE' })
-    const out = await refusal(res)
+    const out = await refusal(res, slug)
     return 'error' in out ? out : { slug: out.slug ?? slug }
   }
 
