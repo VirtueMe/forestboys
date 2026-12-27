@@ -1250,7 +1250,9 @@ start and end time, the issue and the Actions run (`functions/_lib/analysis-run.
 
 The model is named once, in `scripts/bot/model.txt`.
 
-Admins see the runs at `/admin/proposals/runs` (`GET /api/admin/proposals/runs`), newest first. The row is kept in the
+Admins see the runs at `/admin/proposals/runs` (`GET /api/admin/proposals/runs`): one row per outline with its latest
+run and its number of runs. `/admin/proposals/runs/<slug>` (`?outline=<slug>`) lists all runs of one.
+Runs from before a rename are shown under the outline's present slug (its `SlugAlias`); the records are not rewritten. The row is kept in the
 record's custom metadata, so the list reads no record.
 
 **Replay.** `npm run analysis:replay -- <runId>` prints the recorded prompt. With `--run` it also runs Claude on it

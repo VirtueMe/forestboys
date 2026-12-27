@@ -76,7 +76,7 @@
               </router-link>
             </li>
             <li>
-              <router-link to="/admin/proposals/runs" class="nav-link nav-link-nested" active-class="active">
+              <router-link to="/admin/proposals/runs" class="nav-link nav-link-nested" :class="{ active: route.path.startsWith('/admin/proposals/runs') }">
                 Analyser
               </router-link>
             </li>
