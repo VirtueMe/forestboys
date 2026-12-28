@@ -12,7 +12,7 @@ import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { R2Bucket } from '@cloudflare/workers-types'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
-import { createPersonStub } from '~/_lib/person-stub.ts'
+import { createStub } from '~/_lib/entity-stub.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 import { findEntity, saveProps } from '~/_lib/entity-working.ts'
@@ -81,7 +81,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   try {
     if (await aliasTaken(env, 'Person', slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
-    const made = await createPersonStub(env, env.WORKING, {
+    const made = await createStub(env, env.WORKING, { kind: 'person',
       slug, actor: actorOf(guard),
       // The default type is not the editor's choice, so a rank may still make a soldier of them.
       props: { canonicalName: body.canonicalName.trim(), secretName, home, birthYear, ...(type === 'civilian' ? {} : { type }) },

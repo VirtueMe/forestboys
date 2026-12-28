@@ -44,3 +44,40 @@ export async function listWorkingCopies(bucket: R2Bucket): Promise<WorkingCopySu
   } while (cursor)
   return out
 }
+
+/** A publish or a delete that has not finished in this long is taken to have died. */
+const HELD_MS = 2 * 60 * 1000
+
+/** True while a publish or a delete holds the copy. */
+export const isHeld = (c: WorkingCopy): boolean => !!c.publishing && Date.now() - Date.parse(c.publishing) < HELD_MS
+
+export interface Hold {
+  /** The copy as it was, null when there was none. */
+  copy:    WorkingCopy | null
+  release: () => Promise<void>
+  remove:  () => Promise<void>
+}
+
+/**
+ * Hold a page's copy while the page is deleted: until it is released or removed, no save or publish goes through. Also when
+ * there is no copy yet, so that a first save cannot slip in. Null when something else holds it or has just written it.
+ */
+export async function holdCopy(bucket: R2Bucket, kind: WorkingKind, id: string): Promise<Hold | null> {
+  const stored = await readWorkingCopy(bucket, kind, id)
+  if (stored && isHeld(stored.copy)) return null
+  const copy = stored?.copy ?? null
+  const locked = await writeWorkingCopy(bucket, {
+    ...(copy ?? { schemaVersion: 1, kind, id, name: id, ops: [], editors: [] }), publishing: new Date().toISOString(),
+  }, stored?.etag ?? null)
+  if (!locked) return null
+  return {
+    copy,
+    release: async () => {
+      if (!copy) return removeWorkingCopy(bucket, kind, id)
+      const back = { ...copy }
+      delete back.publishing
+      await writeWorkingCopy(bucket, back, locked)
+    },
+    remove: () => removeWorkingCopy(bucket, kind, id),
+  }
+}

@@ -13,6 +13,7 @@
         <p v-else class="delete-text" data-testid="delete-confirm">
           «{{ plan.name }}» flyttes til papirkurven. Du finner den under Admin › Slettede sider, og kan gjenopprette den derfra.
           Med den følger {{ summary }}. Bildefilene blir liggende.
+          <template v-if="plan.unpublished">Endringene som ikke er publisert, følger også med og kommer tilbake om du gjenoppretter siden.</template>
         </p>
         <p v-if="plan.blockers.includes('published')" class="delete-blocker" role="alert" data-testid="delete-blocker">
           {{ nounCap }} er publisert. Avpubliser først, så besøkende ikke mister tilgangen uten forvarsel.
@@ -53,7 +54,9 @@ const props = defineProps<{ kind: string; slug: string }>()
 interface Plan {
   name: string; state: string; descriptions: number; images: number; crew: number
   relations: Record<string, number>; blockers: string[]
-  /** A person that was never published: nothing goes to the trash (#542). */
+  /** Saved edits that are not published go to the trash with the page (#611). */
+  unpublished?: boolean
+  /** A page that was never published: nothing goes to the trash (#542, #611). */
   neverPublished?: boolean
 }
 

@@ -16,6 +16,7 @@ import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { isEntityState, STATE_KIND_NAMES } from '~/_lib/entity-state.ts'
 
 import { KINDS, findEntity, hasWaitingCopy, isStub } from '~/_lib/entity-working.ts'
+import type { WorkingKind } from '../../../../../src/utils/workingCopy.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string
@@ -42,8 +43,8 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env, params, w
     if (body.state === 'published' && Object.hasOwn(KINDS, kind) && await hasWaitingCopy(env, env.WORKING, `${labels[0]}:${slug}`)) {
       return json({ error: 'Publiser endringene først.' }, 409)
     }
-    // A stub whose copy is gone must not be published as it is, with no name (#542).
-    if (body.state === 'published' && kind === 'person' && isStub((await findEntity(env, 'person', slug))?.props ?? {})) {
+    // A stub whose copy is gone must not be published as it is, with no name (#542, #611).
+    if (body.state === 'published' && Object.hasOwn(KINDS, kind) && isStub((await findEntity(env, kind as WorkingKind, slug))?.props ?? {})) {
       return json({ error: 'Siden har ikke noe navn ennå og kan ikke publiseres.' }, 409)
     }
     // A change of state is an edit of its own in the log (#198): who unpublished this?

@@ -9,6 +9,7 @@ import { loadPageIndex } from './working-refs.ts'
 import { changeKey, entitySections, isStub, loadCopy, otherEnd, selfRef, type Entity } from './entity-working.ts'
 import { readNote } from './working-ops.ts'
 import { readNames } from './names.ts'
+import { listWorkingCopies } from './working-copies.ts'
 import { STATION_CATEGORY_LABEL, isStationCategory } from '../../src/utils/stationCategory.ts'
 import { RELATION_GROUPS, inGroup, liveLinks, type GroupName } from './entity-working-relations.ts'
 import { crewText, crewView } from './working-crew.ts'
@@ -34,7 +35,7 @@ const onSelf = (name: GroupName, self: string) => {
 }
 
 // By the type alone when no list takes the target's label: an event can have changed kind since it was linked.
-const groupOf = (kind: string, op: EdgeOp, self: string) => {
+const groupOf = (kind: string, op: EdgeOp, self: string): GroupName | undefined => {
   const same = (Object.keys(RELATION_GROUPS) as GroupName[]).filter(g => RELATION_GROUPS[g].kind === kind && RELATION_GROUPS[g].type === op.type && onSelf(g, self))
   return same.find(g => inGroup(g, op, self)) ?? same[0]
 }
@@ -45,17 +46,22 @@ const listOf = (name: GroupName): RelationList | 'rank' => {
   return 'list' in group ? group.list : name as RelationList
 }
 
-interface Target { ref: string; name: string | null; tier: number | null; startDate: string | null; endDate: string | null }
+interface Target { id: string | null; ref: string; name: string | null; tier: number | null; startDate: string | null; endDate: string | null }
 
-async function targets(env: Neo4jEnv, refs: string[]): Promise<Map<string, Target>> {
+async function targets(env: Neo4jEnv, bucket: R2Bucket, refs: string[]): Promise<Map<string, Target>> {
   if (!refs.length) return new Map()
   const rows = await runCypher<Target>(env, `
     MATCH (t:Person|Unit|Operation|Incident|Location|Station|Rank|Organization|Transport) WHERE labels(t)[0] + ':' + t.slug IN $refs
-    RETURN labels(t)[0] + ':' + t.slug AS ref,
+    RETURN labels(t)[0] + ':' + t.slug AS ref, t.id AS id,
            CASE WHEN t:Operation THEN t.codeName ELSE coalesce(t.canonicalName, t.title, t.name) END AS name,
            t.tier AS tier,
            CASE WHEN t:Operation THEN coalesce(t.date, t.startDate) WHEN t:Incident THEN t.date END AS startDate,
            CASE WHEN t:Operation THEN t.endDate END AS endDate`, { refs }, 'Read')
+  // A stub has no name in the graph (#542): it is in its working copy.
+  if (rows.some(r => r.name === null)) {
+    const names = new Map((await listWorkingCopies(bucket)).map(c => [c.id, c.name]))
+    for (const r of rows) r.name ??= (r.id && names.get(r.id)) || null
+  }
   return new Map(rows.map(r => [r.ref, r]))
 }
 
@@ -133,7 +139,7 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) 
   }
 
   const edges = ops.filter((o): o is EdgeOp => o.op === 'add-edge' || o.op === 'remove-edge')
-  const at = await targets(env, edges.map(o => otherEnd(o, slugSelf)))
+  const at = await targets(env, bucket, edges.map(o => otherEnd(o, slugSelf)))
   const links: LinkChange[] = []
   let knownRank = null
   const changes: Change[] = []
@@ -149,7 +155,10 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) 
     return { key, by: by(copy, key) }
   }
   for (const op of edges) {
-    const list = listOf(groupOf(entity.kind, op, slugSelf))
+    // A link no list of this kind shows is still published; it only has no row to mark.
+    const group = groupOf(entity.kind, op, slugSelf)
+    if (!group) continue
+    const list = listOf(group)
     const other = otherEnd(op, slugSelf)
     const [label, slug] = [other.slice(0, other.indexOf(':')), other.slice(other.indexOf(':') + 1)]
     const target = at.get(other)

@@ -24,7 +24,8 @@ const operations  = await import('./[slug]/operations.ts')
 const stays       = await import('./[slug]/stays.ts')
 const stayNote    = await import('../stay-note/[stayId].ts')
 const { decorateNames } = await import('~/_lib/working-names.ts')
-const { duplicatePerson, deletePersonStub } = await import('~/_lib/person-stub.ts')
+const { duplicateStub, deleteStub } = await import('~/_lib/entity-stub.ts')
+const { findEntity } = await import('~/_lib/entity-working.ts')
 
 const E = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
 const ENABLED = E.NEO4J_TEST === '1'
@@ -365,7 +366,7 @@ describe.skipIf(!ENABLED)('a new and a duplicated person are a stub and a workin
 
   it('a duplicate of a stub takes what its copy holds, with an id of its own', async () => {
     await call(sections.onRequestPatch, 'PATCH', { slug }, { sections: [{ order: 1, content: JSON.stringify([{ _type: 'block', _key: 'k', children: [{ _type: 'span', _key: 's', text: 'om Nina' }] }]) }] }, (await view(slug)).etag as string)
-    const out = await duplicatePerson(env, WORKING as unknown as R2Bucket, slug, { id: 'zz-test-user' }, `${slug}-kopi`)
+    const out = await duplicateStub(env, WORKING as unknown as R2Bucket, 'person', slug, { id: 'zz-test-user' }, `${slug}-kopi`)
     expect(out).toMatchObject({ ok: true, slug: `${slug}-kopi`, sections: 1 })
     expect((await node(`${slug}-kopi`)).id).not.toBe((await node(slug)).id)
     expect(await node(`${slug}-kopi`)).not.toHaveProperty('canonicalName')
@@ -382,7 +383,7 @@ describe.skipIf(!ENABLED)('a new and a duplicated person are a stub and a workin
   it('deleting a stub removes the node and its copy', async () => {
     const copy = `${slug}-kopi`
     const id = (await node(copy)).id as string
-    expect(await deletePersonStub(env, WORKING as unknown as R2Bucket, copy, id, { id: 'zz-test-user' })).toBe(true)
+    expect(await deleteStub(env, WORKING as unknown as R2Bucket, (await findEntity(env, 'person', copy))!, { id: 'zz-test-user' })).toBe(true)
     expect(await node(copy)).toBeUndefined()
     expect(WORKING.keys(`working/person/${id}`)).toEqual([])
   })

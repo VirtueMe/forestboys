@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
+import { memoryR2 } from '~/_lib/memory-r2.ts'
 
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 'zz-test-user', name: 'Test Editor', role: 'admin' })) }))
 const unit         = await import('./unit/[slug]/index.ts')
@@ -31,11 +32,12 @@ const env = {
 const RUN = Math.random().toString(36).slice(2, 8)
 const q = <T = Record<string, unknown>>(c: string, p: Record<string, unknown> = {}) => runCypher<T>(env, c, p)
 
+const WORKING = memoryR2()
 type Handler = (c: never) => Promise<Response>
 const call = async (handler: unknown, method: string, params: Record<string, string>, body: unknown) => {
   const res = await (handler as Handler)({
     request: new Request('https://x.example/', { method, body: JSON.stringify(body) }),
-    env: { SESSION_SECRET: 's', ...env }, params, waitUntil: () => {},
+    env: { SESSION_SECRET: 's', WORKING, ...env }, params, waitUntil: () => {},
   } as never)
   return { status: res.status, body: await res.json<Record<string, unknown>>() }
 }
@@ -107,17 +109,17 @@ describe.skipIf(!ENABLED)('the editors of every kind write through the entity fa
     })
   }
 
-  it('event: create with its first links, patch, sections', async () => {
+  it('event: create with its first link, which waits in the person\'s working copy', async () => {
     const person = `zz-test-${RUN}-ev-person`
-    await q(`CREATE (:Person {slug: $p, state: 'published'})`, { p: person })
+    await q(`CREATE (:Person {slug: $p, id: $p, state: 'published'})`, { p: person })
     const slug = `zz-test-${RUN}-ev`
     const id = `Operation:${slug}`
     const made = await call(event.onRequestPost, 'POST', {}, { kind: 'operation', slug, name: 'Op', forPerson: person })
     expect(made.status).toBe(200)
     expect((await changes(id))[0]).toMatchObject({ action: 'created', kind: 'Operation' })
-    expect((await changes(id))[0].summary as string[]).toContain('edge:PARTICIPATED_IN')
     const [e] = await q<{ n: number }>(`MATCH (:Person {slug: $p})-[:PARTICIPATED_IN]->(:Operation {slug: $s}) RETURN count(*) AS n`, { p: person, s: slug })
-    expect(Number(e.n)).toBe(1)
+    expect(Number(e.n)).toBe(0)
+    expect(WORKING.json(`working/person/${person}.json`)).toMatchObject({ ops: [{ op: 'add-edge', type: 'PARTICIPATED_IN' }] })
     expect((await call(event.onRequestPost, 'POST', {}, { kind: 'operation', slug, name: 'Op' })).status).toBe(409)
   })
 })

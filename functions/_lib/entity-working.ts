@@ -9,7 +9,7 @@ import type { R2Bucket } from '@cloudflare/workers-types'
 import { KIND_LABELS } from './duplicate.ts'
 import { labelExpr } from './entity-images.ts'
 import { runCypher, type Neo4jEnv } from './neo4j.ts'
-import { readWorkingCopy, writeWorkingCopy } from './working-copies.ts'
+import { isHeld, readWorkingCopy, writeWorkingCopy } from './working-copies.ts'
 import { loadPageIndex, publishableOps } from './working-refs.ts'
 import { sourcesSha } from './working-ops.ts'
 import { withoutCrew } from './working-crew-ops.ts'
@@ -25,9 +25,6 @@ import {
   applyEntityOps, checkDescriptionDrift, checkMissingEnds, checkOpLinks, checkPropDrift, checkWorkingDrift,
   type BundleOp as ApplyOp,
 } from '../api/admin/proposals/_apply.ts'
-
-/** A publish that has not finished in this long is taken to have died. */
-const PUBLISH_MS = 2 * 60 * 1000
 
 /**
  * The kinds that have working copies. `claims`: fields whose published change is marked as the editor's own, as a direct
@@ -113,13 +110,11 @@ const nameOf = (entity: Entity, ops: readonly BundleOp[]): string => {
   return displayName(entity, set?.props[name]?.to ?? entity.props[name])
 }
 
-const publishing = (c: WorkingCopy) => !!c.publishing && Date.now() - Date.parse(c.publishing) < PUBLISH_MS
-
 const moved = (stored: Stored): WorkingFailure => {
   const who = stored.copy.editors.at(-1)?.name
   return {
-    code: 'conflict', status: 409, etag: stored.etag, editors: stored.copy.editors, publishing: publishing(stored.copy),
-    error: publishing(stored.copy)
+    code: 'conflict', status: 409, etag: stored.etag, editors: stored.copy.editors, publishing: isHeld(stored.copy),
+    error: isHeld(stored.copy)
       ? 'Endringene publiseres akkurat nå. Prøv igjen om litt.'
       : `${who ?? 'Noen andre'} har lagret i mellomtiden. Det du har skrevet står her ennå. Lagre en gang til for å lagre over.`,
   }
@@ -153,7 +148,7 @@ export async function saveOps(
   const stored = await loadCopy(bucket, entity)
   if (etag === undefined && stored.etag !== null) return OUTDATED
   const from = etag ?? null
-  if (stored.etag !== from || publishing(stored.copy)) return moved(stored)
+  if (stored.etag !== from || isHeld(stored.copy)) return moved(stored)
   const before = stored.copy
   const next = await change(before)
 
@@ -269,7 +264,7 @@ export async function saveNames(
 export async function discardCopy(bucket: R2Bucket, entity: Entity, seen: Seen): Promise<{ etag: string | null } | WorkingFailure> {
   const etag = seen ?? null
   const stored = await loadCopy(bucket, entity)
-  if (stored.etag !== etag || publishing(stored.copy)) return moved(stored)
+  if (stored.etag !== etag || isHeld(stored.copy)) return moved(stored)
   if (isStub(entity.props)) return STUB_DISCARD
   if (!hasChanges(stored.copy)) return { etag }
   const written = await writeWorkingCopy(bucket, emptied(stored.copy), etag)
@@ -290,7 +285,7 @@ const SLOTS = ['FROM', 'TO', 'FROM_STATION', 'TO_STATION', 'AT', 'AT_STATION']
 /** Take one change out of the copy, by the key the page was given; `rank` is the known rank, both its links. */
 export function undoChange(bucket: R2Bucket, entity: Entity, etag: Seen, actor: Actor, key: string) {
   // The name is all a stub is found by: it is changed, not taken back.
-  if (key === 'prop:canonicalName' && isStub(entity.props)) return Promise.resolve(STUB_DISCARD)
+  if (key === `prop:${nameProp(entity)}` && isStub(entity.props)) return Promise.resolve(STUB_DISCARD)
   const self = selfRef(entity)
   return saveOps(bucket, entity, etag, actor, (copy) => {
     const slot = entity.kind === 'event' ? SLOTS.find(t => key.startsWith(`edge:${t}:`)) : undefined
@@ -351,7 +346,7 @@ export async function publishCopy(
 ): Promise<Published | WorkingFailure> {
   const etag = seen ?? null
   const stored = await loadCopy(bucket, entity)
-  if (stored.etag !== etag || publishing(stored.copy)) return moved(stored)
+  if (stored.etag !== etag || isHeld(stored.copy)) return moved(stored)
   const { copy } = stored
   if (!hasChanges(copy)) return { code: 'nothing', error: 'Det er ingenting å publisere', status: 409 }
   const { label } = entity

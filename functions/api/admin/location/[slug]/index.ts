@@ -17,7 +17,8 @@ import { saveProps } from '~/_lib/entity-working.ts'
 import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, createEntity } from '~/_lib/entity-facade.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
+import { createStub } from '~/_lib/entity-stub.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 
@@ -57,9 +58,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   try {
     if (await aliasTaken(env, 'Location', slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
-    const made = await createEntity(env, {
-      label: 'Location', slug, actor: actorOf(guard), via: 'editor',
-      props: { state: 'draft', canonicalName: body.canonicalName.trim(), lat, lng },
+    const made = await createStub(env, env.WORKING, {
+      kind: 'location', slug, actor: actorOf(guard),
+      props: { canonicalName: body.canonicalName.trim(), lat, lng },
     })
     if (!made) return json({ error: `Slug finnes allerede for et sted: ${slug}` }, 409)
 
