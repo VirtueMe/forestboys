@@ -17,7 +17,8 @@ import { saveProps } from '~/_lib/entity-working.ts'
 import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, createEntity } from '~/_lib/entity-facade.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
+import { createStub } from '~/_lib/entity-stub.ts'
 import { STATION_CATEGORIES, isStationCategory } from '~/_lib/station-category.ts'
 import { parseSourceRefs, unknownSources } from '~/_lib/source-refs.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
@@ -71,9 +72,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   try {
     if (await aliasTaken(env, 'Station', slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
-    const made = await createEntity(env, {
-      label: 'Station', slug, actor: actorOf(guard), via: 'editor',
-      props: { state: 'draft', canonicalName: body.canonicalName.trim(), type: norm(body.type), category: body.category ?? null, sourceRefs: refs.refs, lat, lng },
+    const made = await createStub(env, env.WORKING, {
+      kind: 'station', slug, actor: actorOf(guard),
+      props: { canonicalName: body.canonicalName.trim(), type: norm(body.type), category: body.category ?? null, sourceRefs: refs.refs, lat, lng },
     })
     if (!made) return json({ error: `Slug finnes allerede for en stasjon: ${slug}` }, 409)
 

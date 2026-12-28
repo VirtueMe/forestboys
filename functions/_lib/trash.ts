@@ -11,6 +11,8 @@ import { runCypher, runCypherTx, type CypherStatement, type Neo4jEnv } from './n
 import { ABOUT_EDGES, OWNED_EDGES } from './entity-owned.ts'
 import { KIND_LABELS } from './duplicate.ts'
 import { changeStatement } from './entity-facade.ts'
+import { holdCopy, readWorkingCopy, writeWorkingCopy } from './working-copies.ts'
+import { hasChanges, isWorkingKind, type WorkingKind } from '../../src/utils/workingCopy.ts'
 import { DROP_STRAY_CREW } from './event-crew-cypher.ts'
 import { listRecords } from './entity-records.ts'
 import { routeOf } from './slug-alias.ts'
@@ -153,9 +155,15 @@ export interface DeletePlan {
   relations: Record<string, number>
   /** What stops the delete: a published entity must be unpublished first, an open bundle must be decided first. */
   blockers: string[]
+  /** It has saved edits that are not published: they go to the trash with it (#611). */
+  unpublished: boolean
 }
 
-export async function planDelete(env: Neo4jEnv & { PROPOSALS?: R2Bucket }, kind: string, slug: string): Promise<DeletePlan> {
+/** The page's working copy; a kind without them has none. */
+const workingOf = (bucket: R2Bucket | undefined, kind: string, id: unknown) =>
+  bucket && typeof id === 'string' ? readWorkingCopy(bucket, kind as WorkingKind, id) : Promise.resolve(null)
+
+export async function planDelete(env: Neo4jEnv & { PROPOSALS?: R2Bucket; WORKING?: R2Bucket }, kind: string, slug: string): Promise<DeletePlan> {
   const label = await findLabel(env, kind, slug)
   const g = await gather(env, label, slug)
   const sum = summaryOf(snapshotOf(g, kind, label, slug, 'plan', { id: '', name: '' }))
@@ -172,7 +180,9 @@ export async function planDelete(env: Neo4jEnv & { PROPOSALS?: R2Bucket }, kind:
     const open = (await listRecords(env.PROPOSALS, `${label}:${slug}`)).filter(r => r.status === 'pending')
     if (open.length) blockers.push('bundle')
   }
+  const waiting = await workingOf(env.WORKING, kind, g.entity.props.id)
   return {
+    unpublished: !!waiting && hasChanges(waiting.copy),
     kind, label, slug, name: nameOf(g.entity, slug), state,
     descriptions: sum.descriptions, images: sum.images, crew: sum.crew, relations, blockers,
   }
@@ -195,7 +205,7 @@ function snapshotOf(g: Gathered, kind: string, label: string, slug: string, at: 
 
 // ── Delete ────────────────────────────────────────────────────────────────────────────────────
 
-export interface TrashEnv extends Neo4jEnv { PROPOSALS?: R2Bucket; IMAGES?: R2Bucket }
+export interface TrashEnv extends Neo4jEnv { PROPOSALS?: R2Bucket; IMAGES?: R2Bucket; WORKING?: R2Bucket }
 
 export async function deleteToTrash(env: TrashEnv, kind: string, slug: string, by: { id: string; name: string }, now = new Date()): Promise<TrashSummary> {
   const bucket = env.PROPOSALS
@@ -208,34 +218,54 @@ export async function deleteToTrash(env: TrashEnv, kind: string, slug: string, b
   const at = stampOf(now)
   const snap = snapshotOf(g, kind, plan.label, slug, at, by, now)
   const key = trashKey(kind, slug, at)
-  const summary = summaryOf(snap)
 
-  await bucket.put(key, JSON.stringify(snap), { httpMetadata: { contentType: 'application/json' }, customMetadata: toMetadata(summary) })
-  const back = await bucket.get(key)
-  const stored = back ? await back.json<TrashSnapshot>().catch(() => null) : null
-  if (!stored || stored.nodes.length !== snap.nodes.length || stored.rels.length !== snap.rels.length) {
-    await bucket.delete(key).catch(() => {})
-    throw new TrashError(502, 'The snapshot could not be read back, so nothing was deleted')
+  // Held while the page is deleted, as a publish holds it: a save in between would be in neither place.
+  const id = g.entity.props.id
+  const hold = env.WORKING && isWorkingKind(kind) && typeof id === 'string' ? await holdCopy(env.WORKING, kind, id) : undefined
+  if (hold === null) throw new TrashError(409, 'Siden lagres eller publiseres akkurat nå. Prøv igjen om litt.')
+  if (hold?.copy && hasChanges(hold.copy)) {
+    snap.working = { ...hold.copy }
+    delete snap.working.publishing
+    // A page never published has its name only there.
+    if (snap.name === slug) snap.name = hold.copy.name
   }
 
-  const route = routeOf(plan.label) ?? null
-  const statements: CypherStatement[] = [
-    // The log first, while the entity is there; it stops the rest when the entity is gone since the plan (#198).
-    { ...changeStatement([plan.label], slug, { action: 'deleted', actor: { id: by.id, name: by.name }, via: 'editor', summary: ['trash'] }), guard: true },
-    {
-      statement: `MERGE (t:Tombstone {label: $label, slug: $slug})
-                  SET t.kind = $kind, t.route = $route, t.sanityId = $sanityId, t.deletedAt = $deletedAt, t.at = $at, t.purged = false`,
-      parameters: { label: plan.label, slug, kind, route, sanityId: snap.sanityId, deletedAt: snap.deletedAt, at },
-    },
-    { statement: `MATCH (x) WHERE elementId(x) IN $ids DETACH DELETE x`, parameters: { ids: g.ids } },
-  ]
+  let summary: TrashSummary
   try {
-    const out = await runCypherTx(env, statements)
-    if (!Number(out[0]?.[0]?.n ?? 0)) throw new TrashError(404, 'Not found')
+    summary = summaryOf(snap)
+
+    await bucket.put(key, JSON.stringify(snap), { httpMetadata: { contentType: 'application/json' }, customMetadata: toMetadata(summary) })
+    const back = await bucket.get(key)
+    const stored = back ? await back.json<TrashSnapshot>().catch(() => null) : null
+    if (!stored || stored.nodes.length !== snap.nodes.length || stored.rels.length !== snap.rels.length) {
+      await bucket.delete(key).catch(() => {})
+      throw new TrashError(502, 'The snapshot could not be read back, so nothing was deleted')
+    }
+
+    const route = routeOf(plan.label) ?? null
+    const statements: CypherStatement[] = [
+      // The log first, while the entity is there; it stops the rest when the entity is gone since the plan (#198).
+      { ...changeStatement([plan.label], slug, { action: 'deleted', actor: { id: by.id, name: by.name }, via: 'editor', summary: ['trash'] }), guard: true },
+      {
+        statement: `MERGE (t:Tombstone {label: $label, slug: $slug})
+                    SET t.kind = $kind, t.route = $route, t.sanityId = $sanityId, t.deletedAt = $deletedAt, t.at = $at, t.purged = false`,
+        parameters: { label: plan.label, slug, kind, route, sanityId: snap.sanityId, deletedAt: snap.deletedAt, at },
+      },
+      { statement: `MATCH (x) WHERE elementId(x) IN $ids DETACH DELETE x`, parameters: { ids: g.ids } },
+    ]
+    try {
+      const out = await runCypherTx(env, statements)
+      if (!Number(out[0]?.[0]?.n ?? 0)) throw new TrashError(404, 'Not found')
+    } catch (e) {
+      await bucket.delete(key).catch(() => {})
+      throw e instanceof TrashError ? e : new TrashError(502, (e as Error).message)
+    }
   } catch (e) {
-    await bucket.delete(key).catch(() => {})
-    throw e instanceof TrashError ? e : new TrashError(502, (e as Error).message)
+    await hold?.release().catch(err => console.error('[trash] working copy still held:', err))
+    throw e
   }
+  // The graph no longer has the page: a copy left behind is only unused, so this cannot fail the delete.
+  await hold?.remove().catch(e => console.error('[trash] working copy left:', e))
   return summary
 }
 
@@ -360,6 +390,12 @@ export async function restoreFromTrash(
   if (snap.nodes.some(n => n.labels.includes('CrewAssignment'))) statements.push({ statement: DROP_STRAY_CREW })
   // The entity is back, so it is a new life in the log (#198): last, when the node is there to be matched.
   statements.push(changeStatement([snap.label], slug, { action: 'created', actor: by, via: 'editor', summary: ['restore'] }))
+
+  // Before the graph: a copy whose page is not there is unused, and a failure below leaves it for the next try.
+  if (snap.working) {
+    if (!env.WORKING) throw new TrashError(502, 'WORKING R2 binding missing')
+    await writeWorkingCopy(env.WORKING, snap.working, null)
+  }
 
   try {
     await runCypherTx(env, statements)

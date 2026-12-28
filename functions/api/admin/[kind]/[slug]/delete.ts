@@ -11,11 +11,12 @@
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
-import { deleteToTrash, failure, planDelete } from '~/_lib/trash.ts'
+import { deleteToTrash, failure, planDelete, type DeletePlan } from '~/_lib/trash.ts'
 import { SLUG_RE } from '~/_lib/slug-alias.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
-import { findEntity, isStub } from '~/_lib/entity-working.ts'
-import { deletePersonStub, stubName } from '~/_lib/person-stub.ts'
+import { KINDS, findEntity, isStub } from '~/_lib/entity-working.ts'
+import { deleteStub, stubName } from '~/_lib/entity-stub.ts'
+import type { WorkingKind } from '../../../../../src/utils/workingCopy.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string
@@ -30,9 +31,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   if (!SLUG_RE.test(slug)) return json({ error: 'slug must match /^[a-z0-9-]+$/' }, 400)
   try {
     const plan = await planDelete(env, String(params.kind), slug)
-    const person = plan.kind === 'person' ? await findEntity(env, 'person', slug) : null
-    const never = !!person && isStub(person.props)
-    return json({ ok: true, plan: never ? { ...plan, name: await stubName(env.WORKING, person), neverPublished: true } : plan })
+    const stub = bare(plan) ? await stubAt(env, plan.kind, slug) : null
+    return json({ ok: true, plan: stub ? { ...plan, name: await stubName(env.WORKING, stub), neverPublished: true } : plan })
   } catch (e) {
     return failure(e)
   }
@@ -44,10 +44,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   const slug = String(params.slug)
   if (!SLUG_RE.test(slug)) return json({ error: 'slug must match /^[a-z0-9-]+$/' }, 400)
   try {
-    // A person that was never published has nothing to keep (#542). What stops a delete stops this one too.
-    const person = String(params.kind) === 'person' ? await findEntity(env, 'person', slug) : null
-    if (person && isStub(person.props) && !(await planDelete(env, 'person', slug)).blockers.length) {
-      await deletePersonStub(env, env.WORKING, slug, person.id, actorOf(guard))
+    // A page that was never published has nothing to keep (#542, #611). What stops a delete stops this one too.
+    const stub = await stubAt(env, String(params.kind), slug)
+    const plan = stub ? await planDelete(env, String(params.kind), slug) : null
+    if (stub && plan && bare(plan) && !plan.blockers.length) {
+      if (!await deleteStub(env, env.WORKING, stub, actorOf(guard))) return json({ error: 'Siden ble lagret akkurat nå. Prøv igjen.' }, 409)
       waitUntil(invalidateSitemap(env))
       return json({ ok: true, trash: null })
     }
@@ -57,6 +58,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   } catch (e) {
     return failure(e)
   }
+}
+
+/** Nothing in the graph but the page itself. Photos and links other pages have written are kept, in the trash. */
+const bare = (plan: DeletePlan) => !plan.images && !plan.crew && !Object.keys(plan.relations ?? {}).length
+
+/** The page, when it is of a kind with working copies and has never been published. */
+async function stubAt(env: Env, kind: string, slug: string) {
+  if (!Object.hasOwn(KINDS, kind)) return null
+  const entity = await findEntity(env, kind as WorkingKind, slug)
+  return entity && isStub(entity.props) ? entity : null
 }
 
 function json(data: unknown, status = 200): Response {

@@ -15,7 +15,8 @@
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { R2Bucket } from '@cloudflare/workers-types'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, createEntity } from '~/_lib/entity-facade.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
+import { createStub } from '~/_lib/entity-stub.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { saveProps } from '~/_lib/entity-working.ts'
 import { onEntity, seenEtag } from '~/_lib/working-request.ts'
@@ -74,9 +75,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
 
   try {
 
-    const made = await createEntity(env, {
-      label: 'Unit', slug, actor: actorOf(guard), via: 'editor',
-      props: { state: 'draft', canonicalName: body.canonicalName.trim(), formalName: norm(body.formalName), color: norm(body.color), country: norm(body.country), foundedDate: body.foundedDate ?? null, dissolvedDate: body.dissolvedDate ?? null },
+    const made = await createStub(env, env.WORKING, {
+      kind: 'unit', slug, actor: actorOf(guard),
+      props: { canonicalName: body.canonicalName.trim(), formalName: norm(body.formalName), color: norm(body.color), country: norm(body.country), foundedDate: body.foundedDate ?? null, dissolvedDate: body.dissolvedDate ?? null },
     })
     if (!made) return json({ error: `Slug finnes allerede for en avdeling: ${slug}` }, 409)
 

@@ -12,7 +12,9 @@ import { requireAdmin } from '~/_lib/require-admin.ts'
 import { type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { duplicateEntity } from '~/_lib/duplicate.ts'
-import { duplicatePerson } from '~/_lib/person-stub.ts'
+import { duplicateStub } from '~/_lib/entity-stub.ts'
+import { KINDS } from '~/_lib/entity-working.ts'
+import type { WorkingKind } from '../../../../../src/utils/workingCopy.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
 import { SLUG_RE } from '~/_lib/slug-alias.ts'
 
@@ -34,9 +36,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   if (body.slug !== undefined && typeof body.slug !== 'string') return json({ error: 'slug må være en tekst' }, 400)
 
   try {
-    // A person's copy is a stub and a working copy (#542); the other kinds are written to the graph until they have one.
-    const res = kind === 'person'
-      ? await duplicatePerson(env, env.WORKING, slug, actorOf(guard), body.slug)
+    // A kind with working copies is duplicated as a stub and a working copy (#542, #611); the others into the graph.
+    const res = Object.hasOwn(KINDS, kind)
+      ? await duplicateStub(env, env.WORKING, kind as WorkingKind, slug, actorOf(guard), body.slug)
       : await duplicateEntity(env, kind, slug, { actor: actorOf(guard), via: 'editor' }, body.slug)
     if (!res.ok) return json({ error: res.error }, res.status)
     waitUntil(invalidateSitemap(env))   // like the create endpoints: the list of pages is rebuilt per audience (#374)

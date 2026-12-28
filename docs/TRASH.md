@@ -14,6 +14,12 @@ An admin deletes an entity from its edit header (*Slett*). The entity is not los
 - **What is deleted** is what the bundle apply's `delete-entity` removes (`functions/_lib/entity-owned.ts`, #187): the node, its
   `Description` and `Name` nodes, the relation notes whose only subject it is, plus its `SlugAlias` nodes and the
   `CrewAssignment`s that touch it. The snapshot holds exactly that set.
+- **Unpublished edits** (#611). A page with saved edits in its working copy takes them along: the snapshot holds the copy, the
+  copy is removed with the page, and a restore writes it back. The dialog says so. While the page is deleted its copy is held as
+  a publish holds it, also when there is none, so a delete is refused during a publish and no save goes through during a delete.
+- **A never-published page** of a kind with working copies (person, unit, location, station, event) is a stub plus a working copy
+  (#542, #611). Deleting it removes both, and the links to it that wait in other copies, and writes no trash entry: it cannot
+  be restored. One that has photos, or links other pages have written to it, goes to the trash like any other page.
 - **A tombstone** is written (`docs/SCHEMA.md`, *Tombstone*): the slug stays claimed, and the syncs skip its Sanity id.
 
 ## The snapshot
@@ -60,5 +66,3 @@ a tick box *Slett bildene også* (off every time, and not shown for an entity wi
 
 - A delete does not rewrite links to the entity in other pages' descriptions; they go dead like any link to a page that is gone, and
   the link checker (#95) reports them. A restore needs no rewrite for the same reason.
-- When saves become working copies in R2 (#521), an entity that was never published is a stub plus a working copy; deleting it
-  removes both and needs no trash entry.

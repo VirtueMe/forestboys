@@ -68,6 +68,7 @@ export const RELATION_GROUPS = {
   eventToLocation:    { kind: 'event', on: 'Operation', list: 'toLocation', type: 'TO', labels: ['Location'], ...BARE },
   eventFromStation:   { kind: 'event', on: 'Operation', list: 'fromStation', type: 'FROM_STATION', labels: ['Station'], ...BARE },
   eventToStation:     { kind: 'event', on: 'Operation', list: 'toStation', type: 'TO_STATION', labels: ['Station'], ...BARE },
+  incidentOrganizations: { kind: 'event', on: 'Incident', list: 'organizations', type: 'ORCHESTRATED_BY', labels: ['Organization'], ...BARE },
   incidentPeople:     { kind: 'event', on: 'Incident', list: 'people', inbound: true, ordered: true, type: 'INVOLVED_IN', labels: ['Person'], fields: [], created: ADMIN_EDGE, changed: {} },
   incidentSubs:       { kind: 'event', on: 'Incident', list: 'subIncidents', labels: ['Incident'], ...CONTAINS },
   incidentOperation:  { kind: 'event', on: 'Incident', list: 'inOperation', inbound: true, labels: ['Operation'], ...CONTAINS },

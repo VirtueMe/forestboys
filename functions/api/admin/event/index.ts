@@ -3,24 +3,23 @@
  *
  * Body: { kind: 'incident' | 'operation', slug, name, date?, forPerson?, forOrg? }
  *
- * When `forPerson` is a Person slug, also creates the appropriate edge in
- * the same transaction (INVOLVED_IN for incident, PARTICIPATED_IN for
- * operation), so the PersonDetail caller lands back with the relation
- * already wired.
- *
- * When `forOrg` is an Organization slug, creates an ORCHESTRATED_BY edge
- * from the new event to the org (Operasjoner / Hendelser sections on
- * OrganizationDetail use this).
+ * The event is a stub and a working copy (#611); nothing but the bare page is written to the graph. The first link, when
+ * the editor came from a person or an organization, waits in a working copy too: in the person's, so it shows on that page,
+ * and for an organization, which has none, in the event's.
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, createEntity } from '~/_lib/entity-facade.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { actorOf } from '~/_lib/entity-facade.ts'
+import { addLink, createStub, deleteStub } from '~/_lib/entity-stub.ts'
+import { findEntity, selfRef } from '~/_lib/entity-working.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string
+  WORKING:        R2Bucket
 }
 
 interface Body {
@@ -68,26 +67,27 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     if (collision?.exists) return json({ error: `Slug already in use: ${slug}` }, 409)
     if (await aliasTaken(env, label, slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
-    const made = await createEntity(env, {
-      label, slug, actor: actorOf(guard), via: 'editor', summary: [...(forPerson ? [`edge:${personEdge}`] : []), ...(forOrg ? ['edge:ORCHESTRATED_BY'] : [])],
-      props: { state: 'draft', [nameProp]: name.trim(), date: date ?? null },
-      // The first links, when the editor came from a person or an organization.
-      extra: [{
-        statement: `
-          MATCH (n:${label} {slug: $slug})
-          OPTIONAL MATCH (p:Person {slug: $forPerson})
-          FOREACH (_ IN CASE WHEN p IS NOT NULL THEN [1] ELSE [] END |
-            CREATE (p)-[:${personEdge}]->(n)
-          )
-          WITH n
-          OPTIONAL MATCH (o:Organization {slug: $forOrg})
-          FOREACH (_ IN CASE WHEN o IS NOT NULL THEN [1] ELSE [] END |
-            CREATE (n)-[:ORCHESTRATED_BY]->(o)
-          )`,
-        parameters: { slug, forPerson: forPerson ?? null, forOrg: forOrg ?? null },
-      }],
+    const person = forPerson ? await findEntity(env, 'person', forPerson) : null
+    if (forPerson && !person) return json({ error: `Finnes ikke: person ${forPerson}` }, 404)
+    const [org] = forOrg
+      ? await runCypher<{ id: string }>(env, `MATCH (o:Organization {slug: $forOrg}) RETURN o.id AS id`, { forOrg }, 'Read')
+      : []
+    if (forOrg && !org?.id) return json({ error: `Finnes ikke: organization ${forOrg}` }, 404)
+
+    const actor = actorOf(guard)
+    const made = await createStub(env, env.WORKING, {
+      kind: 'event', label, slug, actor, props: { [nameProp]: name.trim(), date: date ?? null },
     })
     if (!made) return json({ error: `Slug already in use: ${slug}` }, 409)
+
+    // An event without the link it was made for is not what was asked for.
+    try {
+      if (org) await addLink(env.WORKING, made.entity, actor, { type: 'ORCHESTRATED_BY', from: selfRef(made.entity), to: `Organization:${org.id}`, props: {} })
+      if (person) await addLink(env.WORKING, person, actor, { type: personEdge, from: selfRef(person), to: selfRef(made.entity), props: { state: 'verified', sourceRef: 'admin-edit' } })
+    } catch (e) {
+      await deleteStub(env, env.WORKING, made.entity, actor)
+      throw e
+    }
 
     waitUntil(invalidateSitemap(env))
 

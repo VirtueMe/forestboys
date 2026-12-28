@@ -8,6 +8,8 @@
  * The listing reads the object's custom metadata (`TrashSummary`), never a body.
  */
 
+import type { WorkingCopy } from './workingCopy.ts'
+
 export const TRASH_PREFIX = 'deleted/'
 
 /** A compact UTC stamp that sorts and is safe in a URL: `20261220T181500Z`. */
@@ -56,6 +58,8 @@ export interface TrashSnapshot {
   /** The entity first, then everything it owned. */
   nodes:     SnapshotNode[]
   rels:      SnapshotRel[]
+  /** Edits that were saved and not published when the page was deleted (#611): a restore brings them back. */
+  working?:  WorkingCopy
 }
 
 /** What a listing of the trash knows about an entity (the object's custom metadata): enough for a row. */
