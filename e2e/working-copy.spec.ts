@@ -397,3 +397,62 @@ test.describe('an incident with a working copy', () => {
     await expect(page.getByTestId('change-mark')).toHaveCount(1)
   })
 })
+
+// And a transport's and a piece of equipment's (#626): a field, and the list each has of its own.
+for (const c of [
+  { kind: 'transport', header: 'x-working-transport', field: '#edit-transport-unit', prop: 'unit', label: 'Enhet', list: 'crew', type: 'CREW_OF', target: 'kari', name: 'Kari Mannskap' },
+  { kind: 'equipment', header: 'x-working-equipmenttype', field: '#edit-equipment-period', prop: 'period', label: 'Periode', list: 'paired', type: 'PAIRED_WITH', target: 'eureka', name: 'Eureka Prøve' },
+] as const) {
+  test.describe(`the ${c.kind} page with a working copy`, () => {
+    const target = PAGES.find(p => p.kind === c.kind)!
+    const api = `/api/admin/${c.kind}/${target.slug}`
+
+    test('a save and a publish carry the version, and the changes are marked', async ({ page }) => {
+      const calls: [string, string, string | null, string | null][] = []
+      let value: string | null = null
+      await replayPage(page, target, { as: 'admin' })
+      await page.route(new RegExp(`${api}(/working|/publish)?$`), async route => {
+        const request = route.request()
+        const path = new URL(request.url()).pathname
+        const method = request.method()
+        if (method === 'GET' && path === `${api}/working`) {
+          const pending = value !== null
+          return route.fulfill({ json: {
+            etag: pending ? 'e2' : null, pending, editors: pending ? [EDITOR] : [], stamps: {}, sections: null, notes: [], knownRank: null,
+            props: pending ? { [c.prop]: { from: null, to: value } } : {},
+            links: pending ? [{ list: c.list, action: 'add', targetSlug: c.target, targetName: c.name, edgeId: null, fields: {} }] : [],
+            changes: pending ? [
+              { key: `prop:${c.prop}`, at: 'field', target: c.prop, action: 'change', label: c.label, published: null, by: EDITOR },
+              { key: `edge:${c.type}:k`, at: c.list, target: c.target, action: 'add', label: c.name, published: null, by: EDITOR },
+            ] : [],
+          } })
+        }
+        if (method === 'GET') return route.fallback()
+        calls.push([method, path, request.headers()['x-working-etag'] ?? null, request.headers()[c.header] ?? null])
+        if (method === 'PATCH') {
+          value = (request.postDataJSON() as Record<string, string>)[c.prop]
+          return route.fulfill({ json: { ok: true, etag: 'e2', [c.prop]: value } })
+        }
+        value = null
+        return route.fulfill({ json: { ok: true, etag: 'e3', slug: target.slug } })
+      })
+      await page.goto(target.path)
+      await page.getByRole('button', { name: 'Rediger', exact: true }).click()
+
+      await page.locator(c.field).fill('prøveverdi')
+      await saveAll(page).click()
+      await expect(bar(page)).toContainText('Kari Redaktør')
+
+      // On reload the saved field and link are laid over the published page, each marked.
+      await page.reload()
+      await page.getByRole('button', { name: 'Rediger', exact: true }).click()
+      await expect(page.locator(c.field)).toHaveValue('prøveverdi')
+      await expect(page.getByText(c.name).first()).toBeVisible()
+      await expect(page.getByTestId('change-mark')).toHaveCount(2)
+
+      await bar(page).getByTestId('publish-changes-btn').click()
+      await expect(bar(page)).toHaveCount(0)
+      expect(calls).toEqual([['PATCH', api, null, target.slug], ['POST', `${api}/publish`, 'e2', target.slug]])
+    })
+  })
+}
