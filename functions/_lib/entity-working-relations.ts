@@ -25,6 +25,8 @@ interface Group {
   list?:   RelationList
   /** The link leads to the page, not from it: a unit's members. */
   inbound?: boolean
+  /** The link has no direction: it is read from both ends. */
+  symmetric?: boolean
   /** The editor sets the order of the list, kept as `order` on the link. */
   ordered?: boolean
   type:    string
@@ -61,6 +63,8 @@ export const RELATION_GROUPS = {
   stationStays:  { kind: 'station',  list: 'stays', inbound: true, type: 'STATIONED_AT', labels: ['Person'], keyed: true, fields: ['role', 'startDate', 'endDate', 'sourceRefs'], created: VERIFIED, changed: VERIFIED },
   // A person can serve twice: each stint is a link of its own.
   crew:        { kind: 'transport', inbound: true, type: 'CREW_OF', labels: ['Person'], keyed: true, fields: ['role', 'startDate', 'endDate'], created: ADMIN_EDGE, changed: VERIFIED },
+  // A pairing waits in the copy of the page it was made on, as every link, and shows on the other once published.
+  equipmentPaired: { kind: 'equipment', list: 'paired', symmetric: true, type: 'PAIRED_WITH', labels: ['EquipmentType'], ...BARE },
   eventPeople:        { kind: 'event', on: 'Operation', list: 'people', inbound: true, ordered: true, type: 'PARTICIPATED_IN', labels: ['Person'], fields: [], created: ADMIN_EDGE, changed: {} },
   eventUnits:         { kind: 'event', on: 'Operation', list: 'units', inbound: true, type: 'PARTICIPATED_IN', labels: ['Unit'], ...BARE },
   eventOrganizations: { kind: 'event', on: 'Operation', list: 'organizations', type: 'ORCHESTRATED_BY', labels: ['Organization'], ...BARE },
@@ -101,7 +105,7 @@ const plain = (field: string, v: unknown) =>
 /** The list in the graph; an ordered one in the order the page shows it (functions/_queries/relation.ts). */
 export async function liveLinks(env: Neo4jEnv, entity: Entity, name: GroupName): Promise<LiveLink[]> {
   const group: Group = RELATION_GROUPS[name]
-  const [a, b] = group.inbound ? ['<-', '-'] : ['-', '->']
+  const [a, b] = group.symmetric ? ['-', '-'] : group.inbound ? ['<-', '-'] : ['-', '->']
   return runCypher<LiveLink>(env, `
     MATCH (:${entity.label} {slug: $slug})${a}[r:\`${group.type}\`]${b}(t:${group.labels.join('|')})
     ${group.where || group.edgeWhere ? `WHERE ${[group.where, group.edgeWhere].filter(Boolean).join(' AND ')}` : ''}

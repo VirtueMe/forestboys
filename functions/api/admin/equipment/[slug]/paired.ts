@@ -1,21 +1,22 @@
 /**
- * PATCH /api/admin/equipment/:slug/paired — replace the EquipmentType's
- * PAIRED_WITH set.
+ * PATCH /api/admin/equipment/:slug/paired — save the EquipmentType's PAIRED_WITH set to its working copy (#626, header
+ * `X-Working-Etag`).
  *
  * Body: { paired: [{ equipmentSlug: string }, ...] }
+ * Returns: { ok, etag, ids }
  *
- * PAIRED_WITH is symmetric (Eureka ↔ Rebecca): pieces that only work
- * together. It's stored as a single directed edge per pair and read in
- * both directions, so this drops every PAIRED_WITH touching the node —
- * whichever way it points — and recreates one outgoing edge per entry.
- * Unknown slugs and self-pairing are skipped.
+ * PAIRED_WITH is symmetric (Eureka ↔ Rebecca): pieces that only work together. It is stored as a single directed edge per
+ * pair and read, compared and removed in both directions. Unknown slugs and self-pairing are skipped.
  */
 
+import type { R2Bucket } from '@cloudflare/workers-types'
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
+import { saveRelations } from '~/_lib/entity-working-relations.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 
-interface Env extends Neo4jEnv { SESSION_SECRET: string }
+interface Env extends Neo4jEnv { SESSION_SECRET: string; WORKING: R2Bucket }
 
 interface Body { paired?: Array<{ equipmentSlug?: unknown }> }
 
@@ -23,34 +24,19 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   const guard = await requireAdmin(request, env)
   if (guard instanceof Response) return guard
 
-  const slug = String(params.slug)
   const body = await request.json<Body>().catch(() => null)
   if (!body || !Array.isArray(body.paired)) return json({ error: 'paired must be an array' }, 400)
 
   const targets: string[] = []
   for (const p of body.paired) {
     if (typeof p.equipmentSlug !== 'string' || !p.equipmentSlug) return json({ error: 'Bad equipmentSlug' }, 400)
-    if (p.equipmentSlug !== slug && !targets.includes(p.equipmentSlug)) targets.push(p.equipmentSlug)
+    targets.push(p.equipmentSlug)
   }
 
-  try {
-    const res = await updateEntity(env, {
-      labels: ['EquipmentType'], slug, actor: actorOf(guard), via: 'editor', summary: ['edge:PAIRED_WITH'],
-      extra: [
-        { statement: `MATCH (e:EquipmentType {slug: $slug})-[r:PAIRED_WITH]-(:EquipmentType) DELETE r`, parameters: { slug } },
-        ...(targets.length ? [{ statement: `
-        MATCH (e:EquipmentType {slug: $slug})
-        UNWIND $targets AS t
-        MATCH (other:EquipmentType {slug: t})
-        CREATE (e)-[:PAIRED_WITH]->(other)`, parameters: { slug, targets } }] : []),
-      ],
-    })
-    if (res === 'missing') return json({ error: 'EquipmentType not found' }, 404)
-
-    return json({ ok: true, count: targets.length })
-  } catch (e) {
-    return json({ error: (e as Error).message }, 502)
-  }
+  return onEntity(env, 'equipment', String(params.slug), equipment => saveRelations(
+    env, env.WORKING, equipment, seenEtag(request), actorOf(guard), 'equipmentPaired',
+    targets.map(slug => ({ label: 'EquipmentType', slug })),
+  ))
 }
 
 function json(data: unknown, status = 200): Response {

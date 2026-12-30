@@ -86,6 +86,9 @@ export function noteOwner(op: SetNoteOp, kind: string, slug: string): string {
  */
 export const edgeKey = (type: string, r = 'r'): string => type === 'CREW_OF' ? `coalesce(${r}.id, elementId(${r}))` : `${r}.id`
 
+/** The end of a relationship pattern: a pairing has no direction, and is stored as whichever end it was made from. */
+export const arrowOf = (type: string): '->' | '-' => type === 'PAIRED_WITH' ? '-' : '->'
+
 /** The link with this id, made or moved to these ends. A moved link keeps what it carried. */
 export function keyedEdgeStatement(a: string, b: string, type: string, parameters: Record<string, unknown>): CypherStatement {
   return {

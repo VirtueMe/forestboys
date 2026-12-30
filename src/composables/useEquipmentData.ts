@@ -14,6 +14,7 @@ import { ref } from 'vue'
 import { EQUIPMENT_TYPE_LABEL } from '@/utils/equipmentType.ts'
 import { readQuery } from './useNeo4j.ts'
 import { usePageWorking } from './usePageWorking.ts'
+import { layRelations } from '@/utils/layRelations.ts'
 import type { WorkingView } from './useWorkingCopy.ts'
 import { core, partsOf, PART } from '@/utils/settled.ts'
 import { EquipmentPairedStrategy } from '@/components/relation/strategies.ts'
@@ -97,6 +98,7 @@ export function useEquipmentData(options: { working?: boolean } = {}) {
       .map(([field, prop]) => [field, view.props[prop].to ?? (field === 'canonicalName' ? '' : null)]))
     equipment.value = { ...equipment.value, ...saved }
     if (view.sections) savedSections.value = view.sections
+    paired.value = { ...paired.value, entries: layRelations(paired.value.entries, 'paired', view.links ?? [], []) }
   }
   const { working, begin, reset } = usePageWorking('equipment', lay, () => !!equipment.value, options.working !== false)
 
