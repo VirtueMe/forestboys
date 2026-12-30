@@ -37,6 +37,8 @@ interface Group {
   edgeWhere?: string
   /** Several links to one target, told apart by their own id. */
   keyed?:  boolean
+  /** A link whose far end is changed is a new one: it takes nothing of the old one with it. */
+  freshOnMove?: boolean
   fields:  string[]
   /** What a link that is new, or changed, is marked with. */
   created: Record<string, unknown>
@@ -62,7 +64,7 @@ export const RELATION_GROUPS = {
   locationStays: { kind: 'location', list: 'stays', inbound: true, type: 'STATIONED_AT', labels: ['Person'], keyed: true, fields: ['role', 'startDate', 'endDate', 'sourceRefs'], created: VERIFIED, changed: VERIFIED },
   stationStays:  { kind: 'station',  list: 'stays', inbound: true, type: 'STATIONED_AT', labels: ['Person'], keyed: true, fields: ['role', 'startDate', 'endDate', 'sourceRefs'], created: VERIFIED, changed: VERIFIED },
   // A person can serve twice: each stint is a link of its own.
-  crew:        { kind: 'transport', inbound: true, type: 'CREW_OF', labels: ['Person'], keyed: true, fields: ['role', 'startDate', 'endDate'], created: ADMIN_EDGE, changed: VERIFIED },
+  crew:        { kind: 'transport', inbound: true, type: 'CREW_OF', labels: ['Person'], keyed: true, freshOnMove: true, fields: ['role', 'startDate', 'endDate'], created: ADMIN_EDGE, changed: VERIFIED },
   // A pairing waits in the copy of the page it was made on, as every link, and shows on the other once published.
   equipmentPaired: { kind: 'equipment', list: 'paired', symmetric: true, type: 'PAIRED_WITH', labels: ['EquipmentType'], ...BARE },
   eventPeople:        { kind: 'event', on: 'Operation', list: 'people', inbound: true, ordered: true, type: 'PARTICIPATED_IN', labels: ['Person'], fields: [], created: ADMIN_EDGE, changed: {} },
@@ -226,8 +228,10 @@ export async function saveRelations(
     const held = new Map(copy.ops.flatMap(o => inGroup(name, o, self) ? [[opKey(o as EdgeOp, self), o as EdgeOp] as const] : []))
     // An id the page has not been given by us is not taken over: it could be another person's link.
     const mine = new Set([...live.map(l => l.edgeId), ...[...held.values()].map(o => o.edgeId)])
+    const movedAway = new Set(!group.freshOnMove ? [] : live.flatMap(l =>
+      sent.some(s => s.edgeId === l.edgeId && s.slug !== l.slug) ? [l.edgeId] : []))
     const links = sent.filter(l => known.has(`${l.label}:${l.slug}`) && !(l.label === entity.label && l.slug === entity.slug)).map(l => group.keyed
-      ? { ...l, edgeId: l.edgeId && mine.has(l.edgeId) ? l.edgeId : crypto.randomUUID() }
+      ? { ...l, edgeId: l.edgeId && mine.has(l.edgeId) && !movedAway.has(l.edgeId) ? l.edgeId : crypto.randomUUID() }
       : { ...l, edgeId: undefined })
     ids = links.flatMap(l => l.edgeId ? [l.edgeId] : [])
 

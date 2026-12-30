@@ -88,8 +88,9 @@ export function crewShapeError(crew: EventCrewInput[]): string | null {
   return null
 }
 
-export async function checkRoles(env: Neo4jEnv, transportSlug: string, crew: EventCrewInput[]): Promise<string | null> {
+/** `saved`: the transport's kind where one waits in its working copy (#626). */
+export async function checkRoles(env: Neo4jEnv, transportSlug: string, crew: EventCrewInput[], saved?: unknown): Promise<string | null> {
   const bad = await findInvalidRole(env, 'crew', crew.map(c => c.role))
   if (bad) return `Ukjent rolle for mannskap: ${bad}`
-  return await findMisfitRole(env, transportSlug, crew.map(c => c.role))
+  return await findMisfitRole(env, transportSlug, crew.map(c => c.role), saved)
 }
