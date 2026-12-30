@@ -2,6 +2,7 @@
   <section class="edit-section">
     <h2 class="edit-section-heading">{{ createMode ? 'Nytt fremkomstmiddel' : 'Fremkomstmiddel' }}</h2>
 
+    <ChangeMarks at="field" target="canonicalName" />
     <div class="edit-row">
       <label class="edit-label" for="edit-transport-name">Navn</label>
       <input id="edit-transport-name" v-model="draft.name" class="edit-input" type="text" />
@@ -33,10 +34,12 @@
       </div>
     </div>
 
+    <ChangeMarks at="field" target="type" />
     <div class="edit-row">
       <label class="edit-label" for="edit-transport-type">Type</label>
       <input id="edit-transport-type" v-model="draft.type" class="edit-input" type="text" placeholder="f.eks. Bomber, MTB, fartøy" />
     </div>
+    <ChangeMarks at="field" target="kind" />
     <div class="edit-row">
       <label class="edit-label" for="edit-transport-kind">Kategori</label>
       <div class="kind-stack">
@@ -47,14 +50,17 @@
         <span class="kind-hint">Mannskapsroller sjekkes mot dette: «pilot» passer ikke på et fartøy.</span>
       </div>
     </div>
+    <ChangeMarks at="field" target="unit" />
     <div class="edit-row">
       <label class="edit-label" for="edit-transport-unit">Enhet</label>
       <input id="edit-transport-unit" v-model="draft.unit" class="edit-input" type="text" placeholder="f.eks. RAF 196, Shetlands-gjengen" />
     </div>
+    <ChangeMarks at="field" target="regser" />
     <div class="edit-row">
       <label class="edit-label" for="edit-transport-regser">Registrering</label>
       <input id="edit-transport-regser" v-model="draft.regser" class="edit-input edit-input-mono" type="text" placeholder="f.eks. LJ935 QS-P" />
     </div>
+    <ChangeMarks at="field" target="reserve" />
     <div class="edit-row">
       <label class="edit-label" for="edit-transport-reserve">Reserve</label>
       <input id="edit-transport-reserve" v-model="draft.reserve" class="edit-input" type="text" />
@@ -78,6 +84,7 @@
  * field set: name, type, kind (aircraft or vessel), unit, regser (registration/serial), reserve.
  */
 import { ref, computed, watch } from 'vue'
+import ChangeMarks from '@/components/ChangeMarks.vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import { useSaveSection, throwingSave } from '@/composables/useSaveRegistry.ts'
 import { readQuery } from '@/composables/useNeo4j.ts'
@@ -101,11 +108,12 @@ const props = defineProps<{
   slug:        string
   saved:       TransportNode
   createMode?: boolean
+  send?:       typeof authFetch
 }>()
 
 const emit = defineEmits<{
   saved:   [out: Partial<TransportNode>]
-  created: [slug: string]
+  created: [slug: string, etag: string | null]
 }>()
 
 const empty: TransportDraft = {
@@ -216,13 +224,13 @@ async function save() {
           kind:          f.kind || null,
         }),
       })
-      const out = await res.json().catch(() => ({})) as { slug?: string; error?: string }
+      const out = await res.json().catch(() => ({})) as { slug?: string; etag?: string; error?: string }
       if (!res.ok) {
         error.value = out.error ?? `HTTP ${res.status}`
         if (res.status === 409) slugEditable.value = true
         return
       }
-      emit('created', out.slug ?? f.slug.trim())
+      emit('created', out.slug ?? f.slug.trim(), out.etag ?? null)
       return
     }
 
@@ -236,7 +244,7 @@ async function save() {
     if (f.reserve !== b.reserve) body.reserve = f.reserve.trim() || null
     if (!Object.keys(body).length) { saving.value = false; return }
 
-    const res = await authFetch(`/api/admin/transport/${encodeURIComponent(props.slug)}`, {
+    const res = await (props.send ?? authFetch)(`/api/admin/transport/${encodeURIComponent(props.slug)}`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify(body),

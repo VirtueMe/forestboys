@@ -11,6 +11,7 @@ import { readNote } from './working-ops.ts'
 import { readNames } from './names.ts'
 import { listWorkingCopies } from './working-copies.ts'
 import { STATION_CATEGORY_LABEL, isStationCategory } from '../../src/utils/stationCategory.ts'
+import { EQUIPMENT_TYPE_LABEL } from '../../src/utils/equipmentType.ts'
 import { RELATION_GROUPS, inGroup, liveLinks, type GroupName } from './entity-working-relations.ts'
 import { crewText, crewView } from './working-crew.ts'
 import type { BundleOp, NoteName } from './bundle-validate.ts'
@@ -89,9 +90,9 @@ async function withSources(env: Neo4jEnv, sections: Sourced[]) {
 const FIELD_LABELS: Record<string, string> = {
   canonicalName: 'Navn', slug: 'Adresse', secretName: 'Dekknavn', birthYear: 'Fødselsår', home: 'Hjemsted', type: 'Type',
   lat: 'Breddegrad', lng: 'Lengdegrad', category: 'Kategori', sourceRefs: 'Kilder', activeFrom: 'Aktiv fra', activeTo: 'Aktiv til',
-  formalName: 'Formelt navn', codeName: 'Navn', title: 'Navn', date: 'Dato', color: 'Farge', country: 'Land', foundedDate: 'Etablert', dissolvedDate: 'Oppløst',
+  formalName: 'Formelt navn', codeName: 'Navn', title: 'Navn', date: 'Dato', color: 'Farge', country: 'Land', kind: 'Kategori', unit: 'Enhet', regser: 'Registrering', reserve: 'Reserve', subtype: 'Undertype', period: 'Periode', foundedDate: 'Etablert', dissolvedDate: 'Oppløst',
 }
-const VALUE_LABELS: Record<string, string> = { civilian: 'Sivil', soldier: 'Soldat', true: 'ja', false: 'nei' }
+const VALUE_LABELS: Record<string, string> = { civilian: 'Sivil', soldier: 'Soldat', aircraft: 'Fly', vessel: 'Fartøy', true: 'ja', false: 'nei' }
 
 const asText = (v: unknown): string | null => {
   if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) return null
@@ -226,6 +227,7 @@ export async function copyView(env: Neo4jEnv, bucket: R2Bucket, entity: Entity) 
   for (const [field, c] of Object.entries(props)) {
     // A station's category and sources are stored as keys and ids: the editor knows them by their names.
     const published = field === 'category' && isStationCategory(c.from) ? STATION_CATEGORY_LABEL[c.from]
+      : field === 'type' && entity.kind === 'equipment' && typeof c.from === 'string' ? EQUIPMENT_TYPE_LABEL[c.from] ?? c.from
       : field === 'sourceRefs' ? await sourceNames(env, c.from) : asText(c.from)
     const label = entity.kind === 'station' && field === 'type' ? 'Funksjon' : FIELD_LABELS[field] ?? field
     changes.push({ key: `prop:${field}`, by: by(copy, `prop:${field}`), at: 'field', target: field, action: 'change', label, published })

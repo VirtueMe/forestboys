@@ -4,7 +4,8 @@
  * country / period. Returns { ok, slug } so the client can navigate to
  * /equipment/:slug.
  *
- * PATCH /api/admin/equipment/:slug — update scalar fields on an existing
+ * PATCH /api/admin/equipment/:slug — save scalar fields to the working copy
+ * (#626, header `X-Working-Etag`) of an existing
  * EquipmentType. Body fields are all optional; only included fields are
  * written. Mirror of the Location / Station endpoints.
  *
@@ -13,12 +14,16 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, createEntity, updateEntity } from '~/_lib/entity-facade.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
+import { createStub } from '~/_lib/entity-stub.ts'
+import { saveProps } from '~/_lib/entity-working.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 
-interface Env extends Neo4jEnv, SitemapBinding { SESSION_SECRET: string }
+interface Env extends Neo4jEnv, SitemapBinding { SESSION_SECRET: string; WORKING: R2Bucket }
 
 // Controlled vocabulary from the graph schema; `null` clears the type.
 const TYPES = new Set(['radio', 'weapon', 'explosive', 'navigation', 'survival', 'vehicle-accessory', 'medical'])
@@ -79,10 +84,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   try {
     if (await aliasTaken(env, 'EquipmentType', slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
-    const made = await createEntity(env, { label: 'EquipmentType', slug, props: { state: 'draft', ...fields }, actor: actorOf(guard), via: 'editor' })
+    const made = await createStub(env, env.WORKING, { kind: 'equipment', slug, props: { ...fields }, actor: actorOf(guard) })
     if (!made) return json({ error: `Slug finnes allerede for utstyr: ${slug}` }, 409)
     waitUntil(invalidateSitemap(env))
-    return json({ ok: true, slug })
+    return json({ ok: true, slug, etag: made.etag })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
   }
@@ -100,24 +105,18 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   if ('error' in fields) return json({ error: fields.error }, 400)
   if (!Object.keys(fields).length) return json({ ok: true, unchanged: true })
 
-  try {
-    const res = await updateEntity(env, { labels: ['EquipmentType'], slug, props: { ...fields }, actor: actorOf(guard), via: 'editor' })
-    if (res === 'missing') return json({ error: 'EquipmentType not found' }, 404)
-
-    const [updated] = await runCypher<{
-      canonicalName: string | null; type: string | null; subtype: string | null;
-      country: string | null; period: string | null;
-    }>(env, `
-      MATCH (e:EquipmentType {slug: $slug})
-      RETURN e.canonicalName AS canonicalName, e.type AS type, e.subtype AS subtype,
-             e.country AS country, e.period AS period
-    `, { slug, props: fields })
-
-    if (!updated) return json({ error: 'EquipmentType not found' }, 404)
-    return json({ ok: true, ...updated })
-  } catch (e) {
-    return json({ error: (e as Error).message }, 502)
-  }
+  return onEntity(env, 'equipment', slug, async (equipment) => {
+    const out = await saveProps(env.WORKING, equipment, seenEtag(request), actorOf(guard), { ...fields })
+    if ('error' in out) return out
+    const set = out.copy.ops.find(o => o.op === 'set-props')
+    const saved = set?.op === 'set-props' ? set.props : {}
+    const value = (prop: string) => prop in saved ? saved[prop].to : equipment.props[prop] ?? null
+    return {
+      etag: out.etag,
+      canonicalName: value('canonicalName'), type: value('type'), subtype: value('subtype'),
+      country: value('country'), period: value('period'),
+    }
+  })
 }
 
 function json(data: unknown, status = 200): Response {

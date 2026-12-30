@@ -30,7 +30,7 @@ import {
  * The kinds that have working copies. `claims`: fields whose published change is marked as the editor's own, as a direct
  * save marked it.
  */
-export const KINDS: Record<WorkingKind, { label: 'Person' | 'Unit' | 'Location' | 'Station' | 'Operation'; name: 'canonicalName' | 'codeName'; claims: string[] }> = {
+export const KINDS: Record<WorkingKind, { label: 'Person' | 'Unit' | 'Location' | 'Station' | 'Operation' | 'Transport' | 'EquipmentType'; name: 'canonicalName' | 'codeName'; claims: string[] }> = {
   person:   { label: 'Person', name: 'canonicalName', claims: ['canonicalName', 'secretName', 'birthYear', 'home', 'type'] },
   unit:     { label: 'Unit', name: 'canonicalName', claims: [] },
   location: { label: 'Location', name: 'canonicalName', claims: [] },
@@ -38,6 +38,8 @@ export const KINDS: Record<WorkingKind, { label: 'Person' | 'Unit' | 'Location' 
   // Operations and incidents: `label` and `name` are an operation's, and name the page header. A node's own are on its
   // `Entity`.
   event:    { label: 'Operation', name: 'codeName', claims: [] },
+  transport: { label: 'Transport', name: 'canonicalName', claims: [] },
+  equipment: { label: 'EquipmentType', name: 'canonicalName', claims: [] },
 }
 
 type Scalar = string | number | boolean | null

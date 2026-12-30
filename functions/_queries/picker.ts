@@ -4,7 +4,7 @@
  * `$drafts`), which is why none of them filters. A visitor's browser does not ask for them (`forEditors`).
  */
 
-import { UNIT_NAMES, defineQueries, type QueryDef, EVENT_NAMES } from './define.ts'
+import { UNIT_NAMES, defineQueries, type QueryDef, EVENT_NAMES, TRANSPORT_NAMES, EQUIPMENT_NAMES } from './define.ts'
 
 function picker(cypher: string, more: Pick<QueryDef, 'workingNames'> = {}): QueryDef {
   return { access: 'editor', params: {}, cypher, ...more }
@@ -67,11 +67,11 @@ export const pickerQueries = defineQueries('picker', {
   transport: picker(`
       MATCH (t:Transport)
       RETURN t.slug AS slug, coalesce(t.canonicalName, t.name) AS name
-      ORDER BY name`),
+      ORDER BY name`, { workingNames: { ...TRANSPORT_NAMES, sort: true } }),
   equipment: picker(`
       MATCH (e:EquipmentType) WHERE e.slug IS NOT NULL
       RETURN e.slug AS slug, trim(e.canonicalName) AS name
-      ORDER BY name`),
+      ORDER BY name`, { workingNames: { ...EQUIPMENT_NAMES, sort: true } }),
   // The «@» of the text editor: people whose name contains what was typed (the editor sends at least two letters).
   personSearch: { access: 'editor', params: { q: 'string' }, workingNames: { slug: 'slug', name: 'name', search: { param: 'q', limit: 12 } }, cypher: `
       MATCH (p:Person)

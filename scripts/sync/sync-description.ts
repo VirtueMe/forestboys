@@ -20,12 +20,15 @@ import {
   GRAPH_QUERY, KINDS, REMOVE_QUERY, STAMP_QUERY, UPSERT_QUERY, classifyDescription, descriptionId, fetchSanityDescriptions,
   importedBlocks, stampsFor, type DescriptionKind, type DescriptionVerdict, type GraphDescription,
 } from '../lib/description-sync.ts'
+import { touchedCopies, type Touched } from '../lib/working-copy-sync.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
 const typeArg = process.argv.find(a => a.startsWith('--type='))?.slice('--type='.length)
 const BATCH = 100
 const OUT = resolve(process.cwd(), 'data', 'sanity-delta')
+/** The kinds with working copies, by where `touchedCopies` takes their ids. An outline has none. */
+const COPIES: Record<string, keyof Omit<Touched, 'removed'>> = { transport: 'transports', station: 'stations', location: 'locations' }
 
 const kinds: DescriptionKind[] = typeArg === 'all' ? Object.values(KINDS) : typeArg && KINDS[typeArg] ? [KINDS[typeArg]] : []
 if (!kinds.length) {
@@ -66,6 +69,10 @@ async function syncKind(kind: DescriptionKind, driver: ReturnType<typeof neo4jDr
     upsert: upsert.map(a => a.id), remove: remove.map(a => a.id), stampOnly: stampOnly.map(s => s.id),
   }, null, 2) + '\n')
 
+  // Unpublished edits to a node whose text this run changes are dropped with the write (#541).
+  const changed = [...upsert, ...remove].map(x => x.id as string)
+  const copies = await touchedCopies(driver, COPIES[kind.key] ? { [COPIES[kind.key]]: changed } : {}, write)
+
   if (!write) return true
   if (!upsert.length && !remove.length && !stampOnly.length) { console.log('  nothing to write'); return true }
 
@@ -103,6 +110,7 @@ async function syncKind(kind: DescriptionKind, driver: ReturnType<typeof neo4jDr
     const newest = docs.map(d => d._updatedAt).reduce((a, b) => (b > a ? b : a), '')
     await ws.run(`MERGE (s:SyncState {source: 'sanity', type: $type}) SET s.importedUpTo = $newest, s.at = datetime()`,
       { type: `${kind.key}-description`, newest })
+    await copies.drop()
     console.log(`  Applied: ${upsert.length} written, ${remove.length} removed, ${stampOnly.length} stamped. SyncState ${kind.key}-description.importedUpTo = ${newest}`)
     return true
   } finally { await ws.close() }

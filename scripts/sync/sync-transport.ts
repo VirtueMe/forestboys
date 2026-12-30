@@ -25,6 +25,7 @@ import {
 } from '../lib/transport-sync.ts'
 import { tombstonedIds } from '../lib/tombstones.ts'
 import { removeDeleted } from '../lib/removed-sync.ts'
+import { touchedCopies } from '../lib/working-copy-sync.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -123,6 +124,12 @@ async function main() {
       removed: deleted.map(g => g.slug),
     }, null, 2) + '\n')
 
+    // Unpublished edits to a transport this run changes are dropped with the write (#541).
+    const copies = await touchedCopies(driver, {
+      transports: [...rows.filter(r => Object.keys(r.props).length), ...galleryRows].map(r => r.id),
+      removed:    [{ label: 'Transport', ids: deleted.map(g => g.sanityId) }],
+    }, write)
+
     if (!write) { console.log('\n(dry run — pass --write to apply)'); return }
     if (errors.length) { console.error('\nRefusing to write: there are errors.'); process.exitCode = 1; return }
     if (!rows.length && !created.length && !galleryRows.length && !deleted.length) { console.log('\nNothing to write.'); return }
@@ -158,6 +165,7 @@ async function main() {
       for (let i = 0; i < galleries.length; i += BATCH) await run(GALLERY_QUERY, galleries.slice(i, i + BATCH), 'gallery', i)
       const newest = docs.map(d => d._updatedAt).reduce((a, b) => (b > a ? b : a), '')
       await ws.run(`MERGE (s:SyncState {source: 'sanity', type: 'transport'}) SET s.importedUpTo = $newest, s.at = datetime()`, { newest })
+      await copies.drop()
       console.log(`Applied: ${rows.length} node(s), ${created.length} created, ${galleries.length} galleries. SyncState transport.importedUpTo = ${newest}`)
     } finally { await ws.close() }
   } finally {

@@ -1,5 +1,6 @@
 <template>
   <DetailPage
+    ref="detail"
     :load="loadTransport"
     :reset="resetTransport"
     :not-found="!transport"
@@ -17,7 +18,8 @@
         <template #state><EntityStateMarker kind="transport" /></template>
       </TransportHeader>
 
-      <AdminViewTabs v-model="mode" kind="transport" :proposal-count="bundlesPanel.openBundles.value.length" />
+      <AdminViewTabs :key="published" v-model="mode" kind="transport" :proposal-count="bundlesPanel.openBundles.value.length" />
+      <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
 
       <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
         <BundleReviewPanel
@@ -40,6 +42,8 @@
         :crew-targets="crewTargets"
         :create-mode="isCreate"
         :pending-description="pendingDescription"
+        :send="working.send"
+        :pending-slug="working.state.newSlug"
         @saved-scalar="onScalarSaved"
         @saved-sections="onSectionsSaved"
         @created="onCreated"
@@ -62,6 +66,8 @@
 
 <script setup lang="ts">
 import EntityStateMarker from '../components/EntityStateMarker.vue'
+import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import { useWorkingPage } from '../composables/useWorkingPage.ts'
 import { computed, ref, useTemplateRef, inject, watch } from 'vue'
 import { useTransportData, type TransportNode } from '../composables/useTransportData.ts'
 import { TransportDataKey } from '../composables/proposalDataInjection.ts'
@@ -102,7 +108,14 @@ const {
   transport, savedSections,
   crew, events, externalRefs, galleryImages,
   loadTransport, resetTransport,
+  working,
 } = inject(TransportDataKey, () => useTransportData(), true)
+
+const detail = useTemplateRef<{ refresh(): Promise<void> }>('detail')
+
+const { isProposalPreview, published, onWorkingDone } = useWorkingPage({
+  working, detail, pathPrefix: '/transport', slug: () => transportSlug.value,
+})
 
 // Person picker for the Mannskap editor — admins only, loaded once.
 const crewTargets = ref<RelationTarget[]>([])

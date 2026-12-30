@@ -2,6 +2,7 @@
   <section class="edit-section">
     <h2 class="edit-section-heading">{{ createMode ? 'Nytt utstyr' : 'Utstyr' }}</h2>
 
+    <ChangeMarks at="field" target="canonicalName" />
     <div class="edit-row">
       <label class="edit-label" for="edit-equipment-name">Navn</label>
       <input id="edit-equipment-name" v-model="draft.name" class="edit-input" type="text" />
@@ -33,6 +34,7 @@
       </div>
     </div>
 
+    <ChangeMarks at="field" target="type" />
     <div class="edit-row">
       <label class="edit-label" for="edit-equipment-type">Type</label>
       <select id="edit-equipment-type" v-model="draft.type" class="edit-input edit-input-short">
@@ -40,14 +42,17 @@
         <option v-for="(label, key) in EQUIPMENT_TYPE_LABEL" :key="key" :value="key">{{ label }}</option>
       </select>
     </div>
+    <ChangeMarks at="field" target="subtype" />
     <div class="edit-row">
       <label class="edit-label" for="edit-equipment-subtype">Undertype</label>
       <input id="edit-equipment-subtype" v-model="draft.subtype" class="edit-input" type="text" placeholder="f.eks. agent-radio, ground-transponder" />
     </div>
+    <ChangeMarks at="field" target="country" />
     <div class="edit-row">
       <label class="edit-label" for="edit-equipment-country">Land</label>
       <input id="edit-equipment-country" v-model="draft.country" class="edit-input edit-input-code" :class="{ 'code-invalid': !countryOk }" type="text" maxlength="2" placeholder="NO" />
     </div>
+    <ChangeMarks at="field" target="period" />
     <div class="edit-row">
       <label class="edit-label" for="edit-equipment-period">Periode</label>
       <input id="edit-equipment-period" v-model="draft.period" class="edit-input edit-input-short" type="text" placeholder="f.eks. 1942–1945" />
@@ -71,6 +76,7 @@
  * vocabulary), subtype (free text), country (two-letter code), period.
  */
 import { ref, computed, watch } from 'vue'
+import ChangeMarks from '@/components/ChangeMarks.vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import { useSaveSection, throwingSave } from '@/composables/useSaveRegistry.ts'
 import { readQuery } from '@/composables/useNeo4j.ts'
@@ -91,11 +97,12 @@ const props = defineProps<{
   slug:        string
   saved:       EquipmentNode
   createMode?: boolean
+  send?:       typeof authFetch
 }>()
 
 const emit = defineEmits<{
   saved:   [out: Partial<EquipmentNode>]
-  created: [slug: string]
+  created: [slug: string, etag: string | null]
 }>()
 
 const empty: EquipmentDraft = { name: '', type: '', subtype: '', country: '', period: '', slug: '' }
@@ -214,13 +221,13 @@ async function save() {
           period:        val(f.period),
         }),
       })
-      const out = await res.json().catch(() => ({})) as { slug?: string; error?: string }
+      const out = await res.json().catch(() => ({})) as { slug?: string; etag?: string; error?: string }
       if (!res.ok) {
         error.value = out.error ?? `HTTP ${res.status}`
         if (res.status === 409) slugEditable.value = true
         return
       }
-      emit('created', out.slug ?? f.slug.trim())
+      emit('created', out.slug ?? f.slug.trim(), out.etag ?? null)
       return
     }
 
@@ -233,7 +240,7 @@ async function save() {
     if (f.period  !== b.period)  body.period  = val(f.period)
     if (!Object.keys(body).length) return
 
-    const res = await authFetch(`/api/admin/equipment/${encodeURIComponent(props.slug)}`, {
+    const res = await (props.send ?? authFetch)(`/api/admin/equipment/${encodeURIComponent(props.slug)}`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify(body),

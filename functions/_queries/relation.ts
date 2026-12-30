@@ -7,7 +7,7 @@
  * The edge, the note edge and the label of each list are written here, never sent by a request: one query per list.
  */
 
-import { CREW_NAMES, PLACE_TARGET_NAMES, TARGET_NAMES, UNIT_TARGET_NAMES, defineQueries, visible, type QueryDef, EVENT_TARGET_NAMES } from './define.ts'
+import { CREW_NAMES, PLACE_TARGET_NAMES, TARGET_NAMES, UNIT_TARGET_NAMES, defineQueries, visible, type QueryDef, EVENT_TARGET_NAMES, TRANSPORT_TARGET_NAMES, EQUIPMENT_TARGET_NAMES } from './define.ts'
 
 const slug = { slug: 'string' } as const
 
@@ -220,12 +220,12 @@ export const relationQueries = defineQueries('relation', {
   incidentAtLocation: place('Incident', 'AT', 'Location'),
   incidentAtStation: place('Incident', 'AT_STATION', 'Station'),
   // The transport an event used, in the order the editor set (#398); the ones without an order follow, by name.
-  eventTransport: entries(`
+  eventTransport: { workingNames: TRANSPORT_TARGET_NAMES, ...entries(`
       MATCH (e:Operation|Incident {slug: $slug})-[r:USED]->(t:Transport)
       WHERE ${visible('e')} AND ${visible('t')}
       WITH t, min(coalesce(r.order, 999)) AS pos
       RETURN t.slug AS targetSlug, coalesce(t.canonicalName, t.name) AS targetName
-      ORDER BY pos, targetName`),
+      ORDER BY pos, targetName`) },
   // Who served on each of those transports during the event (CrewAssignment nodes have no state of their own).
   eventCrew: { workingNames: CREW_NAMES, ...entries(`
       MATCH (p:Person)-[:SERVED_AS]->(a:CrewAssignment)-[:ON_EVENT]->(e {slug: $slug}), (a)-[:ABOARD]->(t:Transport)
@@ -239,11 +239,11 @@ export const relationQueries = defineQueries('relation', {
     '(o:Outline {slug: $slug})-[:MENTIONS]->(t:Person)', 'o',
     't.slug AS targetSlug, t.canonicalName AS targetName', 'targetName') },
   // Symmetric: read in both directions, saved as one outgoing edge per pair.
-  equipmentPaired: entries(`
+  equipmentPaired: { workingNames: { ...EQUIPMENT_TARGET_NAMES, sort: true }, ...entries(`
       MATCH (e:EquipmentType {slug: $slug})-[:PAIRED_WITH]-(t:EquipmentType)
       WHERE ${visible('e')} AND ${visible('t')}
       RETURN DISTINCT t.slug AS targetSlug, trim(t.canonicalName) AS targetName
-      ORDER BY targetName`),
+      ORDER BY targetName`) },
   transportCrew: { workingNames: TARGET_NAMES, ...entries(`
       MATCH (p:Person)-[r:CREW_OF]->(t:Transport {slug: $slug})
       WHERE p.slug IS NOT NULL AND ${visible('p')} AND ${visible('t')}

@@ -5,11 +5,12 @@
       :slug="slug"
       :saved="equipment"
       :create-mode="createMode"
+      :send="send"
       @saved="out => emit('savedScalar', out)"
       @created="onScalarCreated"
     />
 
-    <PageSlugEditor v-if="!createMode" kind="equipment" :slug="slug" />
+    <PageSlugEditor v-if="!createMode" kind="equipment" :slug="slug" :send="send" :pending="pendingSlug" />
 
     <RelationListEditor
       v-if="!createMode"
@@ -32,6 +33,7 @@
       :saved="savedSections"
       :endpoint="`/api/admin/equipment/${encodeURIComponent(slug)}/sections`"
       :hide-save="createMode"
+      :send="send"
       :initial-dirty-draft="pendingDescription?.sections"
       :external-error="pendingDescription?.error ?? null"
       @saved="sections => emit('savedSections', sections)"
@@ -57,6 +59,7 @@ import type { RelationEntry, RelationTarget } from '@/components/relation/Relati
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { EquipmentNode } from '@/composables/useEquipmentData.ts'
 import { authFetch } from '@/composables/useAuth.ts'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 import { stashPendingDescription, type PendingDescription } from '@/composables/usePendingDescription.ts'
 
 defineProps<{
@@ -66,6 +69,9 @@ defineProps<{
   savedSections:  Section[]
   createMode?:    boolean
   pendingDescription?: PendingDescription | null
+  /** How the editors save: to the working copy (#626). */
+  send?:          Send
+  pendingSlug?:   string | null
 }>()
 
 const emit = defineEmits<{
@@ -84,13 +90,13 @@ defineExpose({
   get descDirty():   boolean             { return descEditor.value?.dirty ?? false },
 })
 
-async function onScalarCreated(newSlug: string) {
+async function onScalarCreated(newSlug: string, etag: string | null) {
   const sections = descEditor.value?.draft ?? []
   if (sections.length) {
     try {
       const res = await authFetch(`/api/admin/equipment/${encodeURIComponent(newSlug)}/sections`, {
         method:  'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(etag ? { 'X-Working-Etag': etag } : {}) },
         body:    JSON.stringify({
           sections: sections
             .slice()

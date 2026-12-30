@@ -5,7 +5,7 @@
  * `_id` is Sanity's id, or the page's own `id` for one made in the app: the app tells rows apart by it (#562).
  */
 
-import { DISTRICT_NAMES, PERSON_NAMES, defineQueries, visible, type QueryDef, type WorkingNames, EVENT_TITLES } from './define.ts'
+import { DISTRICT_NAMES, PERSON_NAMES, defineQueries, visible, type QueryDef, type WorkingNames, EVENT_TITLES, TRANSPORT_NAMES } from './define.ts'
 
 /** The events of node `n` through `edge`, each with its organization and district; a draft one is left out. */
 function withEvents(match: string, node: string, edge: string, ret: string, names: WorkingNames[] = []): QueryDef {
@@ -52,7 +52,7 @@ export const sitecacheQueries = defineQueries('sitecache', {
   transport: withEvents('(t:Transport)', 't', '<-[:USED]-', `
       RETURN coalesce(t.sanityId, t.id) AS _id, t.slug AS slug, t.canonicalName AS name,
              coalesce(t.state, 'published') AS state, t.type AS type, coalesce(t.unit, t.rawUnit) AS unit, t.regser AS regser, t.reserve AS reserve,
-             [e IN events WHERE e IS NOT NULL] AS events`),
+             [e IN events WHERE e IS NOT NULL] AS events`, [TRANSPORT_NAMES]),
 
   // Lean events: the global event list (timeline, filters).
   events: {

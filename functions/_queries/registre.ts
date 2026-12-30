@@ -1,6 +1,6 @@
 /** Registre queries: the lists of /registre, one per category (RegistreView). A draft entity is not listed to a visitor. */
 
-import { UNIT_NAMES, defineQueries, visible, type QueryDef, EVENT_NAMES } from './define.ts'
+import { UNIT_NAMES, defineQueries, visible, type QueryDef, EVENT_NAMES, TRANSPORT_NAMES, EQUIPMENT_NAMES } from './define.ts'
 
 function list(cypher: string, more: Pick<QueryDef, 'workingNames'> = {}): QueryDef {
   return { access: 'public', params: {}, cypher, ...more }
@@ -38,7 +38,7 @@ export const registreQueries = defineQueries('registre', {
       MATCH (t:Transport)
       WHERE ${visible('t')}
       RETURN t.canonicalName AS name, t.slug AS slug, coalesce(t.state, 'published') AS state
-      ORDER BY name`),
+      ORDER BY name`, { workingNames: { ...TRANSPORT_NAMES, sort: true } }),
   // The four outline-descended types under «Informasjon», and the outlines themselves.
   articles: list(`
       MATCH (a:Article)
@@ -51,7 +51,7 @@ export const registreQueries = defineQueries('registre', {
   equipment: list(`
       MATCH (e:EquipmentType)
       WHERE ${visible('e')}
-      RETURN e.canonicalName AS name, e.slug AS slug, coalesce(e.state, 'published') AS state ORDER BY name`),
+      RETURN e.canonicalName AS name, e.slug AS slug, coalesce(e.state, 'published') AS state ORDER BY name`, { workingNames: { ...EQUIPMENT_NAMES, sort: true } }),
   // Only substantive citations: skip photograph, artifact and migration-origin Sources.
   sources: list(`
       MATCH (src:Source)

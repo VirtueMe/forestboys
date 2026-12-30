@@ -514,6 +514,10 @@ sync adds or removes a stay there, when a person stationed there is removed, and
 An event's copy (#584, #610), an operation's or an incident's, is dropped when the event sync writes a value to it, when
 something linked to it is removed, and when the event itself is.
 
+A transport's copy (#626) is dropped when the transport sync writes a value or gallery to it, when a crew member of it is
+removed, and when the transport itself is. Equipment is not synced; its copy goes only when something paired with it is
+removed.
+
 Only production's copies are reached, over R2's S3 API (`milorg-working`, the `R2_*` credentials). Where the bucket
 cannot be reached the sync still writes, and the step fails.
 
