@@ -31,7 +31,7 @@ import {
  * The kinds that have working copies. `claims`: fields whose published change is marked as the editor's own, as a direct
  * save marked it.
  */
-export const KINDS: Record<WorkingKind, { label: 'Person' | 'Unit' | 'Location' | 'Station' | 'Operation' | 'Transport' | 'EquipmentType'; name: 'canonicalName' | 'codeName'; claims: string[] }> = {
+export const KINDS: Record<WorkingKind, { label: 'Person' | 'Unit' | 'Location' | 'Station' | 'Operation' | 'Transport' | 'EquipmentType' | 'Organization'; name: 'canonicalName' | 'codeName'; claims: string[] }> = {
   person:   { label: 'Person', name: 'canonicalName', claims: ['canonicalName', 'secretName', 'birthYear', 'home', 'type'] },
   unit:     { label: 'Unit', name: 'canonicalName', claims: [] },
   location: { label: 'Location', name: 'canonicalName', claims: [] },
@@ -41,6 +41,7 @@ export const KINDS: Record<WorkingKind, { label: 'Person' | 'Unit' | 'Location' 
   event:    { label: 'Operation', name: 'codeName', claims: [] },
   transport: { label: 'Transport', name: 'canonicalName', claims: [] },
   equipment: { label: 'EquipmentType', name: 'canonicalName', claims: [] },
+  organization: { label: 'Organization', name: 'canonicalName', claims: [] },
 }
 
 type Scalar = string | number | boolean | null
@@ -287,7 +288,7 @@ const TARGET_OF: Record<string, string> = { PARTICIPATED_IN: 'Operation', INVOLV
 
 // A link that was added or taken off takes its note's change with it.
 const NOTE_OF: Record<string, string> = {
-  MEMBER_OF: 'membership', ATTENDED: 'attendance', PARTICIPATED_IN: 'operation', INVOLVED_IN: 'incident', STATIONED_AT: 'stay', HELD_RANK: 'rank',
+  MEMBER_OF: 'membership', ATTENDED: 'attendance', PARTICIPATED_IN: 'operation', INVOLVED_IN: 'incident', STATIONED_AT: 'stay', HELD_RANK: 'rank', PART_OF: 'member-unit',
 }
 
 /** An operation's places, one link each: taking the old one off and putting the new one on are one change. */

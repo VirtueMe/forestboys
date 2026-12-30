@@ -10,6 +10,9 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
+import { usePageWorking } from './usePageWorking.ts'
+import { layRelations } from '@/utils/layRelations.ts'
+import type { WorkingView } from './useWorkingCopy.ts'
 import { core, partsOf, PART } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
@@ -69,7 +72,14 @@ function rowToSection(r: SectionRow): Section {
   }
 }
 
-export function useOrganizationData() {
+/** The saved fields, by the name the page has for them. */
+const FIELDS = {
+  name: 'canonicalName', formalName: 'formalName', abbreviation: 'abbreviation', sortingName: 'sortingName', color: 'color',
+  foundedDate: 'foundedDate', dissolvedDate: 'dissolvedDate', country: 'country',
+} as const
+
+/** `working: false` leaves the saved, unpublished edits out: a proposal preview shows the published page. */
+export function useOrganizationData(options: { working?: boolean } = {}) {
   const org           = ref<OrgNode | null>(null)
   const savedSections = ref<Section[]>([])
   const unitEntries   = ref<RelationEntry[]>([])
@@ -82,7 +92,23 @@ export function useOrganizationData() {
   const externalRefs  = ref<ExternalRef[]>([])
   const galleryImages = ref<SlideImage[]>([])
 
+  /** An editor sees the page as it was last saved (#627). */
+  function lay(view: WorkingView) {
+    if (!org.value) return
+    const saved = Object.fromEntries(Object.entries(FIELDS)
+      .filter(([, prop]) => prop in view.props)
+      .map(([field, prop]) => [field, view.props[prop].to ?? (field === 'name' ? '' : null)]))
+    org.value = { ...org.value, ...saved }
+    if (view.sections) savedSections.value = view.sections
+    const links = view.links ?? []
+    unitEntries.value      = layRelations(unitEntries.value, 'units', links, view.notes ?? [], view.order?.units)
+    operationEntries.value = layRelations(operationEntries.value, 'operations', links, [])
+    incidentEntries.value  = layRelations(incidentEntries.value, 'incidents', links, [])
+  }
+  const { working, begin, reset } = usePageWorking('organization', lay, () => !!org.value, options.working !== false)
+
   function resetOrg() {
+    reset()
     org.value              = null
     savedSections.value    = []
     unitEntries.value      = []
@@ -107,6 +133,7 @@ export function useOrganizationData() {
       }
       return []
     }
+    const layCopy = begin(slug)
     // The organization query decides whether the page exists; the rest may fail on their own (src/utils/settled.ts, #514).
     const [
       orgS, sectionS,
@@ -166,10 +193,13 @@ export function useOrganizationData() {
     savedSections.value = part(PART.description, sectionS, []).map(rowToSection)
     org.value           = orgRows[0] ?? null
 
+    await layCopy(failed)
+
     return failed
   }
 
   return {
+    working,
     // Refs
     org,
     savedSections,

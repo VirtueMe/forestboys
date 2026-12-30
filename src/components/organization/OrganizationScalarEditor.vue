@@ -2,6 +2,7 @@
   <section class="edit-section">
     <h2 class="edit-section-heading">{{ createMode ? 'Ny organisasjon' : 'Organisasjon' }}</h2>
 
+    <ChangeMarks at="field" target="canonicalName" />
     <div class="edit-row">
       <label class="edit-label" for="edit-name">Navn</label>
       <input id="edit-name" v-model="draft.name" class="edit-input" type="text" />
@@ -32,18 +33,22 @@
         <span v-if="slugTaken" class="slug-hint">Slug finnes allerede for en organisasjon.</span>
       </div>
     </div>
+    <ChangeMarks at="field" target="formalName" />
     <div class="edit-row">
       <label class="edit-label" for="edit-formalName">Formelt navn</label>
       <input id="edit-formalName" v-model="draft.formalName" class="edit-input" type="text" />
     </div>
+    <ChangeMarks at="field" target="abbreviation" />
     <div class="edit-row">
       <label class="edit-label" for="edit-abbreviation">Forkortelse</label>
       <input id="edit-abbreviation" v-model="draft.abbreviation" class="edit-input" type="text" />
     </div>
+    <ChangeMarks at="field" target="sortingName" />
     <div class="edit-row">
       <label class="edit-label" for="edit-sortingName">Sorteringsnavn</label>
       <input id="edit-sortingName" v-model="draft.sortingName" class="edit-input" type="text" />
     </div>
+    <ChangeMarks at="field" target="color" />
     <div class="edit-row">
       <label class="edit-label" for="edit-color">Farge</label>
       <div class="edit-color-row">
@@ -57,10 +62,12 @@
         <span v-if="draft.color" class="edit-color-swatch" :style="{ background: draft.color }"></span>
       </div>
     </div>
+    <ChangeMarks at="field" target="country" />
     <div class="edit-row">
       <label class="edit-label" for="edit-country">Land</label>
       <input id="edit-country" v-model="draft.country" class="edit-input" type="text" />
     </div>
+    <ChangeMarks at="field" target="foundedDate" />
     <div class="edit-row">
       <label class="edit-label" for="edit-foundedDate">Etablert</label>
       <input
@@ -71,6 +78,7 @@
         placeholder="YYYY-MM-DD"
       />
     </div>
+    <ChangeMarks at="field" target="dissolvedDate" />
     <div class="edit-row">
       <label class="edit-label" for="edit-dissolvedDate">Oppløst</label>
       <input
@@ -106,6 +114,7 @@
  * preview overlay sees the unsaved values live.
  */
 import { ref, computed, watch } from 'vue'
+import ChangeMarks from '@/components/ChangeMarks.vue'
 import { authFetch } from '@/composables/useAuth.ts'
 import { useSaveSection, throwingSave } from '@/composables/useSaveRegistry.ts'
 import { readQuery } from '@/composables/useNeo4j.ts'
@@ -129,11 +138,12 @@ const props = defineProps<{
   slug:        string
   saved:       OrgNode
   createMode?: boolean
+  send?:       typeof authFetch
 }>()
 
 const emit = defineEmits<{
   saved:   [out: Partial<OrgNode>]
-  created: [slug: string]
+  created: [slug: string, etag: string | null]
 }>()
 
 const empty: OrgDraft = {
@@ -263,13 +273,13 @@ async function save() {
           dissolvedDate: f.dissolvedDate.trim()|| null,
         }),
       })
-      const out = await res.json().catch(() => ({})) as { slug?: string; error?: string }
+      const out = await res.json().catch(() => ({})) as { slug?: string; etag?: string; error?: string }
       if (!res.ok) {
         error.value = out.error ?? `HTTP ${res.status}`
         if (res.status === 409) slugEditable.value = true
         return
       }
-      emit('created', out.slug ?? f.slug.trim())
+      emit('created', out.slug ?? f.slug.trim(), out.etag ?? null)
       return
     }
 
@@ -285,7 +295,7 @@ async function save() {
     if (f.dissolvedDate !== b.dissolvedDate) body.dissolvedDate = f.dissolvedDate.trim() || null
     if (!Object.keys(body).length) { saving.value = false; return }
 
-    const res = await authFetch(`/api/admin/organization/${encodeURIComponent(props.slug)}`, {
+    const res = await (props.send ?? authFetch)(`/api/admin/organization/${encodeURIComponent(props.slug)}`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify(body),

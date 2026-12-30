@@ -5,7 +5,7 @@
  * Editor only; an editor sees drafts too, so none of them filters.
  */
 
-import { defineQueries, EVENT_NAMES } from './define.ts'
+import { ORGANIZATION_NAMES, defineQueries, EVENT_NAMES } from './define.ts'
 import { STATE_KIND_LABELS, STATE_LABELS } from '../_lib/entity-state.ts'
 
 const KINDS = Object.keys(STATE_KIND_LABELS)
@@ -70,6 +70,7 @@ RETURN sum(linked) AS linked`,
       WHERE NOT (o)-[:PART_OF]->(:Organization) AND o.slug IS NOT NULL
       RETURN o.slug AS slug, o.canonicalName AS name
       ORDER BY name`,
+    workingNames: { ...ORGANIZATION_NAMES, sort: true },
   },
   // Country-code suggestions: every two-letter code already in use.
   countryCodes: {

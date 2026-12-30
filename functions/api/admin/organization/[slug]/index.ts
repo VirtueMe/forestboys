@@ -1,7 +1,7 @@
 /**
- * PATCH /api/admin/organization/:slug — update scalar fields on an Organization.
+ * PATCH /api/admin/organization/:slug — save scalar fields to the working copy (#627, header `X-Working-Etag`).
  *
- * Body (all optional, only included fields are written):
+ * Body (all optional, only included fields are saved):
  *   {
  *     name?:          string             // → canonicalName (non-empty)
  *     formalName?:    string | null
@@ -13,17 +13,22 @@
  *     country?:       string | null
  *   }
  *
- * Response: { ok: true, ...updated fields }
+ * Response: { ok: true, etag, ...the fields as they are saved }
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, createEntity, updateEntity } from '~/_lib/entity-facade.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
+import { createStub } from '~/_lib/entity-stub.ts'
+import { saveProps } from '~/_lib/entity-working.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 
 interface Env extends Neo4jEnv, SitemapBinding {
   SESSION_SECRET: string
+  WORKING:        R2Bucket
 }
 
 interface Body {
@@ -83,15 +88,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
     const norm = (s: string | null | undefined): string | null =>
       typeof s === 'string' && s.trim() ? s.trim() : null
 
-    const made = await createEntity(env, {
-      label: 'Organization', slug, actor: actorOf(guard), via: 'editor',
-      props: { state: 'draft', canonicalName: body.name.trim(), formalName: norm(body.formalName), abbreviation: norm(body.abbreviation), sortingName: norm(body.sortingName), color: norm(body.color), country: norm(body.country), foundedDate: body.foundedDate ?? null, dissolvedDate: body.dissolvedDate ?? null },
+    const made = await createStub(env, env.WORKING, {
+      kind: 'organization', slug, actor: actorOf(guard),
+      props: { canonicalName: body.name.trim(), formalName: norm(body.formalName), abbreviation: norm(body.abbreviation), sortingName: norm(body.sortingName), color: norm(body.color), country: norm(body.country), foundedDate: body.foundedDate ?? null, dissolvedDate: body.dissolvedDate ?? null },
     })
     if (!made) return json({ error: `Slug finnes allerede for en organisasjon: ${slug}` }, 409)
 
     waitUntil(invalidateSitemap(env))
 
-    return json({ ok: true, slug })
+    return json({ ok: true, slug, etag: made.etag })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
   }
@@ -119,9 +124,9 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     }
   }
 
-  const props: Record<string, unknown> = {}
+  const props: Record<string, string | null> = {}
 
-  const pushField = (prop: string, value: unknown, trim = true) => {
+  const pushField = (prop: string, value: string | null, trim = true) => {
     props[prop] = typeof value === 'string' && trim ? (value.trim() || null) : value
   }
 
@@ -136,31 +141,19 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
 
   if (!Object.keys(props).length) return json({ ok: true, unchanged: true })
 
-  try {
-    const res = await updateEntity(env, { labels: ['Organization'], slug, props, actor: actorOf(guard), via: 'editor' })
-    if (res === 'missing') return json({ error: 'Organization not found' }, 404)
-
-    const [updated] = await runCypher<{
-      name: string | null; formalName: string | null; abbreviation: string | null;
-      sortingName: string | null; color: string | null; country: string | null;
-      foundedDate: string | null; dissolvedDate: string | null;
-    }>(env, `
-      MATCH (o:Organization {slug: $slug})
-      RETURN o.canonicalName AS name,
-             o.formalName    AS formalName,
-             o.abbreviation  AS abbreviation,
-             o.sortingName   AS sortingName,
-             o.color         AS color,
-             o.country       AS country,
-             o.foundedDate   AS foundedDate,
-             o.dissolvedDate AS dissolvedDate
-    `, { slug }, 'Read')
-
-    if (!updated) return json({ error: 'Organization not found' }, 404)
-    return json({ ok: true, ...updated })
-  } catch (e) {
-    return json({ error: (e as Error).message }, 502)
-  }
+  return onEntity(env, 'organization', slug, async (organization) => {
+    const out = await saveProps(env.WORKING, organization, seenEtag(request), actorOf(guard), props)
+    if ('error' in out) return out
+    const set = out.copy.ops.find(o => o.op === 'set-props')
+    const saved = set?.op === 'set-props' ? set.props : {}
+    const value = (prop: string) => prop in saved ? saved[prop].to : organization.props[prop] ?? null
+    return {
+      etag: out.etag,
+      name: value('canonicalName'), formalName: value('formalName'), abbreviation: value('abbreviation'),
+      sortingName: value('sortingName'), color: value('color'), country: value('country'),
+      foundedDate: value('foundedDate'), dissolvedDate: value('dissolvedDate'),
+    }
+  })
 }
 
 function json(data: unknown, status = 200): Response {

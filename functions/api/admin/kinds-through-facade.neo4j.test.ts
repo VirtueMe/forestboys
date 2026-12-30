@@ -11,7 +11,6 @@ import { memoryR2 } from '~/_lib/memory-r2.ts'
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 'zz-test-user', name: 'Test Editor', role: 'admin' })) }))
 const unit         = await import('./unit/[slug]/index.ts')
 const organization = await import('./organization/[slug]/index.ts')
-const orgSec       = await import('./organization/[slug]/sections.ts')
 const station      = await import('./station/[slug]/index.ts')
 const transport    = await import('./transport/[slug]/index.ts')
 const location     = await import('./location/[slug]/index.ts')
@@ -58,7 +57,8 @@ interface Kind {
 const KINDS: Kind[] = [
   // A unit's editors save to the working copy (#583): unit/unit-editor.neo4j.test.ts. Only its create writes the graph.
   { name: 'unit',         label: 'Unit',          create: unit.onRequestPost,         createBody: slug => ({ slug, canonicalName: 'A' }), patch: null,                        patchBody: {},                          patchedName: '',              sections: null },
-  { name: 'organization', label: 'Organization',  create: organization.onRequestPost, createBody: slug => ({ slug, name: 'A' }),          patch: organization.onRequestPatch, patchBody: { name: 'B', country: 'NO' },  patchedName: 'country',       sections: orgSec.onRequestPatch },
+  // Its editors save to the working copy (#627): organization-editors.neo4j.test.ts. Only its create writes the graph.
+  { name: 'organization', label: 'Organization',  create: organization.onRequestPost, createBody: slug => ({ slug, name: 'A' }),          patch: null,                        patchBody: {},                          patchedName: '',              sections: null },
   // A station's editors save to the working copy (#585): place-editors.neo4j.test.ts. Only its create writes the graph.
   { name: 'station',      label: 'Station',       create: station.onRequestPost,      createBody: slug => ({ slug, canonicalName: 'A' }), patch: null,                        patchBody: {},                          patchedName: '',              sections: null },
   // Its editors save to the working copy (#626): transport-equipment-editors.neo4j.test.ts. Only its create writes the graph.

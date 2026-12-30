@@ -518,6 +518,9 @@ A transport's copy (#626) is dropped when the transport sync writes a value or g
 removed, and when the transport itself is. Equipment is not synced; its copy goes only when something paired with it is
 removed.
 
+An organization's copy (#627) is dropped when the organization sync writes a value to it, when a unit or an event linked
+to it is removed, and when the organization itself is.
+
 Only production's copies are reached, over R2's S3 API (`milorg-working`, the `R2_*` credentials). Where the bucket
 cannot be reached the sync still writes, and the step fails.
 

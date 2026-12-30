@@ -5,17 +5,19 @@
       :slug="slug"
       :saved="org"
       :create-mode="createMode"
+      :send="send"
       @saved="out => emit('savedScalar', out)"
       @created="onScalarCreated"
     />
 
-    <PageSlugEditor v-if="!createMode" kind="organization" :slug="slug" />
+    <PageSlugEditor v-if="!createMode" kind="organization" :slug="slug" :send="send" :pending="pendingSlug" />
 
     <DescriptionEditor
       ref="descEditor"
       :saved="savedSections"
       :endpoint="`/api/admin/organization/${encodeURIComponent(slug)}/sections`"
       :hide-save="createMode"
+      :send="send"
       :initial-dirty-draft="pendingDescription?.sections"
       :external-error="pendingDescription?.error ?? null"
       @saved="sections => emit('savedSections', sections)"
@@ -26,12 +28,15 @@
     <template v-if="!createMode">
       <OrganizationUnitsEditor
         :slug="slug"
+        :send="send"
         :entries="unitEntries"
         :targets="unitTargets"
       />
 
       <RelationListEditor
         :parent-slug="slug"
+        :send="send"
+        changes-at="operations"
         :entries="operationEntries"
         :targets="operationTargets"
         :strategy="OrgOperationsStrategy"
@@ -49,6 +54,8 @@
 
       <RelationListEditor
         :parent-slug="slug"
+        :send="send"
+        changes-at="incidents"
         :entries="incidentEntries"
         :targets="incidentTargets"
         :strategy="OrgIncidentsStrategy"
@@ -95,6 +102,7 @@ import type { Section } from '@/components/SectionsEditor.vue'
 import type { OrgNode } from '@/composables/useOrganizationData.ts'
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
 import { authFetch } from '@/composables/useAuth.ts'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 import { stashPendingDescription, type PendingDescription } from '@/composables/usePendingDescription.ts'
 
 defineProps<{
@@ -117,6 +125,9 @@ defineProps<{
    *  attempt for this slug. Seeded into the editor as dirty so the user
    *  can retry without retyping. */
   pendingDescription?: PendingDescription | null
+  /** How the editors save: to the working copy (#627). */
+  send?:          Send
+  pendingSlug?:   string | null
   /** Returns the `/events/new?...#new` href used by the "+ Opprett ny"
    *  link inside the operation/incident pickers. */
   createEventHref?: (kind: 'incident' | 'operation') => string
@@ -143,13 +154,13 @@ defineExpose({
  *  same /sections endpoint the editor would normally hit. On failure
  *  we stash the draft so the destination page can recover it — the
  *  navigation still happens because the entity itself exists. */
-async function onScalarCreated(newSlug: string) {
+async function onScalarCreated(newSlug: string, etag: string | null) {
   const sections = descEditor.value?.draft ?? []
   if (sections.length) {
     try {
       const res = await authFetch(`/api/admin/organization/${encodeURIComponent(newSlug)}/sections`, {
         method:  'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(etag ? { 'X-Working-Etag': etag } : {}) },
         body:    JSON.stringify({
           sections: sections
             .slice()

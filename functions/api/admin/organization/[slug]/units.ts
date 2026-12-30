@@ -1,20 +1,24 @@
 /**
- * PATCH /api/admin/organization/:slug/units — replace the PART_OF edges from
- * Units into this Organization. Each incoming entry carries role and order.
+ * PATCH /api/admin/organization/:slug/units — save the PART_OF edges from Units
+ * into this Organization to the working copy (#627, header `X-Working-Etag`).
+ * Each incoming entry carries role; the list's order is the units' order.
  * Description is modelled separately as a Description node via
- * HAS_MEMBER_UNIT_NOTE — see /member-unit-note/:unitSlug. sourceRefs on
- * existing edges is preserved (MERGE + SET named fields only).
+ * HAS_MEMBER_UNIT_NOTE — see /member-unit-note/:unitSlug.
  *
  * Body: { units: [{ unitSlug, role?, order? }, ...] }
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { saveRelations } from '~/_lib/entity-working-relations.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 import { findInvalidRole } from '~/_lib/role-scopes.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING:        R2Bucket
 }
 
 interface UnitInput {
@@ -51,40 +55,12 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     return json({ error: (e as Error).message }, 502)
   }
 
-  const payload = units.map(u => ({
-    unitSlug: u.unitSlug,
-    role:     u.role ?? null,
-    order:    typeof u.order === 'number' ? u.order : null,
-  }))
-
-  try {
-    const keepSlugs = payload.map(p => p.unitSlug)
-
-    // Delete PART_OF edges not in the incoming list
-    const res = await updateEntity(env, {
-      labels: ['Organization'], slug, actor: actorOf(guard), via: 'editor', summary: ['edge:PART_OF'],
-      extra: [
-        { statement: `
-      MATCH (u:Unit)-[r:PART_OF]->(o:Organization {slug: $slug})
-      WHERE NOT u.slug IN $keepSlugs
-      DELETE r
-    `, parameters: { slug, keepSlugs } },
-        ...(payload.length ? [{ statement: `
-        MATCH (o:Organization {slug: $slug})
-        UNWIND $units AS row
-        MATCH (u:Unit {slug: row.unitSlug})
-        MERGE (u)-[r:PART_OF]->(o)
-        SET r.role  = row.role,
-            r.order = row.order
-      `, parameters: { slug, units: payload } }] : []),
-      ],
-    })
-    if (res === 'missing') return json({ error: 'Finnes ikke: organization ' + slug }, 404)
-
-    return json({ ok: true, count: payload.length })
-  } catch (e) {
-    return json({ error: (e as Error).message }, 502)
-  }
+  return onEntity(env, 'organization', slug, async (organization) => {
+    // The list is sent in its order; `order` in the body is not read.
+    const out = await saveRelations(env, env.WORKING, organization, seenEtag(request), actorOf(guard), 'orgUnits',
+      units.map(u => ({ label: 'Unit', slug: u.unitSlug, props: { role: u.role ?? null } })))
+    return 'error' in out ? out : { count: units.length, etag: out.etag }
+  })
 }
 
 function json(data: unknown, status = 200): Response {

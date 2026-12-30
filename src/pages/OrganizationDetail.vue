@@ -1,5 +1,6 @@
 <template>
   <DetailPage
+    ref="detail"
     :load="loadOrg"
     :reset="resetOrg"
     :not-found="!org"
@@ -19,7 +20,8 @@
         <template #state><EntityStateMarker kind="organization" /></template>
       </OrganizationHeader>
 
-      <AdminViewTabs v-model="mode" kind="organization" :proposal-count="bundlesPanel.openBundles.value.length" />
+      <AdminViewTabs :key="published" v-model="mode" kind="organization" :proposal-count="bundlesPanel.openBundles.value.length" />
+      <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
 
       <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
         <BundleReviewPanel
@@ -47,6 +49,8 @@
         :create-mode="isCreate"
         :pending-description="pendingDescription"
         :create-event-href="createEventHref"
+        :send="working.send"
+        :pending-slug="working.state.newSlug"
         @saved-scalar="onScalarSaved"
         @saved-sections="onSectionsSaved"
         @created="onCreated"
@@ -75,6 +79,8 @@
 
 <script setup lang="ts">
 import EntityStateMarker from '../components/EntityStateMarker.vue'
+import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import { useWorkingPage } from '../composables/useWorkingPage.ts'
 import { computed, useTemplateRef, inject } from 'vue'
 import { useOrganizationData, type OrgNode } from '../composables/useOrganizationData.ts'
 import { OrganizationDataKey } from '../composables/proposalDataInjection.ts'
@@ -117,7 +123,14 @@ const {
   people,
   externalRefs, galleryImages,
   loadOrg, resetOrg,
+  working,
 } = inject(OrganizationDataKey, () => useOrganizationData(), true)
+
+const detail = useTemplateRef<{ refresh(): Promise<void> }>('detail')
+
+const { isProposalPreview, published, onWorkingDone } = useWorkingPage({
+  working, detail, pathPrefix: '/organization', slug: () => orgSlug.value,
+})
 
 function createEventHref(kind: 'incident' | 'operation'): string {
   const slug = orgSlug.value

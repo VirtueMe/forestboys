@@ -24,22 +24,22 @@ beforeEach(() => {
 
 describe('POST /api/admin/<kind>/<slug>/duplicate', () => {
   it('returns the slug of the copy', async () => {
-    const res = await post('organization', 'berit')
+    const res = await post('outline', 'berit')
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true, slug: 'berit-kopi', sections: 2 })
-    expect(vi.mocked(duplicateEntity).mock.calls[0].slice(1, 3)).toEqual(['organization', 'berit'])
+    expect(vi.mocked(duplicateEntity).mock.calls[0].slice(1, 3)).toEqual(['outline', 'berit'])
     expect(vi.mocked(duplicateEntity).mock.calls[0][3]).toMatchObject({ via: 'editor' })   // who made the copy (#198)
     expect(vi.mocked(duplicateEntity).mock.calls[0][4]).toBeUndefined()
   })
 
   it('passes on a slug the editor asked for', async () => {
-    await post('organization', 'berit', { slug: 'berit-2' })
+    await post('outline', 'berit', { slug: 'berit-2' })
     expect(vi.mocked(duplicateEntity).mock.calls[0][4]).toBe('berit-2')
   })
 
   it('answers with the status the copy failed with', async () => {
     vi.mocked(duplicateEntity).mockResolvedValue({ ok: false, status: 404, error: 'Not found' })
-    expect((await post('organization', 'nobody')).status).toBe(404)
+    expect((await post('outline', 'nobody')).status).toBe(404)
   })
 
   it('a kind with working copies goes as a stub and a working copy (#542, #611)', async () => {
