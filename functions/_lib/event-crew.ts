@@ -6,7 +6,7 @@
  *
  * A node, because the assignment joins three things. `role` is a Role key of the `crew` scope, or null; `order` is the
  * 1-based place in the list the editor saved. The regular
- * crew of a transport is CREW_OF (functions/_lib/crew.ts) and is not touched here.
+ * crew of a transport is CREW_OF (functions/api/admin/transport/[slug]/crew.ts) and is not touched here.
  *
  * Adding someone as crew also makes them one of the event's people. Removing them from the crew leaves them there.
  *
