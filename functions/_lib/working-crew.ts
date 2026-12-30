@@ -7,7 +7,7 @@ import type { R2Bucket } from '@cloudflare/workers-types'
 import { runCypher, type CypherStatement, type Neo4jEnv } from './neo4j.ts'
 import { crewSha } from './working-crew-ops.ts'
 import { checkRoles, crewShapeError, crewStatements, type EventCrewInput } from './event-crew.ts'
-import { loadCopy, saveOps, selfRef, type Entity, type Seen, type WorkingFailure } from './entity-working.ts'
+import { loadCopy, savedKind, saveOps, selfRef, type Entity, type Seen, type WorkingFailure } from './entity-working.ts'
 import { ADMIN_EDGE } from './edge-set.ts'
 import type { Actor } from './entity-facade.ts'
 import type { BundleOp, SetCrewOp } from './bundle-validate.ts'
@@ -71,7 +71,7 @@ export async function crewText(env: Neo4jEnv, eventSlug: string, transportSlug: 
 export async function saveCrew(
   env: Neo4jEnv, bucket: R2Bucket, entity: Entity, etag: Seen, actor: Actor, transportSlug: string, crew: EventCrewInput[],
 ): Promise<{ etag: string; ids: string[] } | WorkingFailure> {
-  const bad = crewShapeError(crew) ?? await checkRoles(env, transportSlug, crew)
+  const bad = crewShapeError(crew) ?? await checkRoles(env, transportSlug, crew, await savedKind(env, bucket, transportSlug))
   if (bad) return { error: bad, status: 400 }
 
   const [transport] = await runCypher<{ id: string; used: boolean }>(env, `

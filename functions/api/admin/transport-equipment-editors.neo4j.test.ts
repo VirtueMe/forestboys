@@ -16,6 +16,9 @@ const { registreQueries } = await import('~/_queries/registre.ts')
 const crew   = await import('./transport/[slug]/crew.ts')
 const paired = await import('./equipment/[slug]/paired.ts')
 
+const { checkRoles } = await import('~/_lib/event-crew.ts')
+const { savedKind }  = await import('~/_lib/entity-working.ts')
+
 const ENDPOINTS = {
   transport: {
     label:    'Transport',
@@ -207,13 +210,44 @@ describe.skipIf(!ENABLED)('the crew of a transport, against the local Neo4j', ()
     expect((await links()).map(l => [l.person, l.from])).toEqual([[kari, '1943'], [ola, '1942']])
   })
 
-  it('a link without an id can be taken off', async () => {
-    await q(`MATCH (:Person {slug: $ola})-[r:CREW_OF]->() REMOVE r.id`, { ola })
+  it('a row given to another person is a new link, with nothing of the old one', async () => {
+    await q(`MATCH (:Person {slug: $kari})-[r:CREW_OF]->() SET r.sourceRef = 'kari-source'`, { kari })
     const [first] = await links()
-    expect((await save([{ id: first.id, personSlug: kari, role: skipper, startDate: '1943' }])).status).toBe(200)
+    const out = await save([{ id: first.id, personSlug: ola, role: skipper, startDate: '1943' }])
+    expect((out.body.ids as string[])[0]).not.toBe(first.id)
     expect((await call(publish.onRequestPost, 'POST', { slug }, {}, await seen())).status).toBe(200)
-    expect((await links()).map(l => l.person)).toEqual([kari])
+    expect((await links()).map(l => [l.person, l.sourceRef])).toEqual([[ola, 'admin-edit']])
+    const [moved] = await links()
+    expect((await save([{ id: moved.id, personSlug: kari, role: skipper, startDate: '1943' }])).status).toBe(200)
+    expect((await call(publish.onRequestPost, 'POST', { slug }, {}, await seen())).status).toBe(200)
   })
+
+  it('publish refuses a role once the kind it was saved against is taken back', async () => {
+    expect((await call(index.onRequestPatch, 'PATCH', { slug }, { kind: 'aircraft' }, await seen())).status).toBe(200)
+    const [first] = await links()
+    // The skipper's role goes: it does not fit the aircraft the page now says it is.
+    expect((await save([{ id: first.id, personSlug: kari, startDate: '1943' }, { personSlug: ola, role: pilot }])).status).toBe(200)
+    expect((await call(working.onRequestDelete, 'DELETE', { slug }, undefined, await seen(), `https://x.example/?change=prop%3Akind`)).status).toBe(200)
+    const refused = await call(publish.onRequestPost, 'POST', { slug }, {}, await seen())
+    expect([refused.status, refused.body.code]).toEqual([409, 'role'])
+    expect((await links()).map(l => l.person)).toEqual([kari])
+    expect((await call(working.onRequestDelete, 'DELETE', { slug }, undefined, await seen())).status).toBe(200)
+  })
+
+  it('an event checks a role against the kind saved and not yet published', async () => {
+    expect((await call(index.onRequestPatch, 'PATCH', { slug }, { kind: 'aircraft' }, await seen())).status).toBe(200)
+    expect(await checkRoles(env, slug, [{ role: pilot }], await savedKind(env, WORKING as never, slug))).toBeNull()
+    expect(await checkRoles(env, slug, [{ role: skipper }], await savedKind(env, WORKING as never, slug))).toBe('Rollen «skipper» passer ikke for fly')
+    expect((await call(working.onRequestDelete, 'DELETE', { slug }, undefined, await seen())).status).toBe(200)
+  })
+
+  it('a link without an id can be taken off', async () => {
+    await q(`MATCH (:Person {slug: $kari})-[r:CREW_OF]->() REMOVE r.id`, { kari })
+    expect((await save([])).status).toBe(200)
+    expect((await call(publish.onRequestPost, 'POST', { slug }, {}, await seen())).status).toBe(200)
+    expect(await links()).toEqual([])
+  })
+
 })
 
 describe.skipIf(!ENABLED)('the pairing of equipment, against the local Neo4j', () => {

@@ -11,7 +11,7 @@ import type { R2Bucket } from '@cloudflare/workers-types'
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 import { actorOf } from '~/_lib/entity-facade.ts'
-import { loadCopy } from '~/_lib/entity-working.ts'
+import { savedKind } from '~/_lib/entity-working.ts'
 import { saveRelations, type Link } from '~/_lib/entity-working-relations.ts'
 import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 import { findInvalidRole } from '~/_lib/role-scopes.ts'
@@ -58,10 +58,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     const roles = crew.map(c => c.role)
     const badRole = await findInvalidRole(env, 'crew', roles)
     if (badRole) return json({ error: `Ukjent rolle for mannskap: ${badRole}` }, 400)
-    const { copy } = await loadCopy(env.WORKING, transport)
-    const saved = copy.ops.find(o => o.op === 'set-props')
-    const kind = saved?.op === 'set-props' && saved.props.kind ? saved.props.kind.to : undefined
-    const misfit = await findMisfitRole(env, transport.slug, roles, kind)
+    const misfit = await findMisfitRole(env, transport.slug, roles, await savedKind(env, env.WORKING, transport.slug))
     if (misfit) return json({ error: misfit }, 400)
     const missing = await runCypher<{ slug: string }>(env, `
       UNWIND $slugs AS slug

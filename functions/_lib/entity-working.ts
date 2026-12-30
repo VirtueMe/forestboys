@@ -13,6 +13,7 @@ import { isHeld, readWorkingCopy, writeWorkingCopy } from './working-copies.ts'
 import { loadPageIndex, publishableOps } from './working-refs.ts'
 import { sourcesSha } from './working-ops.ts'
 import { withoutCrew } from './working-crew-ops.ts'
+import { findMisfitRole } from './crew-kind.ts'
 import { namesSha, readNames, type CleanName } from './names.ts'
 import { contentSha } from './stable-sha.ts'
 import { checkRename } from './rename-block.ts'
@@ -70,6 +71,14 @@ export async function findEntity(env: Neo4jEnv, kind: WorkingKind, slug: string)
     MATCH (n:${labelExpr(...KIND_LABELS[kind])} {slug: $slug})
     RETURN [l IN labels(n) WHERE l IN $labels][0] AS label, properties(n) AS props`, { slug, labels: KIND_LABELS[kind] }, 'Read')
   return typeof row?.props.id === 'string' ? { kind, label: row.label, id: row.props.id, slug, props: row.props } : null
+}
+
+/** The kind a transport has saved and not published yet; undefined when its copy does not touch it. */
+export async function savedKind(env: Neo4jEnv, bucket: R2Bucket, transportSlug: string): Promise<unknown> {
+  const transport = await findEntity(env, 'transport', transportSlug)
+  if (!transport) return undefined
+  const set = (await loadCopy(bucket, transport)).copy.ops.find(o => o.op === 'set-props')
+  return set?.op === 'set-props' && set.props.kind ? set.props.kind.to : undefined
 }
 
 /** How a copy's ops name the entity itself. */
@@ -377,6 +386,15 @@ export async function publishCopy(
       error: `En hendelse har byttet type siden du lagret (${turned.map(t => t.slice(t.indexOf(':') + 1)).join(', ')}). Angre koblingen og legg den inn på nytt.`,
     })
     const ops = forApply(ready.ops, entity)
+
+    // A crew role was checked against the kind saved at the time, which may since have been taken back or changed.
+    if (entity.kind === 'transport') {
+      const set = ops.find(o => o.op === 'set-props')
+      const kind = set?.op === 'set-props' && set.props.kind ? set.props.kind.to : undefined
+      const roles = ops.flatMap(o => o.op === 'add-edge' && o.type === 'CREW_OF' ? [o.props?.role] : [])
+      const misfit = await findMisfitRole(env, entity.slug, roles, kind)
+      if (misfit) return refuse({ code: 'role', status: 409, error: `${misfit}. Endre rollen eller kategorien.` })
+    }
 
     // The address may have been taken, or a bundle may have come for the page, since it was saved.
     const renameTo = ops.flatMap(o => o.op === 'set-props' && typeof o.props.slug?.to === 'string' ? [o.props.slug.to] : [])[0]
