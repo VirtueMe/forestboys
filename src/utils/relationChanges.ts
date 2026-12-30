@@ -3,8 +3,8 @@
  * page's own, as the functions read them too.
  */
 
-/** A person's lists, a unit's (its members and attendees) an event's and a transport's. */
-export type RelationList = 'memberships' | 'attendances' | 'operations' | 'incidents' | 'stays' | 'ranks' | 'members' | 'attendees' | 'crew' | EventList
+/** A person's lists, a unit's (its members and attendees) an event's, a transport's and a piece of equipment's. */
+export type RelationList = 'memberships' | 'attendances' | 'operations' | 'incidents' | 'stays' | 'ranks' | 'members' | 'attendees' | 'crew' | 'paired' | EventList
 
 /** An event's lists. */
 export type EventList = 'people' | 'units' | 'organizations' | 'subOperations' | 'opIncidents' | 'fromLocation' | 'toLocation' | 'fromStation' | 'toStation' | 'transport' | 'subIncidents' | 'inOperation' | 'atLocation' | 'atStation'

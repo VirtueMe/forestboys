@@ -52,7 +52,7 @@ interface Target { id: string | null; ref: string; name: string | null; tier: nu
 async function targets(env: Neo4jEnv, bucket: R2Bucket, refs: string[]): Promise<Map<string, Target>> {
   if (!refs.length) return new Map()
   const rows = await runCypher<Target>(env, `
-    MATCH (t:Person|Unit|Operation|Incident|Location|Station|Rank|Organization|Transport) WHERE labels(t)[0] + ':' + t.slug IN $refs
+    MATCH (t:Person|Unit|Operation|Incident|Location|Station|Rank|Organization|Transport|EquipmentType) WHERE labels(t)[0] + ':' + t.slug IN $refs
     RETURN labels(t)[0] + ':' + t.slug AS ref, t.id AS id,
            CASE WHEN t:Operation THEN t.codeName ELSE coalesce(t.canonicalName, t.title, t.name) END AS name,
            t.tier AS tier,

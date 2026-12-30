@@ -15,6 +15,8 @@
     <RelationListEditor
       v-if="!createMode"
       :parent-slug="slug"
+      :send="send"
+      changes-at="paired"
       :entries="paired.entries"
       :targets="paired.targets"
       :strategy="EquipmentPairedStrategy"

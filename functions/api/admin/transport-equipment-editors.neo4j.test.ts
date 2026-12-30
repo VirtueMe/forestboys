@@ -13,7 +13,8 @@ const { decorateNames }   = await import('~/_lib/working-names.ts')
 const { pickerQueries }   = await import('~/_queries/picker.ts')
 const { registreQueries } = await import('~/_queries/registre.ts')
 
-const crew = await import('./transport/[slug]/crew.ts')
+const crew   = await import('./transport/[slug]/crew.ts')
+const paired = await import('./equipment/[slug]/paired.ts')
 
 const ENDPOINTS = {
   transport: {
@@ -212,5 +213,58 @@ describe.skipIf(!ENABLED)('the crew of a transport, against the local Neo4j', ()
     expect((await save([{ id: first.id, personSlug: kari, role: skipper, startDate: '1943' }])).status).toBe(200)
     expect((await call(publish.onRequestPost, 'POST', { slug }, {}, await seen())).status).toBe(200)
     expect((await links()).map(l => l.person)).toEqual([kari])
+  })
+})
+
+describe.skipIf(!ENABLED)('the pairing of equipment, against the local Neo4j', () => {
+  const eureka = `${P}eureka`, rebecca = `${P}rebecca`, sphone = `${P}sphone`
+  const { working, publish } = ENDPOINTS.equipment
+  beforeAll(async () => {
+    await cleanup()
+    await q(`
+      CREATE (:EquipmentType {slug: $eureka, id: $eureka, canonicalName: 'Eureka', state: 'published'})
+      CREATE (:EquipmentType {slug: $rebecca, id: $rebecca, canonicalName: 'Rebecca', state: 'published'})
+      CREATE (:EquipmentType {slug: $sphone, id: $sphone, canonicalName: 'S-phone', state: 'published'})`, { eureka, rebecca, sphone })
+  })
+  afterAll(cleanup)
+
+  const view = async (slug: string) => (await call(working.onRequestGet, 'GET', { slug })).body
+  const seen = async (slug: string) => {
+    const etag = (await view(slug)).etag as string | null
+    return (etag ? { 'X-Working-Etag': etag } : {}) as Record<string, string>
+  }
+  const save = async (slug: string, others: string[]) =>
+    call(paired.onRequestPatch, 'PATCH', { slug }, { paired: others.map(equipmentSlug => ({ equipmentSlug })) }, await seen(slug))
+  const published = async (slug: string) => call(publish.onRequestPost, 'POST', { slug }, {}, await seen(slug))
+  const pairs = () => q<{ from: string; to: string }>(`
+    MATCH (a:EquipmentType)-[:PAIRED_WITH]->(b:EquipmentType) WHERE a.slug STARTS WITH $p
+    RETURN a.slug AS from, b.slug AS to ORDER BY from, to`, { p: P })
+
+  it('waits in the page it was made on, then shows from both ends', async () => {
+    expect((await save(eureka, [rebecca, eureka, `${P}nothing`])).status).toBe(200)
+    expect(await pairs()).toEqual([])
+    expect((await view(eureka)).links).toMatchObject([{ list: 'paired', action: 'add', targetSlug: rebecca, targetName: 'Rebecca' }])
+    expect((await view(rebecca)).pending).toBe(false)
+
+    expect((await published(eureka)).body).toMatchObject({ ok: true })
+    expect(await pairs()).toEqual([{ from: eureka, to: rebecca }])
+    expect((await save(rebecca, [eureka])).status).toBe(200)
+    expect((await view(rebecca)).pending).toBe(false)
+  })
+
+  it('made from both sides, is stored once', async () => {
+    expect((await save(eureka, [rebecca, sphone])).status).toBe(200)
+    expect((await save(sphone, [eureka])).status).toBe(200)
+    expect((await published(sphone)).status).toBe(200)
+    const refused = await published(eureka)
+    expect([refused.status, refused.body.code]).toEqual([409, 'drift'])
+    expect(await pairs()).toEqual([{ from: eureka, to: rebecca }, { from: sphone, to: eureka }])
+    expect((await call(working.onRequestDelete, 'DELETE', { slug: eureka }, undefined, await seen(eureka))).status).toBe(200)
+  })
+
+  it('is removed from the end it was not stored from', async () => {
+    expect((await save(rebecca, [])).status).toBe(200)
+    expect((await published(rebecca)).status).toBe(200)
+    expect(await pairs()).toEqual([{ from: sphone, to: eureka }])
   })
 })

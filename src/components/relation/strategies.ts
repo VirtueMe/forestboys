@@ -890,8 +890,8 @@ export const OrgIncidentsStrategy: RelationStrategy = {
 
 /**
  * Equipment pairing — (a:EquipmentType)-[:PAIRED_WITH]-(b:EquipmentType).
- * Symmetric: read in both directions, saved as one outgoing edge per pair
- * (the endpoint clears edges either way before recreating).
+ * Symmetric: read in both directions, stored as one edge per pair. A save waits
+ * in the working copy of the page it is made on (#626).
  */
 export const EquipmentPairedStrategy: RelationStrategy = {
   fetchTargets: pickerTargets('picker.equipment'),
@@ -899,8 +899,8 @@ export const EquipmentPairedStrategy: RelationStrategy = {
     const rows = await readQuery<HierarchyRow>('relation.equipmentPaired', { slug: parentSlug })
     return rows.map(hierarchyRowToEntry)
   },
-  async saveEntries(parentSlug, entries) {
-    const res = await authFetch(`/api/admin/equipment/${encodeURIComponent(parentSlug)}/paired`, {
+  async saveEntries(parentSlug, entries, send) {
+    const res = await (send ?? authFetch)(`/api/admin/equipment/${encodeURIComponent(parentSlug)}/paired`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ paired: entries.map(e => ({ equipmentSlug: e.targetSlug })) }),
