@@ -11,7 +11,10 @@
  *  - (e)-[:REFERENCED_IN]->(:Source)     — Lenker
  */
 import { ref } from 'vue'
+import { EQUIPMENT_TYPE_LABEL } from '@/utils/equipmentType.ts'
 import { readQuery } from './useNeo4j.ts'
+import { usePageWorking } from './usePageWorking.ts'
+import type { WorkingView } from './useWorkingCopy.ts'
 import { core, partsOf, PART } from '@/utils/settled.ts'
 import { EquipmentPairedStrategy } from '@/components/relation/strategies.ts'
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
@@ -32,16 +35,7 @@ export interface EquipmentExternalRef {
   type: string; domain: string | null; nbBacked: boolean
 }
 
-/** Norwegian labels for the schema's type vocabulary. */
-export const EQUIPMENT_TYPE_LABEL: Record<string, string> = {
-  'radio':             'Radio',
-  'navigation':        'Navigasjon',
-  'weapon':            'Våpen',
-  'explosive':         'Sprengstoff',
-  'survival':          'Overlevelse',
-  'vehicle-accessory': 'Kjøretøyutstyr',
-  'medical':           'Sanitet',
-}
+export { EQUIPMENT_TYPE_LABEL }
 
 interface SectionRow {
   order:     number | null
@@ -82,7 +76,11 @@ function rowToSection(r: SectionRow): Section {
   }
 }
 
-export function useEquipmentData() {
+/** The saved fields, by the name the page has for them. */
+const FIELDS = { canonicalName: 'canonicalName', type: 'type', subtype: 'subtype', country: 'country', period: 'period' } as const
+
+/** `working: false` leaves the saved, unpublished edits out: a proposal preview shows the published page. */
+export function useEquipmentData(options: { working?: boolean } = {}) {
   const equipment          = ref<EquipmentNode | null>(null)
   const savedSections      = ref<Section[]>([])
   const legacyDescriptions = ref<EquipmentLegacyDescription[]>([])
@@ -91,7 +89,19 @@ export function useEquipmentData() {
   // place on save) and the view pane.
   const paired = ref<{ entries: RelationEntry[]; targets: RelationTarget[] }>({ entries: [], targets: [] })
 
+  /** An editor sees the page as it was last saved (#626). */
+  function lay(view: WorkingView) {
+    if (!equipment.value) return
+    const saved = Object.fromEntries(Object.entries(FIELDS)
+      .filter(([, prop]) => prop in view.props)
+      .map(([field, prop]) => [field, view.props[prop].to ?? (field === 'canonicalName' ? '' : null)]))
+    equipment.value = { ...equipment.value, ...saved }
+    if (view.sections) savedSections.value = view.sections
+  }
+  const { working, begin, reset } = usePageWorking('equipment', lay, () => !!equipment.value, options.working !== false)
+
   function resetEquipment() {
+    reset()
     equipment.value          = null
     savedSections.value      = []
     legacyDescriptions.value = []
@@ -105,6 +115,7 @@ export function useEquipmentData() {
       paired.value.targets = await EquipmentPairedStrategy.fetchTargets().catch(() => [])
       return []
     }
+    const layCopy = begin(slug)
     // The equipment query decides whether the page exists; the rest may fail on their own (src/utils/settled.ts, #514).
     const [rowsS, sectionS, legacyS, refS, pairedES, pairedTS] = await Promise.allSettled([
       readQuery<EquipmentNode>('equipment.bySlug', { slug }),
@@ -124,10 +135,13 @@ export function useEquipmentData() {
     paired.value             = { entries: part('paret med', pairedES, []), targets: part('paret med', pairedTS, []).filter(t => t.slug !== slug) }
     equipment.value          = rows[0] ?? null
 
+    await layCopy(failed)
+
     return failed
   }
 
   return {
+    working,
     equipment,
     savedSections,
     legacyDescriptions,

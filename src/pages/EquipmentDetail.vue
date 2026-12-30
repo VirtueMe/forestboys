@@ -1,5 +1,6 @@
 <template>
   <DetailPage
+    ref="detail"
     :load="loadEquipment"
     :reset="resetEquipment"
     :not-found="!equipment"
@@ -19,7 +20,8 @@
 
       <!-- No Forslag tab: there is no per-entity proposal list for
            EquipmentType. Bundles preview it through EquipmentDataKey. -->
-      <AdminViewTabs v-model="mode" kind="equipment" />
+      <AdminViewTabs :key="published" v-model="mode" kind="equipment" />
+      <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
 
       <EquipmentEditPane
         v-if="isAdmin"
@@ -31,6 +33,8 @@
         :saved-sections="savedSections"
         :create-mode="isCreate"
         :pending-description="pendingDescription"
+        :send="working.send"
+        :pending-slug="working.state.newSlug"
         @saved-scalar="onScalarSaved"
         @saved-sections="onSectionsSaved"
         @created="onCreated"
@@ -50,6 +54,8 @@
 
 <script setup lang="ts">
 import EntityStateMarker from '../components/EntityStateMarker.vue'
+import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import { useWorkingPage } from '../composables/useWorkingPage.ts'
 import { computed, inject, useTemplateRef } from 'vue'
 import { useEquipmentData, type EquipmentNode } from '../composables/useEquipmentData.ts'
 import { EquipmentDataKey } from '../composables/proposalDataInjection.ts'
@@ -72,7 +78,14 @@ const { slug: equipmentSlug, isCreate, mode, pendingDescription, onCreated, clea
 const {
   equipment, savedSections, legacyDescriptions, externalRefs, paired,
   loadEquipment, resetEquipment,
+  working,
 } = inject(EquipmentDataKey, () => useEquipmentData(), true)
+
+const detail = useTemplateRef<{ refresh(): Promise<void> }>('detail')
+
+const { isProposalPreview, published, onWorkingDone } = useWorkingPage({
+  working, detail, pathPrefix: '/equipment', slug: () => equipmentSlug.value,
+})
 
 function onSectionsSaved(sections: Section[]) {
   savedSections.value = sections

@@ -15,6 +15,8 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
+import { usePageWorking } from './usePageWorking.ts'
+import type { WorkingView } from './useWorkingCopy.ts'
 import { core, partsOf, PART } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
 import type { Section } from '@/components/SectionsEditor.vue'
@@ -85,7 +87,11 @@ function rowToSection(r: SectionRow): Section {
   }
 }
 
-export function useTransportData() {
+/** The saved fields, by the name the page has for them. */
+const FIELDS = { name: 'canonicalName', type: 'type', kind: 'kind', unit: 'unit', regser: 'regser', reserve: 'reserve' } as const
+
+/** `working: false` leaves the saved, unpublished edits out: a proposal preview shows the published page. */
+export function useTransportData(options: { working?: boolean } = {}) {
   const transport     = ref<TransportNode | null>(null)
   const savedSections = ref<Section[]>([])
   const crew          = ref<RelationEntry[]>([])
@@ -93,7 +99,19 @@ export function useTransportData() {
   const externalRefs  = ref<TransportExternalRef[]>([])
   const galleryImages = ref<SlideImage[]>([])
 
+  /** An editor sees the page as it was last saved (#626). */
+  function lay(view: WorkingView) {
+    if (!transport.value) return
+    const saved = Object.fromEntries(Object.entries(FIELDS)
+      .filter(([, prop]) => prop in view.props)
+      .map(([field, prop]) => [field, view.props[prop].to ?? (field === 'name' ? '' : null)]))
+    transport.value = { ...transport.value, ...saved }
+    if (view.sections) savedSections.value = view.sections
+  }
+  const { working, begin, reset } = usePageWorking('transport', lay, () => !!transport.value, options.working !== false)
+
   function resetTransport() {
+    reset()
     transport.value     = null
     savedSections.value = []
     crew.value          = []
@@ -110,6 +128,7 @@ export function useTransportData() {
       }
       return []
     }
+    const layCopy = begin(slug)
     // The transport query decides whether the page exists; the rest may fail on their own (src/utils/settled.ts, #514).
     const [transportS, sectionS, crewS, eventS, eventCrewS, refS, galleryS] = await Promise.allSettled([
       readQuery<TransportNode>('transport.bySlug', { slug }),
@@ -158,10 +177,13 @@ export function useTransportData() {
           regser: tidyText(row.regser) }
       : null
 
+    await layCopy(failed)
+
     return failed
   }
 
   return {
+    working,
     transport,
     savedSections,
     crew,

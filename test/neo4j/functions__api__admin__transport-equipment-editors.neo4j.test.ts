@@ -1,0 +1,1 @@
+../../functions/api/admin/transport-equipment-editors.neo4j.test.ts

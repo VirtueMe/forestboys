@@ -4,7 +4,8 @@
  * plus optional type and kind (`aircraft` | `vessel`, #458). Returns { ok, slug } so the client can navigate
  * to /transport/:slug.
  *
- * PATCH /api/admin/transport/:slug — update scalar fields on an
+ * PATCH /api/admin/transport/:slug — save scalar fields to the working copy
+ * (#626, header `X-Working-Etag`) of an
  * existing Transport. Body fields are all optional; only included
  * fields are written. Mirror of the Organization PATCH.
  *
@@ -13,13 +14,17 @@
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
-import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, createEntity, updateEntity } from '~/_lib/entity-facade.ts'
+import type { Neo4jEnv } from '~/_lib/neo4j.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
+import { createStub } from '~/_lib/entity-stub.ts'
+import { saveProps } from '~/_lib/entity-working.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { aliasTaken, aliasTakenMessage } from '~/_lib/slug-alias.ts'
 import { parseKind } from '../../../../../src/utils/transportKind.ts'
 
-interface Env extends Neo4jEnv, SitemapBinding { SESSION_SECRET: string }
+interface Env extends Neo4jEnv, SitemapBinding { SESSION_SECRET: string; WORKING: R2Bucket }
 
 interface CreateBody {
   slug?:          string
@@ -52,15 +57,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   try {
     if (await aliasTaken(env, 'Transport', slug)) return json({ error: aliasTakenMessage(slug) }, 409)
 
-    const made = await createEntity(env, {
-      label: 'Transport', slug, actor: actorOf(guard), via: 'editor',
-      props: { state: 'draft', canonicalName: body.canonicalName.trim(), type: norm(body.type), kind: kind.kind },
+    const made = await createStub(env, env.WORKING, {
+      kind: 'transport', slug, actor: actorOf(guard),
+      props: { canonicalName: body.canonicalName.trim(), type: norm(body.type), kind: kind.kind },
     })
     if (!made) return json({ error: `Slug finnes allerede for et fremkomstmiddel: ${slug}` }, 409)
 
     waitUntil(invalidateSitemap(env))
 
-    return json({ ok: true, slug })
+    return json({ ok: true, slug, etag: made.etag })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
   }
@@ -104,10 +109,10 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     kind = parsed
   }
 
-  const props: Record<string, unknown> = {}
+  const props: Record<string, string | null> = {}
 
-  const pushField = (prop: string, value: unknown) => {
-    props[prop] = typeof value === 'string' ? (value.trim() || null) : value
+  const pushField = (prop: string, value: string | null) => {
+    props[prop] = value?.trim() || null
   }
 
   if (body.name    !== undefined) props.canonicalName = body.name.trim()
@@ -119,28 +124,18 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
 
   if (!Object.keys(props).length) return json({ ok: true, unchanged: true })
 
-  try {
-    const res = await updateEntity(env, { labels: ['Transport'], slug, props, actor: actorOf(guard), via: 'editor' })
-    if (res === 'missing') return json({ error: 'Transport not found' }, 404)
-
-    const [updated] = await runCypher<{
-      name: string | null; type: string | null; kind: string | null;
-      unit: string | null; regser: string | null; reserve: string | null;
-    }>(env, `
-      MATCH (t:Transport {slug: $slug})
-      RETURN coalesce(t.canonicalName, t.name) AS name,
-             t.type    AS type,
-             t.kind    AS kind,
-             t.unit    AS unit,
-             t.regser  AS regser,
-             t.reserve AS reserve
-    `, { slug }, 'Read')
-
-    if (!updated) return json({ error: 'Transport not found' }, 404)
-    return json({ ok: true, ...updated })
-  } catch (e) {
-    return json({ error: (e as Error).message }, 502)
-  }
+  return onEntity(env, 'transport', slug, async (transport) => {
+    const out = await saveProps(env.WORKING, transport, seenEtag(request), actorOf(guard), props)
+    if ('error' in out) return out
+    const set = out.copy.ops.find(o => o.op === 'set-props')
+    const saved = set?.op === 'set-props' ? set.props : {}
+    const value = (prop: string) => prop in saved ? saved[prop].to : transport.props[prop] ?? null
+    return {
+      etag: out.etag,
+      name: value('canonicalName') ?? transport.props.name ?? null, type: value('type'), kind: value('kind'),
+      unit: value('unit'), regser: value('regser'), reserve: value('reserve'),
+    }
+  })
 }
 
 function json(data: unknown, status = 200): Response {
