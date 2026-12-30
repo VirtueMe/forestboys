@@ -28,6 +28,8 @@
     <RelationListEditor
       v-if="!createMode"
       :parent-slug="slug"
+      :send="send"
+      changes-at="crew"
       :entries="crewEntries"
       :targets="crewTargets"
       :strategy="TransportCrewStrategy"

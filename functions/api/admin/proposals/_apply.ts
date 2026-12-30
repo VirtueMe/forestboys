@@ -36,7 +36,7 @@ import { deleteOwnedStatement } from '~/_lib/entity-owned.ts'
 import { DEMOTE_TO_INCIDENT, PROMOTE_TO_OPERATION } from '~/_lib/event-kind.ts'
 import { judgeStored, storedContents, type LinkProblem } from '~/_lib/link-guard.ts'
 import { setRecordStatusSafe } from '~/_lib/entity-records.ts'
-import { NOTE_KINDS, keyedEdgeStatement, noteOwner, noteSha, noteStatements, noteUpkeepStatements, readNote, readSources, sourceStatements, sourcesSha } from '~/_lib/working-ops.ts'
+import { NOTE_KINDS, edgeKey, keyedEdgeStatement, noteOwner, noteSha, noteStatements, noteUpkeepStatements, readNote, readSources, sourceStatements, sourcesSha } from '~/_lib/working-ops.ts'
 
 export { ENTITY_ID_RE, deleteOwnedStatement }
 export const BLOCK_PATH_RE = /^section\.([a-z0-9-]+)\.block\.([A-Za-z0-9_-]+)$/
@@ -204,7 +204,7 @@ export async function checkWorkingDrift(env: Neo4jEnv, entityId: string, ops: Bu
       if (!from || !to) continue
       // A link with an id is found by it, wherever it leads now: an add may be moving it.
       const [row] = await runCypher<{ props: Record<string, unknown> }>(env, op.edgeId
-        ? `MATCH ()-[r:\`${op.type}\` {id: $edgeId}]->() RETURN properties(r) AS props`
+        ? `MATCH ()-[r:\`${op.type}\`]->() WHERE ${edgeKey(op.type)} = $edgeId RETURN properties(r) AS props`
         : `MATCH ${nodePattern('a', from.kind, 'fromKey')}-[r:\`${op.type}\`]->${nodePattern('b', to.kind, 'toKey')} RETURN properties(r) AS props`,
         { edgeId: op.edgeId ?? null, fromKey: from.key, toKey: to.key })
       const live = row?.props ?? null
@@ -456,7 +456,8 @@ export async function applyEntityOps(
         if (!from || !to) throw new Error(`remove-edge: malformed from/to (${op.from}, ${op.to})`)
         txStatements.push({
           statement:
-            `MATCH ${nodePattern('a', from.kind, 'fromKey')}-[r:\`${op.type}\`${op.edgeId ? ' {id: $edgeId}' : ''}]->${nodePattern('b', to.kind, 'toKey')}
+            `MATCH ${nodePattern('a', from.kind, 'fromKey')}-[r:\`${op.type}\`]->${nodePattern('b', to.kind, 'toKey')}
+             ${op.edgeId ? `WHERE ${edgeKey(op.type)} = $edgeId` : ''}
              DELETE r`,
           parameters: { fromKey: from.key, toKey: to.key, ...(op.edgeId ? { edgeId: op.edgeId } : {}) },
         })

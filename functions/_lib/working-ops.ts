@@ -80,18 +80,25 @@ export function noteOwner(op: SetNoteOp, kind: string, slug: string): string {
   return slug
 }
 
+/**
+ * How a link with an id is told apart, on `r`. A crew link from before the editors gave each one an id, or from a bundle,
+ * has none: it goes by its element id until a publish gives it one.
+ */
+export const edgeKey = (type: string, r = 'r'): string => type === 'CREW_OF' ? `coalesce(${r}.id, elementId(${r}))` : `${r}.id`
+
 /** The link with this id, made or moved to these ends. A moved link keeps what it carried. */
 export function keyedEdgeStatement(a: string, b: string, type: string, parameters: Record<string, unknown>): CypherStatement {
   return {
     statement: `MATCH ${a}, ${b}
-                OPTIONAL MATCH ()-[old:\`${type}\` {id: $edgeId}]->()
+                OPTIONAL MATCH ()-[old:\`${type}\`]->() WHERE ${edgeKey(type, 'old')} = $edgeId
                 WITH a, b, old, properties(old) AS kept
                 DELETE old
                 WITH a, b, kept
                 CREATE (a)-[r:\`${type}\`]->(b)
                 SET r = coalesce(kept, $stamp)
-                SET r += $props, r.id = $edgeId`,
-    parameters,
+                SET r += $props, r.id = $id`,
+    // An element id is not stable enough to store.
+    parameters: { ...parameters, id: String(parameters.edgeId).includes(':') ? crypto.randomUUID() : parameters.edgeId },
   }
 }
 

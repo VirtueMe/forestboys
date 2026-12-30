@@ -7,7 +7,7 @@
 import type { R2Bucket } from '@cloudflare/workers-types'
 import { runCypher, type Neo4jEnv } from './neo4j.ts'
 import { loadPageIndex } from './working-refs.ts'
-import { noteSha, readNote } from './working-ops.ts'
+import { edgeKey, noteSha, readNote } from './working-ops.ts'
 import { withoutCrew } from './working-crew-ops.ts'
 import { findEntity, loadCopy, otherEnd, saveOps, selfRef, type Entity, type Seen, type WorkingFailure } from './entity-working.ts'
 import type { WorkingKind } from '../../src/utils/workingCopy.ts'
@@ -59,6 +59,8 @@ export const RELATION_GROUPS = {
   attendees:   { kind: 'unit', inbound: true, ordered: true, type: 'ATTENDED', labels: ['Person'], fields: ['startDate', 'endDate', 'passed'], created: ADMIN_EDGE, changed: {} },
   locationStays: { kind: 'location', list: 'stays', inbound: true, type: 'STATIONED_AT', labels: ['Person'], keyed: true, fields: ['role', 'startDate', 'endDate', 'sourceRefs'], created: VERIFIED, changed: VERIFIED },
   stationStays:  { kind: 'station',  list: 'stays', inbound: true, type: 'STATIONED_AT', labels: ['Person'], keyed: true, fields: ['role', 'startDate', 'endDate', 'sourceRefs'], created: VERIFIED, changed: VERIFIED },
+  // A person can serve twice: each stint is a link of its own.
+  crew:        { kind: 'transport', inbound: true, type: 'CREW_OF', labels: ['Person'], keyed: true, fields: ['role', 'startDate', 'endDate'], created: ADMIN_EDGE, changed: VERIFIED },
   eventPeople:        { kind: 'event', on: 'Operation', list: 'people', inbound: true, ordered: true, type: 'PARTICIPATED_IN', labels: ['Person'], fields: [], created: ADMIN_EDGE, changed: {} },
   eventUnits:         { kind: 'event', on: 'Operation', list: 'units', inbound: true, type: 'PARTICIPATED_IN', labels: ['Unit'], ...BARE },
   eventOrganizations: { kind: 'event', on: 'Operation', list: 'organizations', type: 'ORCHESTRATED_BY', labels: ['Organization'], ...BARE },
@@ -103,7 +105,7 @@ export async function liveLinks(env: Neo4jEnv, entity: Entity, name: GroupName):
   return runCypher<LiveLink>(env, `
     MATCH (:${entity.label} {slug: $slug})${a}[r:\`${group.type}\`]${b}(t:${group.labels.join('|')})
     ${group.where || group.edgeWhere ? `WHERE ${[group.where, group.edgeWhere].filter(Boolean).join(' AND ')}` : ''}
-    RETURN labels(t)[0] AS label, t.slug AS slug, r.id AS edgeId, properties(r) AS props, coalesce(t.canonicalName, t.codeName, t.title, t.name) AS name
+    RETURN labels(t)[0] AS label, t.slug AS slug, ${edgeKey(group.type)} AS edgeId, properties(r) AS props, coalesce(t.canonicalName, t.codeName, t.title, t.name) AS name
     ${group.ordered ? 'ORDER BY coalesce(r.order, 999), r.startDate, name' : ''}`, { slug: entity.slug }, 'Read')
 }
 

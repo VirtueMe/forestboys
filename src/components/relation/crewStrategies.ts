@@ -1,7 +1,7 @@
 /**
  * Crew of a Transport — `(:Person)-[:CREW_OF]->(:Transport)`, one entry per
  * edge (`edgeId`): a person can serve twice or change role. No notes.
- * Server side: functions/_lib/crew.ts.
+ * Server side: functions/api/admin/transport/[slug]/crew.ts.
  */
 
 import { readQuery } from '@/composables/useNeo4j.ts'
@@ -24,7 +24,7 @@ export const TransportCrewStrategy: RelationStrategy = {
     const rows = await readQuery<CrewRow>('relation.transportCrew', { slug: transportSlug })
     return rows.map((r): RelationEntry => ({ ...r, sections: [], hasDescription: false }))
   },
-  saveEntries(transportSlug, entries) {
+  saveEntries(transportSlug, entries, send) {
     return saveEdgeEntries(
       `/api/admin/transport/${encodeURIComponent(transportSlug)}/crew`, 'crew',
       entries,
@@ -35,6 +35,7 @@ export const TransportCrewStrategy: RelationStrategy = {
         startDate:  e.startDate,
         endDate:    e.endDate,
       })),
+      {}, send,
     )
   },
   saveNote: () => Promise.reject(new Error('Mannskap har ingen notater')),

@@ -16,6 +16,7 @@
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
 import { usePageWorking } from './usePageWorking.ts'
+import { layRelations } from '@/utils/layRelations.ts'
 import type { WorkingView } from './useWorkingCopy.ts'
 import { core, partsOf, PART } from '@/utils/settled.ts'
 import type { SlideImage } from '@/components/ImageSlider.vue'
@@ -107,6 +108,7 @@ export function useTransportData(options: { working?: boolean } = {}) {
       .map(([field, prop]) => [field, view.props[prop].to ?? (field === 'name' ? '' : null)]))
     transport.value = { ...transport.value, ...saved }
     if (view.sections) savedSections.value = view.sections
+    crew.value = layRelations(crew.value, 'crew', view.links ?? [], [])
   }
   const { working, begin, reset } = usePageWorking('transport', lay, () => !!transport.value, options.working !== false)
 

@@ -13,6 +13,8 @@ const { decorateNames }   = await import('~/_lib/working-names.ts')
 const { pickerQueries }   = await import('~/_queries/picker.ts')
 const { registreQueries } = await import('~/_queries/registre.ts')
 
+const crew = await import('./transport/[slug]/crew.ts')
+
 const ENDPOINTS = {
   transport: {
     label:    'Transport',
@@ -132,3 +134,83 @@ for (const [kind, k] of Object.entries(ENDPOINTS)) {
     })
   })
 }
+
+describe.skipIf(!ENABLED)('the crew of a transport, against the local Neo4j', () => {
+  const slug = `${P}crewed`, ola = `${P}ola`, kari = `${P}kari`, skipper = `${P}skipper`, pilot = `${P}pilot`
+  const { index, working, publish } = ENDPOINTS.transport
+  beforeAll(async () => {
+    await cleanup()
+    await q(`
+      CREATE (t:Transport {slug: $slug, id: $slug, canonicalName: 'Båt', kind: 'aircraft', state: 'published'})
+      CREATE (:Person {slug: $ola, id: $ola, canonicalName: 'Ola', state: 'published'})-[:CREW_OF {state: 'candidate', sourceRef: 'import'}]->(t)
+      CREATE (:Person {slug: $kari, id: $kari, canonicalName: 'Kari', state: 'published'})
+      CREATE (:Role {key: $skipper, name: 'skipper', scopes: ['crew'], kinds: ['vessel']})
+      CREATE (:Role {key: $pilot, name: 'pilot', scopes: ['crew'], kinds: ['aircraft']})`, { slug, ola, kari, skipper, pilot })
+  })
+  afterAll(async () => {
+    await q(`MATCH (r:Role) WHERE r.key STARTS WITH 'zz-test-' DETACH DELETE r`)
+    await cleanup()
+  })
+
+  const view = async () => (await call(working.onRequestGet, 'GET', { slug })).body
+  const seen = async () => {
+    const etag = (await view()).etag as string | null
+    return (etag ? { 'X-Working-Etag': etag } : {}) as Record<string, string>
+  }
+  const save = async (list: unknown[]) => call(crew.onRequestPatch, 'PATCH', { slug }, { crew: list }, await seen())
+  const links = () => q<{ id: string | null; person: string; role: string | null; from: string | null; state: string; sourceRef: string }>(`
+    MATCH (p:Person)-[r:CREW_OF]->(:Transport {slug: $slug})
+    RETURN r.id AS id, p.slug AS person, r.role AS role, r.startDate AS from, r.state AS state, r.sourceRef AS sourceRef
+    ORDER BY person, from`, { slug })
+  /** The id the page has for the link that has none: what `relation.transportCrew` reads. */
+  const elementKey = () => q<{ key: string }>(`MATCH (:Person {slug: $ola})-[r:CREW_OF]->() RETURN elementId(r) AS key`, { ola }).then(r => r[0].key)
+
+  it('sending the published crew changes nothing', async () => {
+    expect((await save([{ id: await elementKey(), personSlug: ola }])).status).toBe(200)
+    expect((await view()).pending).toBe(false)
+  })
+
+  it('refuses a role that does not fit the saved kind, an unknown person and a bad period', async () => {
+    expect((await save([{ personSlug: kari, role: skipper }])).body.error).toBe('Rollen «skipper» passer ikke for fly')
+    expect((await call(index.onRequestPatch, 'PATCH', { slug }, { kind: 'vessel' }, await seen())).status).toBe(200)
+    expect((await save([{ personSlug: kari, role: pilot }])).body.error).toBe('Rollen «pilot» passer ikke for fartøy')
+    expect((await save([{ personSlug: `${P}nobody` }])).status).toBe(400)
+    expect((await save([{ personSlug: kari, startDate: '1944', endDate: '1943' }])).status).toBe(400)
+  })
+
+  it('a link without an id is changed in place and gets one, and two stints of one person are kept', async () => {
+    const before = await links()
+    const out = await save([
+      { id: await elementKey(), personSlug: ola, startDate: '1942' },
+      { personSlug: kari, role: skipper, startDate: '1943' },
+      { personSlug: kari, startDate: '1944' },
+    ])
+    expect(out.status).toBe(200)
+    expect(await links()).toEqual(before)
+    expect(((await view()).links as { list: string }[]).map(l => l.list)).toEqual(['crew', 'crew', 'crew'])
+
+    expect((await call(publish.onRequestPost, 'POST', { slug }, {}, await seen())).body).toMatchObject({ ok: true })
+    const after = await links()
+    expect(after.map(l => [l.person, l.role, l.from, l.state, l.sourceRef])).toEqual([
+      [kari, skipper, '1943', 'verified', 'admin-edit'],
+      [kari, null, '1944', 'verified', 'admin-edit'],
+      [ola, null, '1942', 'verified', 'import'],
+    ])
+    expect(after.every(l => l.id && !l.id.includes(':'))).toBe(true)
+  })
+
+  it('a stint taken off is removed on publish, the other stays', async () => {
+    const [first, , third] = await links()
+    expect((await save([{ id: first.id, personSlug: kari, role: skipper, startDate: '1943' }, { id: third.id, personSlug: ola, startDate: '1942' }])).status).toBe(200)
+    expect((await call(publish.onRequestPost, 'POST', { slug }, {}, await seen())).status).toBe(200)
+    expect((await links()).map(l => [l.person, l.from])).toEqual([[kari, '1943'], [ola, '1942']])
+  })
+
+  it('a link without an id can be taken off', async () => {
+    await q(`MATCH (:Person {slug: $ola})-[r:CREW_OF]->() REMOVE r.id`, { ola })
+    const [first] = await links()
+    expect((await save([{ id: first.id, personSlug: kari, role: skipper, startDate: '1943' }])).status).toBe(200)
+    expect((await call(publish.onRequestPost, 'POST', { slug }, {}, await seen())).status).toBe(200)
+    expect((await links()).map(l => l.person)).toEqual([kari])
+  })
+})
