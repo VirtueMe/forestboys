@@ -398,10 +398,11 @@ test.describe('an incident with a working copy', () => {
   })
 })
 
-// And a transport's and a piece of equipment's (#626): a field, and the list each has of its own.
+// And a transport's and a piece of equipment's (#626), and an organization's (#627): a field, and a list of its own.
 for (const c of [
   { kind: 'transport', header: 'x-working-transport', field: '#edit-transport-unit', prop: 'unit', label: 'Enhet', list: 'crew', type: 'CREW_OF', target: 'kari', name: 'Kari Mannskap' },
   { kind: 'equipment', header: 'x-working-equipmenttype', field: '#edit-equipment-period', prop: 'period', label: 'Periode', list: 'paired', type: 'PAIRED_WITH', target: 'eureka', name: 'Eureka Prøve' },
+  { kind: 'organization', header: 'x-working-organization', field: '#edit-country', prop: 'country', label: 'Land', list: 'operations', type: 'ORCHESTRATED_BY', target: 'proveop', name: 'Prøveoperasjonen' },
 ] as const) {
   test.describe(`the ${c.kind} page with a working copy`, () => {
     const target = PAGES.find(p => p.kind === c.kind)!

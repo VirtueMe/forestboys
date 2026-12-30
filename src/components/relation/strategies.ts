@@ -744,8 +744,7 @@ export const EventTransportStrategy: RelationStrategy = {
  * order. Description is modelled as a Description node owned by the
  * Organization:
  *   (o:Organization)-[:HAS_MEMBER_UNIT_NOTE]->(d:Description)-[:ABOUT_UNIT]->(u:Unit)
- * sourceRefs on existing edges are preserved by the backend (MERGE + SET
- * named fields only).
+ * A save waits in the organization's working copy (#627).
  */
 interface UnitPartOfRow {
   targetSlug: string
@@ -775,8 +774,8 @@ export const OrganizationUnitsStrategy: RelationStrategy = {
     const rows = await readQuery<UnitPartOfRow>('relation.organizationUnits', { slug: orgSlug })
     return rows.map(unitPartOfRowToEntry)
   },
-  async saveEntries(orgSlug, entries) {
-    const res = await authFetch(`/api/admin/organization/${encodeURIComponent(orgSlug)}/units`, {
+  async saveEntries(orgSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/organization/${encodeURIComponent(orgSlug)}/units`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -792,7 +791,7 @@ export const OrganizationUnitsStrategy: RelationStrategy = {
       throw new Error(body.error ?? `HTTP ${res.status}`)
     }
   },
-  async saveNote(orgSlug, unitSlug, sections) {
+  async saveNote(orgSlug, unitSlug, sections, send = authFetch) {
     const payload = {
       sections: [...sections].sort((a, b) => a.order - b.order).map(s => ({
         order:         s.order,
@@ -801,7 +800,7 @@ export const OrganizationUnitsStrategy: RelationStrategy = {
         sourcedFromId: s.sourcedFrom?.id ?? null,
       })),
     }
-    const res = await authFetch(
+    const res = await send(
       `/api/admin/organization/${encodeURIComponent(orgSlug)}/member-unit-note/${encodeURIComponent(unitSlug)}`,
       {
         method:  'PATCH',
@@ -841,8 +840,8 @@ export const OrgOperationsStrategy: RelationStrategy = {
       hasDescription: false,
     }))
   },
-  async saveEntries(orgSlug, entries) {
-    const res = await authFetch(`/api/admin/organization/${encodeURIComponent(orgSlug)}/operations`, {
+  async saveEntries(orgSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/organization/${encodeURIComponent(orgSlug)}/operations`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -871,8 +870,8 @@ export const OrgIncidentsStrategy: RelationStrategy = {
       hasDescription: false,
     }))
   },
-  async saveEntries(orgSlug, entries) {
-    const res = await authFetch(`/api/admin/organization/${encodeURIComponent(orgSlug)}/incidents`, {
+  async saveEntries(orgSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/organization/${encodeURIComponent(orgSlug)}/incidents`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

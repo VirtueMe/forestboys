@@ -60,7 +60,7 @@ export interface BundleManifest extends BundleOriginFields {
 
 export interface InitialDescription { order: number; content: string }
 
-export type NoteName = 'membership' | 'attendance' | 'incident' | 'operation' | 'stay' | 'rank'
+export type NoteName = 'membership' | 'attendance' | 'incident' | 'operation' | 'stay' | 'rank' | 'member-unit'
 
 /** The note on one of a person's relations, as a working copy holds it (working-ops.ts writes it). */
 export interface SetNoteOp {

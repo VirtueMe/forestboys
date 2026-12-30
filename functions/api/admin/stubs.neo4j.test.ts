@@ -47,8 +47,8 @@ const call = async (handler: unknown, method: string, params: Record<string, str
 }
 const node = async (slug: string) => (await q<{ labels: string[]; p: Record<string, unknown> }>(
   `MATCH (n {slug: $slug}) RETURN labels(n) AS labels, properties(n) AS p`, { slug }))[0]
-const entity = async (kind: 'unit' | 'location' | 'station' | 'event' | 'person', slug: string) => (await findEntity(env, kind, slug))!
-const publish = async (kind: 'unit' | 'location' | 'station' | 'event' | 'person', slug: string) => {
+const entity = async (kind: 'unit' | 'location' | 'station' | 'event' | 'person' | 'organization', slug: string) => (await findEntity(env, kind, slug))!
+const publish = async (kind: 'unit' | 'location' | 'station' | 'event' | 'person' | 'organization', slug: string) => {
   const e = await entity(kind, slug)
   return publishCopy(env, bucket, e, (await loadCopy(bucket, e)).etag, actor)
 }
@@ -136,10 +136,15 @@ describe.skipIf(!ENABLED)('create, duplicate and delete use the working copy, ag
     expect(view.links).toEqual([expect.objectContaining({ list: 'operations', action: 'add', targetSlug: slug, targetName: 'Op' })])
   })
 
-  it('a new event from an organization keeps the link in the event\'s copy, and publishing gives the graph both', async () => {
+  it('a new event from an organization keeps the link in the organization\'s copy, and publishing it gives the graph the link', async () => {
     const slug = `${P}op2`
     await call(event.onRequestPost, 'POST', {}, { kind: 'operation', slug, name: 'Op 2', forOrg: `${P}org` })
+    const view = await copyView(env, bucket, await entity('organization', `${P}org`))
+    expect(view.links).toEqual([expect.objectContaining({ list: 'operations', action: 'add', targetSlug: slug, targetName: 'Op 2' })])
+
     expect(await publish('event', slug)).not.toHaveProperty('error')
+    expect(await q(`MATCH ({slug: $slug})-[r]-() RETURN type(r) AS t`, { slug })).toEqual([])
+    expect(await publish('organization', `${P}org`)).not.toHaveProperty('error')
     expect(await q(`MATCH ({slug: $slug})-[:ORCHESTRATED_BY]->(o) RETURN o.slug AS o`, { slug })).toEqual([{ o: `${P}org` }])
     expect((await node(slug)).p).toMatchObject({ codeName: 'Op 2', state: 'published' })
   })
@@ -161,11 +166,11 @@ describe.skipIf(!ENABLED)('create, duplicate and delete use the working copy, ag
   const waitingLinks = async () => (await loadCopy(bucket, await entity('person', `${P}kari`))).copy.ops
     .flatMap(o => o.op === 'add-edge' ? [`${o.type} ${o.to}`] : [])
 
-  it('a new incident from an organization can be opened, and published with the link', async () => {
+  it('a new incident from an organization waits in its incident list, and publishing gives the graph the link', async () => {
     const { slug } = await newEvent('inc-org', 'incident', { forOrg: `${P}org` })
-    const view = await copyView(env, bucket, await entity('event', slug))
-    expect(view.links).toEqual([expect.objectContaining({ list: 'organizations', targetSlug: `${P}org` })])
-    expect(await publish('event', slug)).not.toHaveProperty('error')
+    const view = await copyView(env, bucket, await entity('organization', `${P}org`))
+    expect(view.links).toEqual([expect.objectContaining({ list: 'incidents', targetSlug: slug })])
+    expect(await publish('organization', `${P}org`)).not.toHaveProperty('error')
   })
 
   it('deleting a new event takes the link waiting on the person\'s page with it', async () => {

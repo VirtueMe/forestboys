@@ -28,6 +28,7 @@ const NOTE_LISTS: Partial<Record<string, Partial<Record<NoteName, RelationList>>
   location: { stay: 'stays' },
   station:  { stay: 'stays' },
   event:    { operation: 'people', incident: 'people' },
+  organization: { 'member-unit': 'units' },
 }
 
 const onSelf = (name: GroupName, self: string) => {
@@ -90,7 +91,7 @@ async function withSources(env: Neo4jEnv, sections: Sourced[]) {
 const FIELD_LABELS: Record<string, string> = {
   canonicalName: 'Navn', slug: 'Adresse', secretName: 'Dekknavn', birthYear: 'Fødselsår', home: 'Hjemsted', type: 'Type',
   lat: 'Breddegrad', lng: 'Lengdegrad', category: 'Kategori', sourceRefs: 'Kilder', activeFrom: 'Aktiv fra', activeTo: 'Aktiv til',
-  formalName: 'Formelt navn', codeName: 'Navn', title: 'Navn', date: 'Dato', color: 'Farge', country: 'Land', kind: 'Kategori', unit: 'Enhet', regser: 'Registrering', reserve: 'Reserve', subtype: 'Undertype', period: 'Periode', foundedDate: 'Etablert', dissolvedDate: 'Oppløst',
+  formalName: 'Formelt navn', abbreviation: 'Forkortelse', sortingName: 'Sorteringsnavn', codeName: 'Navn', title: 'Navn', date: 'Dato', color: 'Farge', country: 'Land', kind: 'Kategori', unit: 'Enhet', regser: 'Registrering', reserve: 'Reserve', subtype: 'Undertype', period: 'Periode', foundedDate: 'Etablert', dissolvedDate: 'Oppløst',
 }
 const VALUE_LABELS: Record<string, string> = { civilian: 'Sivil', soldier: 'Soldat', aircraft: 'Fly', vessel: 'Fartøy', true: 'ja', false: 'nei' }
 

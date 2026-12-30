@@ -11,6 +11,8 @@ import { RANK_NOTE, STAY_NOTE, repointNoteStatements } from './edge-note.ts'
 import { SECTION_SOURCES, sectionRows } from './section-statements.ts'
 
 export interface NoteKind {
+  /** Whose note it is; a person's when left out. */
+  ownerLabel?: 'Organization'
   noteEdge:    string
   aboutEdge:   string
   targetLabel: string | null   // null: the note is about one edge, found by its id
@@ -31,6 +33,8 @@ export const NOTE_KINDS = {
   operation:  onTarget('HAS_OPERATION_NOTE', 'ABOUT_OPERATION', 'Operation', 'operation'),
   stay:       onEdge(STAY_NOTE, 'stay'),
   rank:       onEdge(RANK_NOTE, 'rank'),
+  // The organization's own note about one of its units (#627).
+  'member-unit': { ...onTarget('HAS_MEMBER_UNIT_NOTE', 'ABOUT_UNIT', 'Unit', 'member-unit'), ownerLabel: 'Organization' },
 } satisfies Record<NoteName, NoteKind>
 
 export type NoteSection = SetNoteOp['sections'][number]
@@ -63,7 +67,7 @@ export async function readSources(env: Neo4jEnv, match: string, parameters: Reco
 function noteAt(name: NoteName, target: string): { match: string; key: string } {
   const k: NoteKind = NOTE_KINDS[name]
   return k.targetLabel
-    ? { match: `(:Person {slug: $slug})-[:${k.noteEdge}]->(d:Description)-[:${k.aboutEdge}]->(:\`${k.targetLabel}\` {slug: $target})`, key: target.slice(target.indexOf(':') + 1) }
+    ? { match: `(:${k.ownerLabel ?? 'Person'} {slug: $slug})-[:${k.noteEdge}]->(d:Description)-[:${k.aboutEdge}]->(:\`${k.targetLabel}\` {slug: $target})`, key: target.slice(target.indexOf(':') + 1) }
     : { match: `(:Person {slug: $slug})-[:${k.noteEdge}]->(d:Description {${k.keyProp}: $target})`, key: target }
 }
 
@@ -73,10 +77,12 @@ export async function readNote(env: Neo4jEnv, slug: string, name: NoteName, targ
   return rows.map(r => ({ ...r, order: Number(r.order) }))
 }
 
-/** The slug of the person a `set-note` op is the note of: the op's `owner`, else the entity it is on. */
+/** The slug of whoever a `set-note` op is the note of: the op's `owner`, else the entity it is on. */
 export function noteOwner(op: SetNoteOp, kind: string, slug: string): string {
   if (op.owner) return op.owner.slice(op.owner.indexOf(':') + 1)
-  if (kind !== 'Person') throw new Error(`set-note: ${kind}:${slug} is not a Person`)
+  const k: NoteKind = NOTE_KINDS[op.note]
+  const owner = k.ownerLabel ?? 'Person'
+  if (kind !== owner) throw new Error(`set-note: ${kind}:${slug} is not a ${owner}`)
   return slug
 }
 
@@ -128,7 +134,7 @@ export function noteStatements(slug: string, op: SetNoteOp): CypherStatement[] {
 
   const idPrefix = k.targetLabel ? `desc:${k.idKind}:${slug}:${key}` : `desc:${k.idKind}:${key}`
   const at = k.targetLabel
-    ? `MATCH (p:Person {slug: $slug}) MATCH (t:\`${k.targetLabel}\` {slug: $target})`
+    ? `MATCH (p:${k.ownerLabel ?? 'Person'} {slug: $slug}) MATCH (t:\`${k.targetLabel}\` {slug: $target})`
     : `MATCH (p:Person {slug: $slug})-[:${k.edge} {id: $target}]->(t)`
   return [wipe, {
     statement: `

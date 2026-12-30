@@ -7,7 +7,7 @@
  * The edge, the note edge and the label of each list are written here, never sent by a request: one query per list.
  */
 
-import { CREW_NAMES, PLACE_TARGET_NAMES, TARGET_NAMES, UNIT_TARGET_NAMES, defineQueries, visible, type QueryDef, EVENT_TARGET_NAMES, TRANSPORT_TARGET_NAMES, EQUIPMENT_TARGET_NAMES } from './define.ts'
+import { CREW_NAMES, PLACE_TARGET_NAMES, TARGET_NAMES, UNIT_TARGET_NAMES, defineQueries, visible, type QueryDef, EVENT_TARGET_NAMES, TRANSPORT_TARGET_NAMES, EQUIPMENT_TARGET_NAMES, ORGANIZATION_TARGET_NAMES } from './define.ts'
 
 const slug = { slug: 'string' } as const
 
@@ -207,9 +207,9 @@ export const relationQueries = defineQueries('relation', {
   incidentOperation: { workingNames: EVENT_TARGET_NAMES, ...plain(
     "(t:Operation)-[:RELATED_TO {kind: 'contains'}]->(i:Incident {slug: $slug})", 'i',
     't.slug AS targetSlug, t.codeName AS targetName', 'targetName', '\n      LIMIT 1') },
-  operationOrganizations: plain(
+  operationOrganizations: { workingNames: { ...ORGANIZATION_TARGET_NAMES, sort: true }, ...plain(
     '(op:Operation {slug: $slug})-[:ORCHESTRATED_BY]->(t:Organization)', 'op',
-    't.slug AS targetSlug, t.canonicalName AS targetName', 'targetName'),
+    't.slug AS targetSlug, t.canonicalName AS targetName', 'targetName') },
   operationUnits: { workingNames: { ...UNIT_TARGET_NAMES, sort: true }, ...plain(
     '(t:Unit)-[:PARTICIPATED_IN]->(op:Operation {slug: $slug})', 'op',
     't.slug AS targetSlug, t.canonicalName AS targetName', 'targetName') },

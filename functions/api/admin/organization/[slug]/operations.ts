@@ -1,20 +1,20 @@
 /**
- * PATCH /api/admin/organization/:slug/operations — replace the set of
- * Operations ORCHESTRATED_BY this Organization. Mirror of /units.
+ * PATCH /api/admin/organization/:slug/operations — save the set of Operations
+ * ORCHESTRATED_BY this Organization to the working copy (#627, header `X-Working-Etag`).
  *
  * Body: { operations: [{ operationSlug }, ...] }
- *
- * Existing ORCHESTRATED_BY edges to operations not in the list are
- * removed; new ones for operations in the list are MERGE'd. No other
- * edge metadata is touched.
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { saveRelations } from '~/_lib/entity-working-relations.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING:        R2Bucket
 }
 
 interface Body {
@@ -28,38 +28,17 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
   const slug = String(params.slug)
   const body = await request.json<Body>().catch(() => null)
   if (!body) return json({ error: 'Invalid JSON' }, 400)
-  if (!Array.isArray(body.operations)) return json({ error: 'operations must be an array' }, 400)
-  for (const o of body.operations) {
-    if (typeof o.operationSlug !== 'string' || !o.operationSlug) {
-      return json({ error: 'Bad operationSlug' }, 400)
-    }
+  const operations = body.operations
+  if (!Array.isArray(operations)) return json({ error: 'operations must be an array' }, 400)
+  for (const o of operations) {
+    if (typeof o.operationSlug !== 'string' || !o.operationSlug) return json({ error: 'Bad operationSlug' }, 400)
   }
 
-  const keepSlugs = body.operations.map(o => o.operationSlug)
-
-  try {
-    const res = await updateEntity(env, {
-      labels: ['Organization'], slug, actor: actorOf(guard), via: 'editor', summary: ['edge:ORCHESTRATED_BY'],
-      extra: [
-        { statement: `
-      MATCH (op:Operation)-[r:ORCHESTRATED_BY]->(o:Organization {slug: $slug})
-      WHERE NOT op.slug IN $keepSlugs
-      DELETE r
-    `, parameters: { slug, keepSlugs } },
-        ...(keepSlugs.length ? [{ statement: `
-        MATCH (o:Organization {slug: $slug})
-        UNWIND $keepSlugs AS opSlug
-        MATCH (op:Operation {slug: opSlug})
-        MERGE (op)-[:ORCHESTRATED_BY]->(o)
-      `, parameters: { slug, keepSlugs } }] : []),
-      ],
-    })
-    if (res === 'missing') return json({ error: 'Finnes ikke: organization ' + slug }, 404)
-
-    return json({ ok: true, count: keepSlugs.length })
-  } catch (e) {
-    return json({ error: (e as Error).message }, 502)
-  }
+  return onEntity(env, 'organization', slug, async (organization) => {
+    const out = await saveRelations(env, env.WORKING, organization, seenEtag(request), actorOf(guard), 'orgOperations',
+      operations.map(o => ({ label: 'Operation', slug: o.operationSlug })))
+    return 'error' in out ? out : { count: operations.length, etag: out.etag }
+  })
 }
 
 function json(data: unknown, status = 200): Response {

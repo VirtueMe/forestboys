@@ -29,6 +29,8 @@ interface Group {
   symmetric?: boolean
   /** The editor sets the order of the list, kept as `order` on the link. */
   ordered?: boolean
+  /** An ordered list that has no numbers gets them as soon as something is added: the order chosen is then kept. */
+  numbered?: boolean
   type:    string
   labels:  string[]
   /** Narrows the targets of the list, as Cypher on `t`. */
@@ -67,6 +69,9 @@ export const RELATION_GROUPS = {
   crew:        { kind: 'transport', inbound: true, type: 'CREW_OF', labels: ['Person'], keyed: true, freshOnMove: true, fields: ['role', 'startDate', 'endDate'], created: ADMIN_EDGE, changed: VERIFIED },
   // A pairing waits in the copy of the page it was made on, as every link, and shows on the other once published.
   equipmentPaired: { kind: 'equipment', list: 'paired', symmetric: true, type: 'PAIRED_WITH', labels: ['EquipmentType'], ...BARE },
+  orgUnits:      { kind: 'organization', list: 'units', inbound: true, ordered: true, numbered: true, type: 'PART_OF', labels: ['Unit'], fields: ['role'], created: {}, changed: {} },
+  orgOperations: { kind: 'organization', list: 'operations', inbound: true, type: 'ORCHESTRATED_BY', labels: ['Operation'], ...BARE },
+  orgIncidents:  { kind: 'organization', list: 'incidents', inbound: true, type: 'ORCHESTRATED_BY', labels: ['Incident'], ...BARE },
   eventPeople:        { kind: 'event', on: 'Operation', list: 'people', inbound: true, ordered: true, type: 'PARTICIPATED_IN', labels: ['Person'], fields: [], created: ADMIN_EDGE, changed: {} },
   eventUnits:         { kind: 'event', on: 'Operation', list: 'units', inbound: true, type: 'PARTICIPATED_IN', labels: ['Unit'], ...BARE },
   eventOrganizations: { kind: 'event', on: 'Operation', list: 'organizations', type: 'ORCHESTRATED_BY', labels: ['Organization'], ...BARE },
@@ -139,11 +144,12 @@ const keyOf = (group: Group, ref: string, edgeId: string | null | undefined) => 
  * The `order` of each link sent, by key, when the editor's order is not the published one. A list left in its order keeps
  * what the graph holds, so saving it marks nothing; one added at the end gets the next number, if the list has numbers.
  */
-function orders(live: LiveLink[], keys: string[], keyOfLive: (l: LiveLink) => string): Map<string, number | null> {
+function orders(live: LiveLink[], keys: string[], keyOfLive: (l: LiveLink) => string, numbered = false): Map<string, number | null> {
   const published = live.map(keyOfLive)
   const kept = published.filter(k => keys.includes(k))
   const added = keys.filter(k => !published.includes(k))
-  if ([...kept, ...added].join('\n') !== keys.join('\n')) return new Map(keys.map((k, i) => [k, i + 1]))
+  const unnumbered = numbered && added.length > 0 && !live.some(l => typeof l.props.order === 'number')
+  if (unnumbered || [...kept, ...added].join('\n') !== keys.join('\n')) return new Map(keys.map((k, i) => [k, i + 1]))
   const held = new Map(live.map(l => [keyOfLive(l), typeof l.props.order === 'number' ? l.props.order : null]))
   const numbers = [...held.values()].filter((n): n is number => n !== null)
   let next = numbers.length ? Math.max(...numbers) : null
@@ -158,7 +164,7 @@ function edgeOps(group: Group, entity: Entity, live: LiveLink[], links: Link[]):
   for (const l of live) published.set(liveKey(l), [...(published.get(liveKey(l)) ?? []), l])
   const asSent = new Map(links.map(l => [keyOf(group, `${l.label}:${l.slug}`, l.edgeId), l]))
   const fields = group.ordered ? [...group.fields, 'order'] : group.fields
-  const order = group.ordered ? orders(live, [...asSent.keys()], liveKey) : null
+  const order = group.ordered ? orders(live, [...asSent.keys()], liveKey, group.numbered) : null
   const pick = (props: Record<string, unknown>) => Object.fromEntries(fields.map(f => [f, props[f] ?? null]))
   const ids = (edgeId: string | null | undefined) => group.keyed && edgeId ? { edgeId } : {}
 

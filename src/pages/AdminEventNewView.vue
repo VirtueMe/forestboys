@@ -198,9 +198,8 @@ async function save() {
       return
     }
     const newSlug = body.slug ?? slug.value
-    // Prefer returnTo with auto-expand hint; fall back to the event's own page. An organization has no working copy, so
-    // the link waits in the event's and its page does not list the event yet (#611).
-    if (returnTo && !forOrg.value) {
+    // Prefer returnTo with auto-expand hint; fall back to the event's own page.
+    if (returnTo) {
       void router.push({ path: returnTo, query: { expandEvent: newSlug } })
     } else {
       void router.push(`/events/${newSlug}`)

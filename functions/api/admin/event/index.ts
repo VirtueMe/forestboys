@@ -4,8 +4,7 @@
  * Body: { kind: 'incident' | 'operation', slug, name, date?, forPerson?, forOrg? }
  *
  * The event is a stub and a working copy (#611); nothing but the bare page is written to the graph. The first link, when
- * the editor came from a person or an organization, waits in a working copy too: in the person's, so it shows on that page,
- * and for an organization, which has none, in the event's.
+ * the editor came from a person or an organization, waits in that page's working copy, so it shows there (#627).
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
@@ -69,10 +68,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
 
     const person = forPerson ? await findEntity(env, 'person', forPerson) : null
     if (forPerson && !person) return json({ error: `Finnes ikke: person ${forPerson}` }, 404)
-    const [org] = forOrg
-      ? await runCypher<{ id: string }>(env, `MATCH (o:Organization {slug: $forOrg}) RETURN o.id AS id`, { forOrg }, 'Read')
-      : []
-    if (forOrg && !org?.id) return json({ error: `Finnes ikke: organization ${forOrg}` }, 404)
+    const org = forOrg ? await findEntity(env, 'organization', forOrg) : null
+    if (forOrg && !org) return json({ error: `Finnes ikke: organization ${forOrg}` }, 404)
 
     const actor = actorOf(guard)
     const made = await createStub(env, env.WORKING, {
@@ -82,7 +79,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
 
     // An event without the link it was made for is not what was asked for.
     try {
-      if (org) await addLink(env.WORKING, made.entity, actor, { type: 'ORCHESTRATED_BY', from: selfRef(made.entity), to: `Organization:${org.id}`, props: {} })
+      if (org) await addLink(env.WORKING, org, actor, { type: 'ORCHESTRATED_BY', from: selfRef(made.entity), to: selfRef(org), props: {} })
       if (person) await addLink(env.WORKING, person, actor, { type: personEdge, from: selfRef(person), to: selfRef(made.entity), props: { state: 'verified', sourceRef: 'admin-edit' } })
     } catch (e) {
       await deleteStub(env, env.WORKING, made.entity, actor)

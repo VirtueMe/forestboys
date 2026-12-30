@@ -46,6 +46,15 @@ export const entityNoteHandler = (kind: EntityNoteKind): PagesFunction<Env> => a
   const sections = parseSections(body)
   if (typeof sections === 'string') return json({ error: sections }, 400)
 
+  // An organization's note about a unit is its own page's (#627).
+  if (kind.ownerLabel === 'Organization') {
+    return onEntity(env, 'organization', ownerSlug, async (organization) => {
+      const out = await saveNote(env, env.WORKING, organization, seenEtag(request), actorOf(guard),
+        kind.idKind as NoteName, `${kind.targetLabel}:${target}`, sections)
+      return 'error' in out ? out : { count: sections.length, etag: out.etag }
+    })
+  }
+
   // From the person's own page it is saved to the working copy (#539).
   if (kind.ownerLabel === 'Person' && request.headers.has(PERSON_HEADER)) {
     return onEntity(env, 'person', ownerSlug, async (person) => {
