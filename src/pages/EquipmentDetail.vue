@@ -22,6 +22,12 @@
            EquipmentType. Bundles preview it through EquipmentDataKey. -->
       <AdminViewTabs :key="published" v-model="mode" kind="equipment" />
       <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
+      <HistoryPanel
+        v-if="mode === 'history' && !isProposalPreview"
+        kind="equipment"
+        :slug="equipmentSlug ?? ''"
+        @restored="onWorkingDone(equipmentSlug ?? '', equipmentSlug ?? '')"
+      />
 
       <EquipmentEditPane
         v-if="isAdmin"
@@ -41,7 +47,7 @@
       />
 
       <EquipmentViewPane
-        v-show="mode !== 'proposals'"
+        v-show="mode !== 'proposals' && mode !== 'history'"
         :preview-sections="previewSections"
         :legacy-descriptions="legacyDescriptions"
         :paired="paired.entries"
@@ -55,6 +61,7 @@
 <script setup lang="ts">
 import EntityStateMarker from '../components/EntityStateMarker.vue'
 import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import HistoryPanel from '../components/HistoryPanel.vue'
 import { useWorkingPage } from '../composables/useWorkingPage.ts'
 import { computed, inject, useTemplateRef } from 'vue'
 import { useEquipmentData, type EquipmentNode } from '../composables/useEquipmentData.ts'

@@ -21,6 +21,12 @@
 
       <AdminViewTabs :key="published" v-model="mode" kind="unit" :proposal-count="bundlesPanel.openBundles.value.length" />
       <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
+      <HistoryPanel
+        v-if="mode === 'history' && !isProposalPreview"
+        kind="unit"
+        :slug="unitSlug ?? ''"
+        @restored="onWorkingDone(unitSlug ?? '', unitSlug ?? '')"
+      />
 
       <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
         <BundleReviewPanel
@@ -51,7 +57,7 @@
       />
 
       <UnitViewPane
-        v-show="mode !== 'proposals'"
+        v-show="mode !== 'proposals' && mode !== 'history'"
         :preview-sections="previewSections"
         :legacy-descriptions="legacyDescriptions"
         :sub-units="subUnits"
@@ -71,6 +77,7 @@ import EntityStateMarker from '../components/EntityStateMarker.vue'
 import { computed, useTemplateRef, inject } from 'vue'
 import { useUnitData, type UnitNode } from '../composables/useUnitData.ts'
 import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import HistoryPanel from '../components/HistoryPanel.vue'
 import { useWorkingPage } from '../composables/useWorkingPage.ts'
 import { UnitDataKey } from '../composables/proposalDataInjection.ts'
 import { useAuth } from '../composables/useAuth.ts'

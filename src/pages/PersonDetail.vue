@@ -24,6 +24,12 @@
 
       <AdminViewTabs :key="published" v-model="mode" kind="person" :proposal-count="bundlesPanel.openBundles.value.length" />
       <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
+      <HistoryPanel
+        v-if="mode === 'history' && !isProposalPreview"
+        kind="person"
+        :slug="neo4jPerson?.slug ?? ''"
+        @restored="onWorkingDone(neo4jPerson?.slug ?? '', neo4jPerson?.slug ?? '')"
+      />
 
       <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
         <BundleReviewPanel
@@ -82,6 +88,7 @@ import { useRoute, useRouter } from 'vue-router'
 import DetailPage from '../components/DetailPage.vue'
 import AdminViewTabs from '../components/AdminViewTabs.vue'
 import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import HistoryPanel from '../components/HistoryPanel.vue'
 import { useWorkingPage } from '../composables/useWorkingPage.ts'
 import BundleReviewPanel from '../components/BundleReviewPanel.vue'
 import { useAuth } from '../composables/useAuth.ts'

@@ -13,6 +13,7 @@
  * history log.
  */
 
+import { withHistory } from '~/_lib/revisions.ts'
 import { invalidateSitemap, opsChangeUrls, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import {
@@ -131,7 +132,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
     }
 
     try {
-      const summary = await applyEntityOps(env, entityId, payload, bundleId, acceptedAt, { actor: { id: guard.id, name: guard.name }, via: 'bundle' })
+      const summary = await withHistory(env, env.WORKING, entityId, { actor: { id: guard.id, name: guard.name }, channel: 'bundle', bundleId, ops: payload.ops },
+        () => applyEntityOps(env, entityId, payload, bundleId, acceptedAt, { actor: { id: guard.id, name: guard.name }, via: 'bundle' }))
       if (opsChangeUrls(payload.ops)) waitUntil(invalidateSitemap(env))
       await env.PROPOSALS.put(
         `history/${entityId}/${acceptedAt}-apply.json`,

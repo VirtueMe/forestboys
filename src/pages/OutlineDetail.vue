@@ -83,6 +83,13 @@
         />
       </template>
 
+      <HistoryPanel
+        v-if="isAdmin && mode === 'history' && !isProposalPreview"
+        kind="outline"
+        :slug="item.slug"
+        @restored="onWorkingDone(item.slug, item.slug)"
+      />
+
       <!-- View panes -->
       <template v-if="!isAdmin || mode === 'preview'">
         <section v-if="descriptionHtml" class="section">
@@ -120,6 +127,7 @@
 <script setup lang="ts">
 import EntityStateMarker from '../components/EntityStateMarker.vue'
 import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import HistoryPanel from '../components/HistoryPanel.vue'
 import { useWorkingPage } from '../composables/useWorkingPage.ts'
 import { layRelations } from '../utils/layRelations.ts'
 import { ref, computed, onMounted, watch, inject } from 'vue'

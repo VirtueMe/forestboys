@@ -24,6 +24,7 @@
  *     (currently relies on Jan accepting in dependency order).
  */
 
+import { withHistory } from '~/_lib/revisions.ts'
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import {
   applyEntityOps,
@@ -149,7 +150,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params, 
   // 4. Apply.
   let summary
   try {
-    summary = await applyEntityOps(env, entityId, payload, bundleId, acceptedAt, { actor: { id: guard.id, name: guard.name }, via: 'bundle' })
+    summary = await withHistory(env, env.WORKING, entityId, { actor: { id: guard.id, name: guard.name }, channel: 'bundle', bundleId, ops: payload.ops },
+      () => applyEntityOps(env, entityId, payload, bundleId, acceptedAt, { actor: { id: guard.id, name: guard.name }, via: 'bundle' }))
     if (opsChangeUrls(payload.ops)) waitUntil(invalidateSitemap(env))
   } catch (e) {
     // Apply failed — leave the intent-lock for the janitor to clean up

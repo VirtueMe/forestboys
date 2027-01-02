@@ -22,6 +22,12 @@
 
       <AdminViewTabs :key="published" v-model="mode" kind="organization" :proposal-count="bundlesPanel.openBundles.value.length" />
       <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
+      <HistoryPanel
+        v-if="mode === 'history' && !isProposalPreview"
+        kind="organization"
+        :slug="orgSlug ?? ''"
+        @restored="onWorkingDone(orgSlug ?? '', orgSlug ?? '')"
+      />
 
       <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
         <BundleReviewPanel
@@ -63,7 +69,7 @@
            naturally collapse via their own v-if; the header + Beskrivelse
            preview reflect the in-progress draft via the editor overlays. -->
       <OrganizationViewPane
-        v-show="mode !== 'proposals'"
+        v-show="mode !== 'proposals' && mode !== 'history'"
         :preview-sections="previewSections"
         :unit-entries="unitEntries"
         :operation-entries="operationEntries"
@@ -80,6 +86,7 @@
 <script setup lang="ts">
 import EntityStateMarker from '../components/EntityStateMarker.vue'
 import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import HistoryPanel from '../components/HistoryPanel.vue'
 import { useWorkingPage } from '../composables/useWorkingPage.ts'
 import { computed, useTemplateRef, inject } from 'vue'
 import { useOrganizationData, type OrgNode } from '../composables/useOrganizationData.ts'

@@ -15,6 +15,7 @@ import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
 import { invalidateSitemap, type SitemapBinding } from '~/_lib/sitemap.ts'
 import { isEntityState, STATE_KIND_NAMES } from '~/_lib/entity-state.ts'
 
+import { withHistory } from '~/_lib/revisions.ts'
 import { KINDS, findEntity, hasWaitingCopy, isStub } from '~/_lib/entity-working.ts'
 import type { WorkingKind } from '../../../../../src/utils/workingCopy.ts'
 
@@ -48,7 +49,10 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env, params, w
       return json({ error: 'Siden har ikke noe navn ennå og kan ikke publiseres.' }, 409)
     }
     // A change of state is an edit of its own in the log (#198): who unpublished this?
-    const res = await updateEntity(env, { labels, slug, props: { state: body.state }, actor: actorOf(guard), via: 'editor' })
+    const write = () => updateEntity(env, { labels, slug, props: { state: body.state as string }, actor: actorOf(guard), via: 'editor' })
+    const res = Object.hasOwn(KINDS, kind)
+      ? await withHistory(env, env.WORKING, `${(await findEntity(env, kind as WorkingKind, slug))?.label ?? labels[0]}:${slug}`, { actor: actorOf(guard), channel: 'editor' }, write)
+      : await write()
     if (res === 'missing') return json({ error: 'Not found' }, 404)
     // The page is in the list of pages when it is published and not otherwise (#374).
     waitUntil(invalidateSitemap(env))

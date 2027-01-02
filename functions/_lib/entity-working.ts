@@ -17,6 +17,7 @@ import { findMisfitRole } from './crew-kind.ts'
 import { namesSha, readNames, type CleanName } from './names.ts'
 import { contentSha } from './stable-sha.ts'
 import { checkRename } from './rename-block.ts'
+import { withHistory } from './revisions.ts'
 import { planRename } from './slug-rename.ts'
 import type { BundleOp } from './bundle-validate.ts'
 import type { Actor } from './entity-facade.ts'
@@ -332,7 +333,7 @@ export function undoChange(bucket: R2Bucket, entity: Entity, etag: Seen, actor: 
 const emptied = (c: WorkingCopy): WorkingCopy => ({ schemaVersion: 1, kind: c.kind, id: c.id, name: c.name, ops: [], editors: [] })
 
 /** The ops as they are applied: with the provenance a claim gets, and a draft published by its first publish. */
-function forApply(ops: BundleOp[], entity: Entity): ApplyOp[] {
+export function forApply(ops: BundleOp[], entity: Entity): ApplyOp[] {
   const extra: Record<string, { from: unknown; to: unknown }> = {}
   const set = ops.find((o): o is Extract<BundleOp, { op: 'set-props' }> => o.op === 'set-props')
   const mark = (name: string, to: unknown) => { extra[name] = { from: entity.props[name] ?? null, to } }
@@ -417,10 +418,10 @@ export async function publishCopy(
     const links = await checkOpLinks(env, entityId, ops)
     if (links.length) return refuse({ code: 'links', status: 422, links, error: 'Noen lenker i beskrivelsen peker ikke til en side som finnes.' })
 
-    const summary = await applyEntityOps(env, entityId,
+    const summary = await withHistory(env, bucket, entityId, { actor, channel: 'editor', ops: ready.ops }, () => applyEntityOps(env, entityId,
       // Nothing is created, so no origin is stamped: a `sanityId` is the origin that stamps nothing.
       { entityId, ops, derivedFrom: { sanityId: '', sanityRev: '' }, source: 'editor', generatedAt: at },
-      `working:${entity.kind}:${copy.id}`, at, { actor, via: 'editor' })
+      `working:${entity.kind}:${copy.id}`, at, { actor, via: 'editor' }))
     written = true
     const emptyEtag = await writeWorkingCopy(bucket, emptied(copy), locked)
     const after = await runCypher<{ slug: string }>(env, `MATCH (n:${label} {id: $id}) RETURN n.slug AS slug`, { id: copy.id }, 'Read')

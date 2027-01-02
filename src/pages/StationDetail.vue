@@ -23,6 +23,12 @@
 
       <AdminViewTabs :key="published" v-model="mode" kind="station" :proposal-count="bundlesPanel.openBundles.value.length" />
       <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
+      <HistoryPanel
+        v-if="mode === 'history' && !isProposalPreview"
+        kind="station"
+        :slug="stationSlug ?? ''"
+        @restored="onWorkingDone(stationSlug ?? '', stationSlug ?? '')"
+      />
 
       <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
         <BundleReviewPanel
@@ -55,7 +61,7 @@
       />
 
       <StationViewPane
-        v-show="mode !== 'proposals'"
+        v-show="mode !== 'proposals' && mode !== 'history'"
         :slug="stationSlug"
         :lat="station.lat"
         :lng="station.lng"
@@ -78,6 +84,7 @@
 import EntityStateMarker from '../components/EntityStateMarker.vue'
 import { computed, ref, useTemplateRef, inject, watch } from 'vue'
 import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import HistoryPanel from '../components/HistoryPanel.vue'
 import { useWorkingPage } from '../composables/useWorkingPage.ts'
 import { useStationData, type StationName, type StationNode } from '../composables/useStationData.ts'
 import { StationDataKey } from '../composables/proposalDataInjection.ts'
