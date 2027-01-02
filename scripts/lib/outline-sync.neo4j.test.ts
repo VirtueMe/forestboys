@@ -40,7 +40,7 @@ describe.skipIf(!ENABLED)('outline sync writes, against the local Neo4j', () => 
 
   it('reads the mentions, the Sanity images and the stamps of an outline', async () => {
     const row = (await run(GRAPH_QUERY)).find(r => r.sanityId === `${P}oid`)!
-    expect(row.mentions).toEqual([`${P}extra`])
+    expect(row.mentions).toEqual([`unordered:${P}extra`])
     expect((row.imageRefs as string[]).length).toBe(2)   // the editor's own image is not a Sanity one
     expect(row.canonicalName).toBe('Gammel')
   })
@@ -53,6 +53,15 @@ describe.skipIf(!ENABLED)('outline sync writes, against the local Neo4j', () => 
     const [o] = await run(`MATCH (o:Outline {sanityId: $id}) RETURN o.canonicalName AS name, o.title_sha AS sha, [(o)-[:MENTIONS]->(p) | p.slug] AS m`, { id: `${P}oid` })
     expect(o).toMatchObject({ name: 'Ny', sha: 'x' })
     expect([...(o.m as string[])].sort()).toEqual([`${P}local`, `${P}p1`])   // a person Sanity does not hold stays
+  })
+
+  it('keeps the order of the people, and rewrites it when Sanity reorders (#635)', async () => {
+    const read = async () => (await run(GRAPH_QUERY)).find(r => r.sanityId === `${P}oid`)!.mentions
+    for (const people of [[`${P}p1`, `${P}extra`], [`${P}extra`, `${P}p1`]]) {
+      await run(MENTIONS_QUERY, { rows: [{ id: `${P}oid`, people }] })
+      expect(await read()).toEqual(people)
+    }
+    await run(MENTIONS_QUERY, { rows: [{ id: `${P}oid`, people: [`${P}p1`] }] })
   })
 
   it('replaces the Sanity images by Sanity\'s gallery and leaves an editor\'s image and settings alone', async () => {

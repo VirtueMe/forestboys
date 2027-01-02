@@ -10,7 +10,7 @@
  *
  * Where the graph keeps each field (the shape import-outlines.ts made):
  *   title    canonicalName                                  (the slug when Sanity has no title)
- *   people   (o)-[:MENTIONS]->(:Person {sanityId})          the people the graph has
+ *   people   (o)-[:MENTIONS {order}]->(:Person {sanityId})  the people the graph has, in Sanity's order (#635)
  *   gallery  (o)-[:HAS_IMAGE {order}]->(:Source {id: 'img:sanity:<asset>'}), the Sanity-CDN images
  * The slug is made once and not changed by the sync. `sanityRev` is not moved either: the version of an outline is its
  * text's hash, and Sanity's `_rev` goes at the cutover (#159).
@@ -31,7 +31,7 @@ export interface GraphOutline {
   sanityId:   string
   slug:       string
   canonicalName: string | null
-  /** The `sanityId` of the people the outline mentions. */
+  /** The `sanityId` of the people the outline mentions, in their order; an edge with none is marked, so it differs. */
   mentions:   string[]
   /** The Sanity-CDN images, in their order. */
   imageRefs:  string[]
@@ -45,9 +45,9 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 export const sanitySlug = (d: Doc): string => str((d.slug as { current?: string } | undefined)?.current).trim()
 export const sanityTitle = (d: Doc): string => str(d.title).trim() || sanitySlug(d)
 export const sanityImages = (d: Doc): ImageSource[] => imageSources(d.gallery)
-/** The people Sanity names, as the graph can resolve them (`known`: the graph's Person sanityIds), sorted. */
+/** The people Sanity names, as the graph can resolve them (`known`: the graph's Person sanityIds), once, in Sanity's order. */
 export const sanityPeople = (d: Doc, known: ReadonlySet<string>): string[] =>
-  [...new Set(((d.people as { _ref?: string }[] | undefined) ?? []).map(r => r?._ref ?? '').filter(id => known.has(id)))].sort()
+  [...new Set(((d.people as { _ref?: string }[] | undefined) ?? []).map(r => r?._ref ?? '').filter(id => known.has(id)))]
 
 const join = (xs: string[]) => xs.join('\n')
 
@@ -62,7 +62,7 @@ export function sanityValue(d: Doc, f: OutlineFieldName, known: ReadonlySet<stri
 export function graphValue(g: GraphOutline, f: OutlineFieldName): string {
   switch (f) {
     case 'title':   return (g.canonicalName ?? '').trim()
-    case 'people':  return join([...new Set(g.mentions)].sort())
+    case 'people':  return join([...new Set(g.mentions)])
     case 'gallery': return g.imageRefs.join(' ')
   }
 }
@@ -134,7 +134,11 @@ export const GRAPH_QUERY = `
   WITH o, h, i ORDER BY h.order
   WITH o, [x IN collect(coalesce(i.sanityAssetRef, replace(i.id, 'img:sanity:', ''))) WHERE x IS NOT NULL] AS imageRefs
   RETURN o.sanityId AS sanityId, o.slug AS slug, o.canonicalName AS canonicalName, imageRefs,
-         [(o)-[:MENTIONS]->(p:Person) WHERE p.sanityId IS NOT NULL | p.sanityId] AS mentions,
+         COLLECT {
+           MATCH (o)-[r:MENTIONS]->(p:Person) WHERE p.sanityId IS NOT NULL
+           RETURN CASE WHEN r.order IS NULL THEN 'unordered:' + p.sanityId ELSE p.sanityId END
+           ORDER BY r.order, p.sanityId
+         } AS mentions,
          {title_sha: o.title_sha, people_sha: o.people_sha, gallery_sha: o.gallery_sha} AS stamps`
 
 export const SLUGS_QUERY = `MATCH (o:Outline) RETURN o.slug AS slug`
@@ -153,7 +157,7 @@ export const CREATE_QUERY = `
   CREATE (o)-[:HAS_CONTENT]->(:Description {id: row.descId, order: 1, content: row.content})
   RETURN count(o) AS n`
 
-/** Make the mentions of Sanity's people Sanity's. A person the graph does not have is skipped (it is not in `row.people`). */
+/** Make the mentions of Sanity's people Sanity's, with `order` the place in `row.people` (1-based). A person the graph does not have is skipped (it is not in `row.people`). */
 export const MENTIONS_QUERY = `
   UNWIND $rows AS row
   MATCH (o:Outline {sanityId: row.id})
@@ -163,9 +167,10 @@ export const MENTIONS_QUERY = `
     DELETE r
   }
   CALL (o, row) {
-    UNWIND row.people AS pid
-    MATCH (p:Person {sanityId: pid})
-    MERGE (o)-[:MENTIONS]->(p)
+    UNWIND range(0, size(row.people) - 1) AS i
+    MATCH (p:Person {sanityId: row.people[i]})
+    MERGE (o)-[r:MENTIONS]->(p)
+    SET r.order = i + 1
   }
   RETURN count(DISTINCT o) AS n`
 
@@ -196,4 +201,4 @@ export const BACKUP_QUERY = `
   MATCH (o:Outline) WHERE o.sanityId IN $ids
   RETURN o.sanityId AS sanityId, o.slug AS slug, properties(o) AS props,
          [(o)-[h:HAS_IMAGE]->(i:Source) | {image: i.id, edge: properties(h)}] AS images,
-         [(o)-[:MENTIONS]->(p:Person) | p.sanityId] AS mentions`
+         [(o)-[r:MENTIONS]->(p:Person) | {sanityId: p.sanityId, order: r.order}] AS mentions`
