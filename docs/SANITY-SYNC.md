@@ -412,7 +412,7 @@ the graph. Three scripts carry it, in this order in the daily job:
 
 | Script | What |
 |---|---|
-| `sync-outline.ts` | a node (and its single Description) for an outline new in Sanity; `title` → `canonicalName`; `people` → `MENTIONS` to the people the graph has (a mention of a person Sanity no longer names is removed); `gallery` → `HAS_IMAGE` (the Sanity-CDN images, an editor's images and edge settings stay) |
+| `sync-outline.ts` | a node (and its single Description) for an outline new in Sanity; `title` → `canonicalName`; `people` → `MENTIONS` to the people the graph has, with Sanity's order as `order` on the link (a mention of a person Sanity no longer names is removed); `gallery` → `HAS_IMAGE` (the Sanity-CDN images, an editor's images and edge settings stay) |
 | `sync-link.ts --type=outline` | `links` → `REFERENCED_IN` (*Links of transports, locations and stations*) |
 | `sync-description.ts --type=outline` | the text: the order-1 Description, `description_sha`, as for the other types |
 

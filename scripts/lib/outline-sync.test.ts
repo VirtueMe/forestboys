@@ -11,7 +11,7 @@ const doc = (over: Record<string, unknown> = {}): Doc => ({
   people: [{ _ref: 'p2' }, { _ref: 'p1' }, { _ref: 'gone' }, { _ref: 'p1' }], gallery: [{ asset: { _ref: IMG } }], ...over,
 })
 const node = (over: Partial<GraphOutline> = {}): GraphOutline => ({
-  sanityId: 'o1', slug: 'olga', canonicalName: 'Olga', mentions: ['p1', 'p2'], imageRefs: [IMG], stamps: {}, ...over,
+  sanityId: 'o1', slug: 'olga', canonicalName: 'Olga', mentions: ['p2', 'p1'], imageRefs: [IMG], stamps: {}, ...over,
 })
 const verdict = (v: ReturnType<typeof classifyOutline>, field: string) => v.find(x => x.field === field)?.verdict
 
@@ -21,8 +21,8 @@ describe('values', () => {
     expect(sanityTitle(doc({ title: '  ' }))).toBe('olga')
   })
 
-  it('names the people the graph has, once, sorted', () => {
-    expect(sanityPeople(doc(), KNOWN)).toEqual(['p1', 'p2'])
+  it('names the people the graph has, once, in Sanity\'s order', () => {
+    expect(sanityPeople(doc(), KNOWN)).toEqual(['p2', 'p1'])
     expect(sanityValue(doc(), 'gallery', KNOWN)).toBe(IMG)
   })
 })
@@ -47,7 +47,14 @@ describe('classifyOutline', () => {
   it('writes Sanity\'s title and mentions over the graph\'s, a mention too many included', () => {
     const stamps = stampsFor(doc(), KNOWN)
     expect(verdict(classifyOutline(node({ canonicalName: 'Mine', stamps }), doc(), KNOWN), 'title')).toBe('clean')
-    expect(verdict(classifyOutline(node({ mentions: ['p1', 'p2', 'p3'], stamps }), doc(), KNOWN), 'people')).toBe('clean')
+    expect(verdict(classifyOutline(node({ mentions: ['p2', 'p1', 'p3'], stamps }), doc(), KNOWN), 'people')).toBe('clean')
+  })
+})
+
+describe('order (#635)', () => {
+  it('writes the people when only their order differs', () => {
+    const stamps = stampsFor(doc(), KNOWN)
+    expect(verdict(classifyOutline(node({ mentions: ['p1', 'p2'], stamps }), doc(), KNOWN), 'people')).toBe('clean')
   })
 })
 
@@ -57,7 +64,7 @@ describe('planOutline', () => {
     const g = node({ canonicalName: 'Old', mentions: ['p1'], imageRefs: [] })
     const row = planOutline(g, s, [{ field: 'title', verdict: 'already' }, { field: 'people', verdict: 'clean' }, { field: 'gallery', verdict: 'clean' }], KNOWN)!
     expect(row.props).toEqual({})
-    expect(row.people).toEqual(['p1', 'p2'])
+    expect(row.people).toEqual(['p2', 'p1'])
     expect(row.gallery?.map(i => i.assetRef)).toEqual([IMG])
     expect(Object.keys(row.stamps).sort()).toEqual(['gallery_sha', 'people_sha', 'title_sha'])
   })
@@ -66,6 +73,6 @@ describe('planOutline', () => {
 describe('a new outline', () => {
   it('gets the import\'s node with its stamps', () => {
     const p = newOutlineProps(doc(), KNOWN)
-    expect(p).toMatchObject({ slug: 'olga', canonicalName: 'Olga', sanityId: 'o1', sanityRev: 'rev1', title_sha: sha('Olga'), people_sha: sha('p1\np2'), gallery_sha: sha(IMG) })
+    expect(p).toMatchObject({ slug: 'olga', canonicalName: 'Olga', sanityId: 'o1', sanityRev: 'rev1', title_sha: sha('Olga'), people_sha: sha('p2\np1'), gallery_sha: sha(IMG) })
   })
 })
