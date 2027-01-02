@@ -53,7 +53,7 @@ test.describe('changing a page\'s address', () => {
     expect(posted).toEqual([`/api/admin/person/${PERSON.slug}/rename-preview`])
 
     await dialog.getByRole('button', { name: 'Endre adressen' }).click()
-    await expect(page).toHaveURL(new RegExp(`/person/${NEW_SLUG}$`))
+    await expect(page).toHaveURL(new RegExp(`/person/${NEW_SLUG}#edit$`))   // still on the tab it was renamed from
     expect(posted.at(-1)).toBe(`/api/admin/person/${PERSON.slug}/rename`)
   })
 

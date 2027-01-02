@@ -7,6 +7,7 @@ import { useEventsList, fetchEventDetailFromNeo4j } from './useEventsList.ts'
 import { resolveSlug } from '../utils/slugResolver.ts'
 import { errorText } from '../utils/settled.ts'
 import type { IdbEvent, IdbEventDetail } from '../types/idb.ts'
+import { tabFromHash } from '../utils/tabHash.ts'
 
 // ── Fallback colour maps ──────────────────────────────────────────────────────
 const ORG_COLORS: Record<string, string> = {
@@ -40,11 +41,11 @@ const DISTRICT_COLORS: Record<string, string> = {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** The event slug in `#<slug>`. A `key=value` hash (`#proposal=<bundleId>`) belongs to
- *  someone else — the proposal panel — and is not an event. */
+/** The event slug in `#<slug>`. A `key=value` hash (`#proposal=<bundleId>`) or a tab name
+ *  (`#edit`, `#history`) belongs to someone else and is not an event. */
 export function eventHash(hash: string | undefined): string {
   const h = hash?.slice(1) ?? ''
-  return h.includes('=') ? '' : h
+  return h.includes('=') || tabFromHash(`#${h}`) ? '' : h
 }
 
 export function useEventsContext() {
