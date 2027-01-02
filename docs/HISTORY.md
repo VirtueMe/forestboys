@@ -17,7 +17,8 @@ version is kept. A failed write is logged and leaves a gap; it never fails the p
 ## When a version is written
 
 - A publish from the editors, an accepted bundle, «Publiser» / «Avpubliser», and a restore.
-- A published page with no history gets its content saved first, so the first change has a «before».
+- A published page with no history gets its content saved first, so the first change has a «before». It is dated as
+  the content is: its newest Sanity stamp, or a later edit in the change log.
 - A change that leaves the content, state and links as they were writes nothing.
 
 Not written: the nightly Sanity sync, and photos (which go straight to the graph).

@@ -52,7 +52,8 @@ describe.skipIf(!ENABLED)('the history of a page, against the local Neo4j', () =
     const host = env.NEO4J_URI.replace(/^[a-z0-9+.-]+:\/\//, '').replace(/[:/].*$/, '')
     if (!/^(localhost|127\.0\.0\.1|::1)$/.test(host)) throw new Error(`NEO4J_URI points at ${host}: this test only runs against localhost`)
     await cleanup()
-    await q(`CREATE (o:Organization {slug: $slug, id: $slug, canonicalName: 'Først', state: 'published'})
+    await q(`CREATE (o:Organization {slug: $slug, id: $slug, canonicalName: 'Først', state: 'published',
+               sanityUpdatedAt: '2026-01-02T03:04:05Z', description_sanityUpdatedAt: '2025-06-01T00:00:00Z'})
              CREATE (o)-[:HAS_CONTENT]->(:Description {id: $desc, order: 1, content: $content})`,
       { slug, desc: `desc:Organization:${slug}:1`, content: BLOCKS('gammel') })
   })
@@ -77,7 +78,8 @@ describe.skipIf(!ENABLED)('the history of a page, against the local Neo4j', () =
     expect((await published()).status).toBe(200)
 
     const [now, before] = await list()
-    expect(before).toMatchObject({ channel: 'initial', state: 'published' })
+    // Dated as the Sanity original, not as the publish that kept it.
+    expect(before).toMatchObject({ channel: 'initial', state: 'published', at: '2026-01-02T03:04:05.000Z' })
     expect(now).toMatchObject({ channel: 'editor', state: 'published', summary: 'Navn: Først → Andre · Beskrivelse endret' })
   })
 
@@ -140,5 +142,14 @@ describe.skipIf(!ENABLED)('the history of a page, against the local Neo4j', () =
     expect((await published(broken)).status).toBe(200)
     expect((await inGraph()).name).toBe('Uten historikk')
     expect(await list()).toEqual(before)
+  })
+
+  it('an edit made after the Sanity sync dates the first version, not the older Sanity stamp', async () => {
+    const other = `${P}edited`
+    await q(`CREATE (:Organization {slug: $other, id: $other, canonicalName: 'Rettet', state: 'published', sanityUpdatedAt: '2026-01-02T03:04:05Z'})
+             CREATE (:Change {id: $other, at: '2026-03-04T05:06:07.000Z', entityId: 'Organization:' + $other})`, { other })
+    await call(state.onRequestPut, 'PUT', { kind: 'organization', slug: other }, { state: 'draft' })
+    const rows = (await call(history.onRequestGet, 'GET', { kind: 'organization', slug: other })).body.revisions as { at: string; channel: string }[]
+    expect(rows.at(-1)).toMatchObject({ channel: 'initial', at: '2026-03-04T05:06:07.000Z' })
   })
 })
