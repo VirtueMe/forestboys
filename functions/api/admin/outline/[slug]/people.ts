@@ -1,7 +1,7 @@
 /**
  * PATCH /api/admin/outline/:slug/people — save the people an Outline mentions
- * ((:Outline)-[:MENTIONS]->(:Person)) to the working copy (#628, header `X-Working-Etag`). A plain link: no role, date
- * or order.
+ * ((:Outline)-[:MENTIONS]->(:Person)) to the working copy (#628, header `X-Working-Etag`). A plain link: no role or
+ * date, only its place in the list, kept as `order` (#635).
  *
  * PATCH: the body `{ people }` lists person slugs. A person still in the list keeps their link; on publish new ones get
  * `state: 'verified', sourceRef: 'admin-edit'`, the rest go.
@@ -62,8 +62,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params }
       const view = await copyView(env, env.WORKING, outline)
       const waiting = view.links.filter(l => l.list === 'people')
       const published = await runCypher<{ slug: string }>(env,
-        'MATCH (:Outline {slug: $slug})-[:MENTIONS]->(p:Person) RETURN p.slug AS slug', { slug }, 'Read')
-      const have = new Set(published.map(r => r.slug))
+        `MATCH (:Outline {slug: $slug})-[r:MENTIONS]->(p:Person)
+         RETURN p.slug AS slug ORDER BY coalesce(r.order, 999), p.canonicalName`, { slug }, 'Read')
+      // The list is saved in its order: the waiting one when there is one, else the published.
+      const have = new Set(view.order?.people ?? published.map(r => r.slug))
       for (const l of waiting) if (l.action === 'remove') have.delete(l.targetSlug); else have.add(l.targetSlug)
       const fresh = slugs.filter(s => !have.has(s))
       if (!fresh.length) return { added: 0 }

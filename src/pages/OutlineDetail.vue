@@ -233,7 +233,7 @@ async function followAlias(): Promise<boolean> {
 async function loadPeople(slug: string): Promise<boolean> {
   try {
     const [entries, targets] = await Promise.all([OutlineMentionsStrategy.fetchEntries(slug), OutlineMentionsStrategy.fetchTargets()])
-    peopleEntries.value = layRelations(entries, 'people', working.state.view?.links ?? [], [])
+    peopleEntries.value = layRelations(entries, 'people', working.state.view?.links ?? [], [], working.state.view?.order?.people)
     personTargets.value = targets
     return true
   } catch (e) {
@@ -246,9 +246,7 @@ async function loadPeople(slug: string): Promise<boolean> {
 
 /** What the editor saved is what the view lists: no second read. */
 function onPeopleSaved(): void {
-  mentions.value = peopleEntries.value
-    .map(e => ({ slug: e.targetSlug, name: e.targetName }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'nb'))
+  mentions.value = peopleEntries.value.map(e => ({ slug: e.targetSlug, name: e.targetName }))
 }
 
 function onSectionsSaved(sections: Section[]): void {
