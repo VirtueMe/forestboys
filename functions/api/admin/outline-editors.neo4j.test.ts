@@ -88,7 +88,8 @@ describe.skipIf(!ENABLED)('the outline editors, against the local Neo4j', () => 
     expect(await text()).toEqual([BLOCKS('gammel')])
     expect((await readOutlineVersion(env, slug))?.contentSha).toBe(before?.contentSha)
     expect(((await view()).links as { action: string; targetSlug: string }[]).map(l => `${l.action} ${l.targetSlug}`).sort())
-      .toEqual([`add ${c}`, `remove ${b}`])
+      // The list had no numbers, so adding to it numbers the people who stay (#635).
+      .toEqual([`add ${c}`, `change ${a}`, `remove ${b}`])
   })
 
   it('publish gives the graph the text and the people, and a new version', async () => {
@@ -108,6 +109,20 @@ describe.skipIf(!ENABLED)('the outline editors, against the local Neo4j', () => 
     expect(Object.keys(await mentions()).sort()).toEqual(['a', 'c'])
     expect((await published()).status).toBe(200)
     expect(Object.keys(await mentions()).sort()).toEqual(['a', 'b', 'c'])
+  })
+
+  it('keeps the order of the list through save and publish, and the search adds last (#635)', async () => {
+    const places = async () => Object.entries(await mentions()).sort((x, y) => Number(x[1].order) - Number(y[1].order)).map(x => x[0])
+    const waiting = async () => (await view()).order as { people?: string[] }
+    expect((await save([c, b, a])).status).toBe(200)
+    expect((await waiting()).people).toEqual([c, b, a])
+    expect((await published()).status).toBe(200)
+    expect(await places()).toEqual(['c', 'b', 'a'])
+    expect((await save([b, c])).status).toBe(200)
+    expect((await add([a])).body).toMatchObject({ added: 1 })
+    expect((await waiting()).people).toEqual([b, c, a])
+    expect((await published()).status).toBe(200)
+    expect(await places()).toEqual(['b', 'c', 'a'])
   })
 
   it('an unknown person and a missing outline save nothing', async () => {

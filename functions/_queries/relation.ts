@@ -235,9 +235,9 @@ export const relationQueries = defineQueries('relation', {
       ORDER BY coalesce(a.order, 999), personName`) },
 
   // ── Other pages ────────────────────────────────────────────────
-  outlineMentions: { workingNames: { ...TARGET_NAMES, sort: true }, ...plain(
-    '(o:Outline {slug: $slug})-[:MENTIONS]->(t:Person)', 'o',
-    't.slug AS targetSlug, t.canonicalName AS targetName', 'targetName') },
+  outlineMentions: { workingNames: TARGET_NAMES, ...plain(
+    '(o:Outline {slug: $slug})-[r:MENTIONS]->(t:Person)', 'o',
+    't.slug AS targetSlug, t.canonicalName AS targetName', 'coalesce(r.order, 999), targetName') },
   // Symmetric: read in both directions, saved as one outgoing edge per pair.
   equipmentPaired: { workingNames: { ...EQUIPMENT_TARGET_NAMES, sort: true }, ...entries(`
       MATCH (e:EquipmentType {slug: $slug})-[:PAIRED_WITH]-(t:EquipmentType)

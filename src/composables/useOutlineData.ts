@@ -59,7 +59,9 @@ export function useOutlineData(options: { working?: boolean } = {}) {
       listed = listed.filter(p => p.slug !== l.targetSlug)
       if (l.action !== 'remove') listed = [...listed, { slug: l.targetSlug, name: l.targetName }]
     }
-    mentions.value = [...listed].sort((a, b) => a.name.localeCompare(b.name, 'nb'))
+    const order = view.order?.people
+    if (order) listed = [...listed].sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug))
+    mentions.value = listed
   }
   const { working, begin, reset } = usePageWorking('outline', lay, () => !!outline.value, options.working !== false)
 

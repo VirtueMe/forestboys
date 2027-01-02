@@ -17,16 +17,16 @@ export const outlineQueries = defineQueries('outline', {
 
   sections: sectionsOf('Outline', 'slug'),
 
-  // The people the outline mentions. A draft person is not listed to a visitor.
+  // The people the outline mentions, in their order (r.order), then by name. A draft person is not listed to a visitor.
   mentions: {
     access: 'public',
-    workingNames: { ...PERSON_NAMES, sort: true },
+    workingNames: PERSON_NAMES,
     params: { slug: 'string' },
     cypher: `
-      MATCH (o:Outline {slug: $slug})-[:MENTIONS]->(p:Person)
+      MATCH (o:Outline {slug: $slug})-[r:MENTIONS]->(p:Person)
       WHERE ${visible('o')} AND ${visible('p')}
       RETURN p.slug AS slug, p.canonicalName AS name
-      ORDER BY name`,
+      ORDER BY coalesce(r.order, 999), name`,
   },
 
   // Links and gallery, as the station page reads them: what Sanity's `links` and `gallery` became (#301, #321).
