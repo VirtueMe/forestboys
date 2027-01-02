@@ -1,6 +1,8 @@
 <template>
   <RelationListEditor
     :parent-slug="slug"
+    :send="send"
+    changes-at="people"
     :entries="entries"
     :targets="targets"
     :strategy="OutlineMentionsStrategy"
@@ -25,9 +27,12 @@
 import RelationListEditor from '@/components/relation/RelationListEditor.vue'
 import { OutlineMentionsStrategy } from '@/components/relation/strategies.ts'
 import type { RelationEntry, RelationTarget } from '@/components/relation/RelationStrategy.ts'
+import type { Send } from '@/composables/useWorkingCopy.ts'
 
 defineProps<{
   slug:    string
+  /** How the editor saves: to the working copy (#628). */
+  send?:   Send
   entries: RelationEntry[]
   targets: RelationTarget[]
 }>()

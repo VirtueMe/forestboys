@@ -16,7 +16,6 @@ const transport    = await import('./transport/[slug]/index.ts')
 const location     = await import('./location/[slug]/index.ts')
 const equipment    = await import('./equipment/[slug]/index.ts')
 const outline      = await import('./outline/[slug]/index.ts')
-const outlineSec   = await import('./outline/[slug]/sections.ts')
 const event        = await import('./event/index.ts')
 
 const E = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
@@ -56,6 +55,7 @@ interface Kind {
 }
 const KINDS: Kind[] = [
   // A unit's editors save to the working copy (#583): unit/unit-editor.neo4j.test.ts. Only its create writes the graph.
+  // Every kind's editors save to a working copy now (#628 was the last): what is left here is the create.
   { name: 'unit',         label: 'Unit',          create: unit.onRequestPost,         createBody: slug => ({ slug, canonicalName: 'A' }), patch: null,                        patchBody: {},                          patchedName: '',              sections: null },
   // Its editors save to the working copy (#627): organization-editors.neo4j.test.ts. Only its create writes the graph.
   { name: 'organization', label: 'Organization',  create: organization.onRequestPost, createBody: slug => ({ slug, name: 'A' }),          patch: null,                        patchBody: {},                          patchedName: '',              sections: null },
@@ -67,7 +67,7 @@ const KINDS: Kind[] = [
   { name: 'location',     label: 'Location',      create: location.onRequestPost,     createBody: slug => ({ slug, canonicalName: 'A' }), patch: null,                        patchBody: {},                          patchedName: '',              sections: null },
   // Its editors save to the working copy (#626): transport-equipment-editors.neo4j.test.ts. Only its create writes the graph.
   { name: 'equipment',    label: 'EquipmentType', create: equipment.onRequestPost,    createBody: slug => ({ slug, canonicalName: 'A' }), patch: null,                        patchBody: {},                          patchedName: '',              sections: null },
-  { name: 'outline',      label: 'Outline',       create: outline.onRequestPost,      createBody: slug => ({ slug, canonicalName: 'A' }), patch: null,                        patchBody: {},                          patchedName: '',              sections: outlineSec.onRequestPatch },
+  { name: 'outline',      label: 'Outline',       create: outline.onRequestPost,      createBody: slug => ({ slug, canonicalName: 'A' }), patch: null,                        patchBody: {},                          patchedName: '',              sections: null },
 ]
 
 describe.skipIf(!ENABLED)('the editors of every kind write through the entity facade, against the local Neo4j', () => {

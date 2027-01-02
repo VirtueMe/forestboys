@@ -72,6 +72,7 @@ export const RELATION_GROUPS = {
   orgUnits:      { kind: 'organization', list: 'units', inbound: true, ordered: true, numbered: true, type: 'PART_OF', labels: ['Unit'], fields: ['role'], created: {}, changed: {} },
   orgOperations: { kind: 'organization', list: 'operations', inbound: true, type: 'ORCHESTRATED_BY', labels: ['Operation'], ...BARE },
   orgIncidents:  { kind: 'organization', list: 'incidents', inbound: true, type: 'ORCHESTRATED_BY', labels: ['Incident'], ...BARE },
+  outlinePeople: { kind: 'outline', list: 'people', type: 'MENTIONS', labels: ['Person'], fields: [], created: ADMIN_EDGE, changed: {} },
   eventPeople:        { kind: 'event', on: 'Operation', list: 'people', inbound: true, ordered: true, type: 'PARTICIPATED_IN', labels: ['Person'], fields: [], created: ADMIN_EDGE, changed: {} },
   eventUnits:         { kind: 'event', on: 'Operation', list: 'units', inbound: true, type: 'PARTICIPATED_IN', labels: ['Unit'], ...BARE },
   eventOrganizations: { kind: 'event', on: 'Operation', list: 'organizations', type: 'ORCHESTRATED_BY', labels: ['Organization'], ...BARE },

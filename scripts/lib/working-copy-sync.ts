@@ -1,5 +1,5 @@
 /**
- * Sanity is master until the cutover, so a sync that writes a change to a person, a unit, a place, an event, a transport or an organization drops its working copy: the
+ * Sanity is master until the cutover, so a sync that writes a change to a person, a unit, a place, an event, a transport, an organization or an outline drops its working copy: the
  * saved, unpublished edits (#541, src/utils/workingCopy.ts). A run asks before it writes which copies it will touch, and
  * drops them after the writes went through; a dry run only lists them.
  *
@@ -35,6 +35,7 @@ const COPIES: { kind: WorkingKind; label: string; linked: (label: string) => str
   // No sync writes equipment; a removed node could still have been paired with it.
   { kind: 'equipment', label: 'EquipmentType', linked: label => `MATCH (e:EquipmentType)-[:PAIRED_WITH]-(n:${label})` },
   { kind: 'organization', label: 'Organization', linked: label => `MATCH (e:Organization)<-[:PART_OF|ORCHESTRATED_BY]-(n:${label})` },
+  { kind: 'outline', label: 'Outline', linked: label => `MATCH (e:Outline)-[:MENTIONS]->(n:${label})` },
 ]
 
 export interface Touched {
@@ -49,6 +50,7 @@ export interface Touched {
   events?: string[]
   transports?: string[]
   organizations?: string[]
+  outlines?: string[]
   /** Nodes the run removes: what was linked to them loses the link. */
   removed?: { label: string; ids: string[] }[]
 }
@@ -79,7 +81,7 @@ export async function touchedCopies(
   const written: Record<WorkingKind, string[]> = {
     person: touched.people ?? [], unit: touched.units ?? [], location: touched.locations ?? [], station: touched.stations ?? [],
     event: touched.events ?? [], transport: touched.transports ?? [], equipment: [],
-    organization: touched.organizations ?? [],
+    organization: touched.organizations ?? [], outline: touched.outlines ?? [],
   }
   const removed = (touched.removed ?? []).filter(r => r.ids.length)
   if (!Object.values(written).some(ids => ids.length) && !removed.length) return NONE

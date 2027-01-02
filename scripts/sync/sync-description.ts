@@ -27,8 +27,8 @@ const write = process.argv.includes('--write')
 const typeArg = process.argv.find(a => a.startsWith('--type='))?.slice('--type='.length)
 const BATCH = 100
 const OUT = resolve(process.cwd(), 'data', 'sanity-delta')
-/** The kinds with working copies, by where `touchedCopies` takes their ids. An outline has none. */
-const COPIES: Record<string, keyof Omit<Touched, 'removed'>> = { transport: 'transports', station: 'stations', location: 'locations' }
+/** The kinds with working copies, by where `touchedCopies` takes their ids. */
+const COPIES: Record<string, keyof Omit<Touched, 'removed'>> = { transport: 'transports', station: 'stations', location: 'locations', outline: 'outlines' }
 
 const kinds: DescriptionKind[] = typeArg === 'all' ? Object.values(KINDS) : typeArg && KINDS[typeArg] ? [KINDS[typeArg]] : []
 if (!kinds.length) {

@@ -21,7 +21,7 @@ export type Access = 'public' | 'editor'
 
 export interface WorkingNames {
   /** The kind of page the columns name; people when left out. */
-  kind?: 'unit' | 'location' | 'station' | 'event' | 'transport' | 'equipment' | 'organization'
+  kind?: 'unit' | 'location' | 'station' | 'event' | 'transport' | 'equipment' | 'organization' | 'outline'
   slug: string
   name: string
   /** What the query puts before a page's slug and after its name, where one list holds two kinds (`station:<slug>`). */
@@ -69,6 +69,9 @@ export const EQUIPMENT_TARGET_NAMES: WorkingNames = { ...TARGET_NAMES, kind: 'eq
 /** Organizations, the same two ways (#627). */
 export const ORGANIZATION_NAMES: WorkingNames = { ...PERSON_NAMES, kind: 'organization' }
 export const ORGANIZATION_TARGET_NAMES: WorkingNames = { ...TARGET_NAMES, kind: 'organization' }
+
+/** Outlines, in a list of their own (#628). */
+export const OUTLINE_NAMES: WorkingNames = { ...PERSON_NAMES, kind: 'outline' }
 
 /** The district an event row names (#592). */
 export const DISTRICT_NAMES: WorkingNames = { kind: 'unit', slug: 'districtSlug', name: 'district', mark: false }

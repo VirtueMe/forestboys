@@ -45,7 +45,7 @@ const newSlugOf = (v: WorkingView): string | null => {
 }
 
 /** As the server reads it (functions/_lib/working-request.ts). */
-const PAGE_HEADER = { person: 'X-Working-Person', unit: 'X-Working-Unit', location: 'X-Working-Location', station: 'X-Working-Station', event: 'X-Working-Operation', transport: 'X-Working-Transport', equipment: 'X-Working-EquipmentType', organization: 'X-Working-Organization' }
+const PAGE_HEADER = { person: 'X-Working-Person', unit: 'X-Working-Unit', location: 'X-Working-Location', station: 'X-Working-Station', event: 'X-Working-Operation', transport: 'X-Working-Transport', equipment: 'X-Working-EquipmentType', organization: 'X-Working-Organization', outline: 'X-Working-Outline' }
 
 export function useWorkingCopy(kind: WorkingKind) {
   const state = reactive({ slug: '', etag: null as string | null, pending: false, stub: false, editors: [] as Editor[], changes: [] as Change[], newSlug: null as string | null, view: null as WorkingView | null })

@@ -27,6 +27,7 @@ import {
 } from '../lib/outline-sync.ts'
 import { tombstonedIds } from '../lib/tombstones.ts'
 import { removeDeleted } from '../lib/removed-sync.ts'
+import { touchedCopies } from '../lib/working-copy-sync.ts'
 loadEnv()
 
 const write = process.argv.includes('--write')
@@ -97,6 +98,12 @@ async function main() {
       created: created.map(d => ({ slug: sanitySlug(d), title: sanityTitle(d) })), removed: deleted.map(g => g.slug),
     }, null, 2) + '\n')
 
+    // Unpublished edits to an outline this run changes are dropped with the write (#541).
+    const copies = await touchedCopies(driver, {
+      outlines: rows.filter(r => Object.keys(r.props).length || r.people || r.gallery).map(r => r.id),
+      removed:  [{ label: 'Outline', ids: deleted.map(g => g.sanityId) }],
+    }, write)
+
     if (!write) { console.log('\n(dry run — pass --write to apply)'); return }
     if (errors.length) { console.error('\nRefusing to write: there are errors.'); process.exitCode = 1; return }
     if (!rows.length && !created.length && !deleted.length) { console.log('\nNothing to write.'); return }
@@ -135,6 +142,7 @@ async function main() {
       await run(GALLERY_QUERY, galleries, 'gallery')
       const newest = docs.map(d => d._updatedAt).reduce((a, b) => (b > a ? b : a), '')
       await ws.run(`MERGE (s:SyncState {source: 'sanity', type: 'outline'}) SET s.importedUpTo = $newest, s.at = datetime()`, { newest })
+      await copies.drop()
       console.log(`Applied: ${rows.length} node(s), ${created.length} created, ${people.length} with mentions, ${galleries.length} galleries. SyncState outline.importedUpTo = ${newest}`)
     } finally { await ws.close() }
   } finally {

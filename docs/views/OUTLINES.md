@@ -15,6 +15,9 @@ people the outline mentions (`(:Outline)-[:MENTIONS]->(:Person)`).
 
 An admin has the tabs *Forhåndsvisning / Rediger / Forslag*. **Rediger** holds:
 
+The editors save to the outline's working copy (#628): nothing is in the graph, or seen by a visitor or the analysis,
+until «Publiser». The photos are the exception, as for every kind.
+
 | Editor | Writes | Endpoint |
 | --- | --- | --- |
 | Bot («Be om forslag») | a request for a proposal bundle | `/api/proposals/*` |
@@ -26,7 +29,7 @@ An admin has the tabs *Forhåndsvisning / Rediger / Forslag*. **Rediger** holds:
 
 An admin makes an outline from **«+ Ny… → Informasjon»** on `/registre`, which opens `/outlines/new`
 (`AdminOutlineNewView`): a title, and a slug made from it that can be edited. «Opprett» posts to
-`POST /api/admin/outline/new` (admin only; 409 for a slug that is taken or an old name of another
+`POST /api/admin/outline/new` (admin only; it makes a stub and a working copy, so the name is in the graph from the first publish; 409 for a slug that is taken or an old name of another
 page) and opens `/outlines/<slug>?created=1`, which starts in **Rediger**: the new outline has no text
 yet, so the preview would be empty. The text, the photos and the people are written there, with the
 editors above. The node has no `sanityId`, so the Sanity sync leaves it alone (`SANITY-SYNC.md`,
@@ -35,8 +38,7 @@ editors above. The node has no `sanityId`, so the Sanity sync leaves it alone (`
 ### Rename (#456)
 
 `PageSlugEditor` has its own button: «Endre adressen» asks `rename-preview` what would change, and confirming it
-posts `rename`. The page then loads again under the new slug, so unsaved changes in the other editors are lost (the
-question says so). The rename is `renameSlug` (`SCHEMA.md`, *SlugAlias*): the old address leads on, links in
+posts `rename`, which saves the new address to the working copy. The rename itself happens on publish, and is `renameSlug` (`SCHEMA.md`, *SlugAlias*): the old address leads on, links in
 descriptions are rewritten, and what the outline produced follows (`originOutline`).
 
 Both endpoints answer 409 while a bot job is pending for the outline, or a bundle made from it or changing it has
@@ -51,13 +53,13 @@ The people are a plain link: a person is in the list or not, with no role, dates
 wraps `RelationListEditor` with `OutlineMentionsStrategy`; the page loads the rows and the picker's targets (every
 person) for admins only.
 
-`PATCH …/people` takes `{ people: [slug, …] }` and saves the list as a difference (`saveEdgeSet`): a person still
+`PATCH …/people` takes `{ people: [slug, …] }` and saves the list to the working copy: on publish a person still
 listed keeps their edge and whatever it carries, a new one gets `state: 'verified', sourceRef: 'admin-edit'`, the rest
 go. A slug that is no person is a 400 naming it; an outline that does not exist is a 404.
 
 `POST …/people` takes `{ add: [slug, …] }` and only links: nobody is removed, and someone already listed keeps their edge.
 The admin search (`/admin/search`, #556) uses it to link the people a text search found to a chosen outline. It answers
-`{ added }`, the number not linked before.
+`{ added }`, the number not linked before. The link waits in the outline's working copy until it is published.
 
 Until cutover Sanity is the master of the list (#548, `docs/SANITY-SYNC.md`): on every run the outline sync adds the
 people Sanity names and removes those with a `sanityId` that it does not name. So a change made here to a Sanity

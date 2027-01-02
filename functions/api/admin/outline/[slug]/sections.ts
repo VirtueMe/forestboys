@@ -1,6 +1,6 @@
 /**
- * PATCH /api/admin/outline/:slug/sections — replace the Outline's
- * Description sections (HAS_CONTENT → Description). Same shape as
+ * PATCH /api/admin/outline/:slug/sections — save the Outline's Description
+ * sections to the working copy (#628, header `X-Working-Etag`). Same shape as
  * /api/admin/person/:slug/sections.
  *
  * Outlines are documentary so citations / sourcedFrom are typically
@@ -10,13 +10,16 @@
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import type { Neo4jEnv } from '~/_lib/neo4j.ts'
-import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
-import { replaceSectionsStatements } from '~/_lib/section-statements.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { saveSections } from '~/_lib/entity-working.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 import { guardSections } from '~/_lib/link-guard.ts'
 import { guardHeadings } from '~/_lib/heading-guard.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING:        R2Bucket
 }
 
 interface CitationInput { inline: boolean; sourceId: string }
@@ -62,14 +65,10 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params 
     const links = await guardSections(env, { labels: ['Outline'], key: slug }, sections.map(s => s.content))
     if (links.blocked) return links.blocked
 
-    // The old sections go and the new ones are written in the one transaction that logs the edit (#198).
-    const res = await updateEntity(env, {
-      labels: ['Outline'], slug, actor: actorOf(guard), via: 'editor', summary: ['sections'],
-      extra: replaceSectionsStatements('Outline', slug, `desc:Outline:${slug}`, sections),
+    return onEntity(env, 'outline', slug, async (entity) => {
+      const out = await saveSections(env, env.WORKING, entity, seenEtag(request), actorOf(guard), sections)
+      return 'error' in out ? out : { count: sections.length, warnings: links.warnings, etag: out.etag }
     })
-    if (res === 'missing') return json({ error: 'Outline not found' }, 404)
-
-    return json({ ok: true, count: sections.length, warnings: links.warnings })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
   }

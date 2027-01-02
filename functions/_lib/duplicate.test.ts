@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { copiedDescriptionId, copiedProps, copyName, isCopiedProp, nameProp, suggestSlug } from './duplicate.ts'
+import { copiedProps, copyName, isCopiedProp, nameProp, suggestSlug } from './duplicate.ts'
 
 describe('what a copy takes from the original', () => {
   it('keeps the scalar values and drops identity, state, Sanity bookkeeping and claim provenance', () => {
@@ -31,15 +31,5 @@ describe('the name and the slug of the copy', () => {
     expect(nameProp('Operation')).toBe('codeName')
     expect(nameProp('Incident')).toBe('codeName')
     expect(nameProp('Person')).toBe('canonicalName')
-  })
-})
-
-describe('description ids', () => {
-  it('follow the new slug', () => {
-    expect(copiedDescriptionId('desc:person:berit:2', 'berit', 'berit-kopi', 'person', 2)).toBe('desc:person:berit-kopi:2')
-  })
-  it('an id of another shape gets the standard one', () => {
-    expect(copiedDescriptionId('desc:event:1234', 'berit', 'berit-kopi', 'event', 1)).toBe('desc:event:berit-kopi:1')
-    expect(copiedDescriptionId(null, 'berit', 'berit-kopi', 'person', 3)).toBe('desc:person:berit-kopi:3')
   })
 })

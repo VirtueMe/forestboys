@@ -521,6 +521,9 @@ removed.
 An organization's copy (#627) is dropped when the organization sync writes a value to it, when a unit or an event linked
 to it is removed, and when the organization itself is.
 
+An outline's copy (#628) is dropped when the outline sync or the description sync writes to it, when a person it
+mentions is removed, and when the outline itself is.
+
 Only production's copies are reached, over R2's S3 API (`milorg-working`, the `R2_*` credentials). Where the bucket
 cannot be reached the sync still writes, and the step fails.
 

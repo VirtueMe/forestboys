@@ -1,44 +1,47 @@
 /**
- * PATCH /api/admin/outline/:slug/people — replace the people an Outline mentions
- * ((:Outline)-[:MENTIONS]->(:Person)). A plain link: no role, date or order.
+ * PATCH /api/admin/outline/:slug/people — save the people an Outline mentions
+ * ((:Outline)-[:MENTIONS]->(:Person)) to the working copy (#628, header `X-Working-Etag`). A plain link: no role, date
+ * or order.
  *
- * PATCH: the body `{ people }` lists person slugs. The save is a difference (`saveEdgeSet`): a person still
- * in the list keeps their edge, new ones get `state: 'verified', sourceRef: 'admin-edit'`,
- * the rest go.
+ * PATCH: the body `{ people }` lists person slugs. A person still in the list keeps their link; on publish new ones get
+ * `state: 'verified', sourceRef: 'admin-edit'`, the rest go.
  * Until cutover the Sanity outline sync makes the mentions of Sanity's people Sanity's again (#548); mentions of others stay.
  *
- * POST `{ add }` only links, for the admin search (#556): the people already mentioned stay as they are and nothing
- * is removed. → { added } (how many were not linked before).
+ * POST `{ add }` only links, for the admin search (#556): beside what is published and what waits, nothing is removed.
+ * → { added } (how many were not linked before). It waits for publish like any other edit.
  */
 
 import { requireAdmin } from '~/_lib/require-admin.ts'
 import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
-import { ADMIN_EDGE, saveEdgeSet } from '~/_lib/edge-set.ts'
-import { actorOf, updateEntity } from '~/_lib/entity-facade.ts'
+import { actorOf } from '~/_lib/entity-facade.ts'
+import type { R2Bucket } from '@cloudflare/workers-types'
+import { saveRelations } from '~/_lib/entity-working-relations.ts'
+import { copyView } from '~/_lib/entity-working-view.ts'
+import { onEntity, seenEtag } from '~/_lib/working-request.ts'
 
 interface Env extends Neo4jEnv {
   SESSION_SECRET: string
+  WORKING:        R2Bucket
 }
 
 interface Body { people?: unknown; add?: unknown }
+
+const links = (slugs: string[]) => slugs.map(slug => ({ label: 'Person', slug }))
 
 export const onRequestPatch: PagesFunction<Env> = async ({ request, env, params }) => {
   const guard = await requireAdmin(request, env)
   if (guard instanceof Response) return guard
 
   const slug = String(params.slug)
+
   try {
     const slugs = await peopleOf(request, env, slug, 'people')
     if (slugs instanceof Response) return slugs
 
-    const res = await saveEdgeSet(env, {
-      actor: actorOf(guard), via: 'editor',
-      anchor: { label: 'Outline', slug }, rel: 'MENTIONS', direction: 'out', targetLabel: 'Person',
-      items: slugs.map(s => ({ slug: s })),
+    return onEntity(env, 'outline', slug, async (outline) => {
+      const out = await saveRelations(env, env.WORKING, outline, seenEtag(request), actorOf(guard), 'outlinePeople', links(slugs))
+      return 'error' in out ? out : { count: slugs.length, etag: out.etag }
     })
-    if (res === 'missing') return json({ error: 'Finnes ikke: outline ' + slug }, 404)
-
-    return json({ ok: true, count: slugs.length })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
   }
@@ -49,31 +52,25 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params }
   if (guard instanceof Response) return guard
 
   const slug = String(params.slug)
+
   try {
     const slugs = await peopleOf(request, env, slug, 'add')
     if (slugs instanceof Response) return slugs
 
-    const linked = await runCypher<{ slug: string }>(env,
-      'MATCH (:Outline {slug: $slug})-[:MENTIONS]->(p:Person) RETURN p.slug AS slug', { slug }, 'Read')
-    const had = new Set(linked.map(r => r.slug))
-    const fresh = slugs.filter(s => !had.has(s))
-    if (!fresh.length) return json({ ok: true, added: 0 })
+    return onEntity(env, 'outline', slug, async (outline) => {
+      // The search has no page of the outline: the list is the published one with what waits, and the save is made on that copy.
+      const view = await copyView(env, env.WORKING, outline)
+      const waiting = view.links.filter(l => l.list === 'people')
+      const published = await runCypher<{ slug: string }>(env,
+        'MATCH (:Outline {slug: $slug})-[:MENTIONS]->(p:Person) RETURN p.slug AS slug', { slug }, 'Read')
+      const have = new Set(published.map(r => r.slug))
+      for (const l of waiting) if (l.action === 'remove') have.delete(l.targetSlug); else have.add(l.targetSlug)
+      const fresh = slugs.filter(s => !have.has(s))
+      if (!fresh.length) return { added: 0 }
 
-    const res = await updateEntity(env, {
-      labels: ['Outline'], slug, actor: actorOf(guard), via: 'editor', summary: ['edge:MENTIONS'],
-      extra: [{
-        statement: `
-          MATCH (o:Outline {slug: $anchor})
-          UNWIND $slugs AS s
-          MATCH (p:Person {slug: s})
-          MERGE (o)-[r:MENTIONS]->(p)
-            ON CREATE SET r = $created`,
-        parameters: { anchor: slug, slugs: fresh, created: ADMIN_EDGE },
-      }],
+      const out = await saveRelations(env, env.WORKING, outline, view.etag, actorOf(guard), 'outlinePeople', links([...have, ...fresh]))
+      return 'error' in out ? out : { added: fresh.length, etag: out.etag }
     })
-    if (res === 'missing') return json({ error: 'Finnes ikke: outline ' + slug }, 404)
-
-    return json({ ok: true, added: fresh.length })
   } catch (e) {
     return json({ error: (e as Error).message }, 502)
   }

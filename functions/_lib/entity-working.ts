@@ -31,7 +31,7 @@ import {
  * The kinds that have working copies. `claims`: fields whose published change is marked as the editor's own, as a direct
  * save marked it.
  */
-export const KINDS: Record<WorkingKind, { label: 'Person' | 'Unit' | 'Location' | 'Station' | 'Operation' | 'Transport' | 'EquipmentType' | 'Organization'; name: 'canonicalName' | 'codeName'; claims: string[] }> = {
+export const KINDS: Record<WorkingKind, { label: 'Person' | 'Unit' | 'Location' | 'Station' | 'Operation' | 'Transport' | 'EquipmentType' | 'Organization' | 'Outline'; name: 'canonicalName' | 'codeName'; claims: string[] }> = {
   person:   { label: 'Person', name: 'canonicalName', claims: ['canonicalName', 'secretName', 'birthYear', 'home', 'type'] },
   unit:     { label: 'Unit', name: 'canonicalName', claims: [] },
   location: { label: 'Location', name: 'canonicalName', claims: [] },
@@ -42,6 +42,8 @@ export const KINDS: Record<WorkingKind, { label: 'Person' | 'Unit' | 'Location' 
   transport: { label: 'Transport', name: 'canonicalName', claims: [] },
   equipment: { label: 'EquipmentType', name: 'canonicalName', claims: [] },
   organization: { label: 'Organization', name: 'canonicalName', claims: [] },
+  // What the analysis reads is the graph, so only published text (#628, outline-version.ts).
+  outline: { label: 'Outline', name: 'canonicalName', claims: [] },
 }
 
 type Scalar = string | number | boolean | null

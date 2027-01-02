@@ -17,7 +17,7 @@ An admin deletes an entity from its edit header (*Slett*). The entity is not los
 - **Unpublished edits** (#611). A page with saved edits in its working copy takes them along: the snapshot holds the copy, the
   copy is removed with the page, and a restore writes it back. The dialog says so. While the page is deleted its copy is held as
   a publish holds it, also when there is none, so a delete is refused during a publish and no save goes through during a delete.
-- **A never-published page** of a kind with working copies (person, unit, location, station, event, transport, equipment, organization) is a stub plus a working copy
+- **A never-published page** of a kind with working copies (person, unit, location, station, event, transport, equipment, organization, outline) is a stub plus a working copy
   (#542, #611). Deleting it removes both, and the links to it that wait in other copies, and writes no trash entry: it cannot
   be restored. One that has photos, or links other pages have written to it, goes to the trash like any other page.
 - **A tombstone** is written (`docs/SCHEMA.md`, *Tombstone*): the slug stays claimed, and the syncs skip its Sanity id.

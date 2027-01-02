@@ -668,8 +668,8 @@ export const OutlineMentionsStrategy: RelationStrategy = {
     const rows = await readQuery<HierarchyRow>('relation.outlineMentions', { slug: outlineSlug })
     return rows.map(hierarchyRowToEntry)
   },
-  async saveEntries(outlineSlug, entries) {
-    const res = await authFetch(`/api/admin/outline/${encodeURIComponent(outlineSlug)}/people`, {
+  async saveEntries(outlineSlug, entries, send = authFetch) {
+    const res = await send(`/api/admin/outline/${encodeURIComponent(outlineSlug)}/people`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ people: entries.map(e => e.targetSlug) }),

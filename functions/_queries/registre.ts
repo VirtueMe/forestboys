@@ -1,6 +1,6 @@
 /** Registre queries: the lists of /registre, one per category (RegistreView). A draft entity is not listed to a visitor. */
 
-import { UNIT_NAMES, defineQueries, visible, type QueryDef, EVENT_NAMES, TRANSPORT_NAMES, EQUIPMENT_NAMES, ORGANIZATION_NAMES } from './define.ts'
+import { UNIT_NAMES, defineQueries, visible, type QueryDef, EVENT_NAMES, TRANSPORT_NAMES, EQUIPMENT_NAMES, ORGANIZATION_NAMES, OUTLINE_NAMES } from './define.ts'
 
 function list(cypher: string, more: Pick<QueryDef, 'workingNames'> = {}): QueryDef {
   return { access: 'public', params: {}, cypher, ...more }
@@ -62,5 +62,5 @@ export const registreQueries = defineQueries('registre', {
       MATCH (o:Outline)
       WHERE ${visible('o')}
       RETURN coalesce(o.canonicalName, o.title) AS name, o.slug AS slug, coalesce(o.state, 'published') AS state
-      ORDER BY name`),
+      ORDER BY name`, { workingNames: { ...OUTLINE_NAMES, sort: true } }),
 })

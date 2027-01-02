@@ -20,7 +20,7 @@ interface ProposalSidecar {
 }
 
 export function useProposalOutlineData(bundleId: string, entityId: string) {
-  const live   = useOutlineData()
+  const live   = useOutlineData({ working: false })
   const bundle = useProposalBundle(bundleId)
 
   const _proposal = ref<ProposalSidecar>({
