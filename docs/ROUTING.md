@@ -105,6 +105,14 @@ Hash navigation: `#event-slug` appended to either mode URL for in-page event pan
 
 ---
 
+## Tabs on entity pages — `#edit`, `#history`
+
+For a signed-in admin, `#edit` and `#history` open that tab, and clicking a tab updates the hash
+(`AdminViewTabs`, `utils/tabHash.ts`). `#proposal=<bundleId>` opens that bundle on the «Forslag» tab.
+On `/events` a hash that names an event is never overwritten by a tab click.
+
+---
+
 ## /map — MapView with sidebar detail
 
 `/map/:slug` opens the sidebar (AppDrawer → DetailView) for the location matching `:slug`.
