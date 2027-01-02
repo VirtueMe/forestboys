@@ -92,6 +92,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { LinkChange } from '../utils/relationChanges.ts'
 import { authFetch } from '@/composables/useAuth.ts'
 import { readQuery } from '@/composables/useNeo4j.ts'
 
@@ -195,6 +196,13 @@ function pick(slug: string) {
 }
 const pickAll = (on: boolean) => { picked.value = new Set(on ? unlinked.value.map(h => h.slug) : []) }
 
+/** The people put on or taken off the outline and not published yet (#628). */
+async function waitingPeople(slug: string): Promise<LinkChange[]> {
+  const res = await authFetch(`/api/admin/outline/${encodeURIComponent(slug)}/working`)
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return ((await res.json() as { links?: LinkChange[] }).links ?? []).filter(l => l.list === 'people')
+}
+
 async function loadTarget() {
   const slug = target.value
   linked.value = null
@@ -205,12 +213,15 @@ async function loadTarget() {
   picked.value = new Set()
   if (!slug) return
   try {
-    const [mentions, outline] = await Promise.all([
+    const [mentions, outline, waiting] = await Promise.all([
       readQuery<{ targetSlug: string }>('relation.outlineMentions', { slug }),
       readQuery<{ sanityRev: string | null }>('outline.bySlug', { slug }),
+      waitingPeople(slug),
     ])
     if (slug !== target.value) return
-    linked.value = new Set(mentions.map(m => m.targetSlug))
+    const have = new Set(mentions.map(m => m.targetSlug))
+    for (const l of waiting) if (l.action === 'remove') have.delete(l.targetSlug); else have.add(l.targetSlug)
+    linked.value = have
     syncRemoves.value = !!outline[0]?.sanityRev
   } catch (e) {
     if (slug === target.value) targetError.value = (e as Error).message
@@ -236,7 +247,7 @@ async function link() {
     linked.value = new Set([...(linked.value ?? []), ...add])
     picked.value = new Set()
     const who = names.length <= 3 ? names.join(', ') : `${names.length} personer`
-    done.value = `Lagret: ${who} er koblet til «${outline}».`
+    done.value = `Lagret: ${who} er koblet til «${outline}». Publiser outlinen for at koblingen skal vises.`
   } catch (e) {
     // Named: the admin may have chosen another outline while this was saving.
     linkError.value = `Kunne ikke koble til «${outline}»: ${(e as Error).message}`

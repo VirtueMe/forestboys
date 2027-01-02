@@ -8,6 +8,8 @@ import { runCypher, type Neo4jEnv } from '~/_lib/neo4j.ts'
 
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 'u', role: 'admin' })) }))
 const outline = await import('./index.ts')
+const { memoryR2 } = await import('~/_lib/memory-r2.ts')
+const WORKING = memoryR2()
 
 const E = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
 const ENABLED = E.NEO4J_TEST === '1'
@@ -23,7 +25,7 @@ const SLUG = `zz-test-${RUN}-outline`
 const post = (body: unknown) =>
   (outline.onRequestPost as unknown as (c: never) => Promise<Response>)({
     request: new Request('https://x.example/', { method: 'POST', body: JSON.stringify(body) }),
-    env: { SESSION_SECRET: 's', ...env },
+    env: { SESSION_SECRET: 's', WORKING, ...env },
     params: { slug: 'new' },
     waitUntil: () => {},
   } as never)
@@ -40,18 +42,18 @@ describe.skipIf(!ENABLED)('create an outline, against the local Neo4j', () => {
   })
   afterAll(cleanup)
 
-  it('makes the node with a slug and a name and no Sanity property', async () => {
+  it('makes a stub with a slug and no name, and no Sanity property', async () => {
     const res = await post({ slug: SLUG, canonicalName: 'En ny rapport' })
-    expect(await res.json()).toEqual({ ok: true, slug: SLUG })
+    expect(await res.json()).toMatchObject({ ok: true, slug: SLUG })
     const [row] = await runCypher<{ props: Record<string, unknown> }>(env, `MATCH (o:Outline {slug: $s}) RETURN properties(o) AS props`, { s: SLUG })
-    expect(row.props).toEqual({ slug: SLUG, canonicalName: 'En ny rapport', state: 'draft', id: expect.stringMatching(/^[0-9a-f-]{36}$/) })
+    expect(row.props).toEqual({ slug: SLUG, state: 'draft', id: expect.stringMatching(/^[0-9a-f-]{36}$/) })
   })
 
   it('refuses the same slug again, and keeps the first node as it was', async () => {
     const res = await post({ slug: SLUG, canonicalName: 'Noe annet' })
     expect(res.status).toBe(409)
     const rows = await runCypher<{ name: string }>(env, `MATCH (o:Outline {slug: $s}) RETURN o.canonicalName AS name`, { s: SLUG })
-    expect(rows).toEqual([{ name: 'En ny rapport' }])
+    expect(rows).toEqual([{ name: null }])
   })
 
   it('refuses an old slug of another outline', async () => {

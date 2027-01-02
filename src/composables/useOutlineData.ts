@@ -7,6 +7,8 @@
  */
 import { ref } from 'vue'
 import { readQuery } from './useNeo4j.ts'
+import { usePageWorking } from './usePageWorking.ts'
+import type { WorkingView } from './useWorkingCopy.ts'
 import { PART, softPartsOf } from '@/utils/settled.ts'
 import type { Section } from '@/components/SectionsEditor.vue'
 import type { SlideImage } from '@/components/ImageSlider.vue'
@@ -37,14 +39,32 @@ function rowToSection(r: SectionRow): Section {
   }
 }
 
-export function useOutlineData() {
+/** `working: false` leaves the saved, unpublished edits out: a proposal preview shows the published page. */
+export function useOutlineData(options: { working?: boolean } = {}) {
   const outline       = ref<OutlineNode | null>(null)
   const savedSections = ref<Section[]>([])
   const mentions      = ref<OutlineMention[]>([])
   const externalRefs  = ref<OutlineExternalRef[]>([])
   const galleryImages = ref<SlideImage[]>([])
 
+  /** An editor sees the page as it was last saved (#628). */
+  function lay(view: WorkingView) {
+    if (!outline.value) return
+    const name = view.props.canonicalName?.to
+    if (typeof name === 'string') outline.value = { ...outline.value, canonicalName: name }
+    if (view.sections) savedSections.value = view.sections
+    let listed = mentions.value
+    for (const l of view.links ?? []) {
+      if (l.list !== 'people') continue
+      listed = listed.filter(p => p.slug !== l.targetSlug)
+      if (l.action !== 'remove') listed = [...listed, { slug: l.targetSlug, name: l.targetName }]
+    }
+    mentions.value = [...listed].sort((a, b) => a.name.localeCompare(b.name, 'nb'))
+  }
+  const { working, begin, reset } = usePageWorking('outline', lay, () => !!outline.value, options.working !== false)
+
   function resetOutline() {
+    reset()
     outline.value       = null
     savedSections.value = []
     mentions.value      = []
@@ -62,6 +82,7 @@ export function useOutlineData() {
       outline.value = { slug: '', canonicalName: '', sanityRev: null }
       return []
     }
+    const layCopy = begin(slug)
     const failed: string[] = []
     const soft = softPartsOf(failed)
     const [outlineRows, descRows, mentionRows, refRows, imageRows] = await Promise.all([
@@ -81,10 +102,12 @@ export function useOutlineData() {
     galleryImages.value = imageRows
       .filter(r => !!r.url && !seen.has(r.url) && seen.add(r.url))
       .map(r => ({ url: r.url, caption: r.caption }))
+    await layCopy(failed)
     return failed
   }
 
   return {
+    working,
     outline,
     savedSections,
     mentions,

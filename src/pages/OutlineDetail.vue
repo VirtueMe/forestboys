@@ -11,13 +11,16 @@
       <div class="page-header">
         <RouterLink to="/registre" class="back-link">&#x2039; Tilbake</RouterLink>
         <h1 class="item-title">{{ item.canonicalName }}</h1>
-        <EntityStateMarker kind="outline" />
+        <EntityStateMarker :key="published" kind="outline" />
       </div>
+
+      <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
 
       <FailedParts v-if="failedParts.length" :parts="failedParts" @retry="retry" />
 
       <AdminViewTabs
         v-if="isAdmin"
+        :key="published"
         v-model="mode"
         kind="outline"
         :proposal-count="openBundles.length"
@@ -43,7 +46,7 @@
           <button
             type="button"
             class="bot-request"
-            :disabled="requesting || botRunning"
+            :disabled="requesting || botRunning || working.state.stub"
             @click="onRequestBundle"
           >
             {{ requesting ? 'Sender…' : botRunning ? 'Jobber…' : 'Be om forslag' }}
@@ -61,16 +64,19 @@
             Sendt — <a v-if="requestResult.issueUrl" :href="requestResult.issueUrl" target="_blank" rel="noopener">issue {{ requestResult.issueNumber || 'lokal' }}</a>
           </p>
           <p v-if="requestError" class="bot-error">{{ requestError }}</p>
+          <p v-if="working.state.pending" class="bot-result">Analysen leser den publiserte teksten. Publiser endringene først for at de skal bli med.</p>
         </section>
-        <PageSlugEditor kind="outline" :slug="item.slug" />
+        <PageSlugEditor kind="outline" :slug="item.slug" :send="working.send" :pending="working.state.newSlug" />
         <DescriptionEditor
           :saved="savedSections"
           :endpoint="`/api/admin/outline/${item.slug}/sections`"
+          :send="working.send"
           @saved="onSectionsSaved"
         />
         <PhotoEditor kind="outline" :slug="item.slug" />
         <OutlinePeopleEditor
           :slug="item.slug"
+          :send="working.send"
           :entries="peopleEntries"
           :targets="personTargets"
           @saved="onPeopleSaved"
@@ -113,6 +119,9 @@
 
 <script setup lang="ts">
 import EntityStateMarker from '../components/EntityStateMarker.vue'
+import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import { useWorkingPage } from '../composables/useWorkingPage.ts'
+import { layRelations } from '../utils/layRelations.ts'
 import { ref, computed, onMounted, watch, inject } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { aliasRedirect } from '../utils/aliasRedirect.ts'
@@ -148,7 +157,13 @@ const { user } = useAuth()
 const isAdmin = computed(() => user.value?.role === 'admin')
 
 const data = inject(OutlineDataKey, () => useOutlineData(), true)
-const { outline: item, savedSections, mentions, externalRefs, galleryImages, loadOutline, resetOutline } = data
+const { outline: item, savedSections, mentions, externalRefs, galleryImages, loadOutline, resetOutline, working } = data
+
+// This page is not a `DetailPage`: reading it again is loading it again.
+const { isProposalPreview, published, onWorkingDone } = useWorkingPage({
+  working, pathPrefix: '/outlines', slug: () => detailSlug.value,
+  detail: computed(() => ({ refresh: () => load(detailSlug.value) })),
+})
 
 const outlineSlug = computed(() => item.value?.slug ?? null)
 const bundles = useEntityBundles({
@@ -218,7 +233,7 @@ async function followAlias(): Promise<boolean> {
 async function loadPeople(slug: string): Promise<boolean> {
   try {
     const [entries, targets] = await Promise.all([OutlineMentionsStrategy.fetchEntries(slug), OutlineMentionsStrategy.fetchTargets()])
-    peopleEntries.value = entries
+    peopleEntries.value = layRelations(entries, 'people', working.state.view?.links ?? [], [])
     personTargets.value = targets
     return true
   } catch (e) {

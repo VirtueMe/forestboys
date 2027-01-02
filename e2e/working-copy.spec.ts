@@ -457,3 +457,39 @@ for (const c of [
     })
   })
 }
+
+// An outline has no recording (#158): its queries are answered here (#628).
+test.describe('an outline with a working copy', () => {
+  const slug = 'zz-oversikt'
+  const api = `/api/admin/outline/${slug}`
+
+  test('shows what waits, says the analysis reads the published text, and publishes on the version seen', async ({ page }) => {
+    const calls: [string, string, string | null][] = []
+    let pending = true
+    await replayPage(page, PAGES.find(p => p.kind === 'event')!, { as: 'admin' })
+    await page.route('**/api/neo4j/read', route => {
+      const { name } = route.request().postDataJSON() as { name: string }
+      return route.fulfill({ json: { rows: name === 'outline.bySlug' ? [{ slug, canonicalName: 'Oversikt ZZ', sanityRev: null }] : [] } })
+    })
+    await page.route(new RegExp(`${api}(/working|/publish)$`), async route => {
+      const request = route.request()
+      if (request.method() === 'GET') return route.fulfill({ json: {
+        etag: pending ? 'e1' : null, pending, editors: pending ? [EDITOR] : [], stamps: {}, props: {}, sections: null, notes: [], knownRank: null,
+        links: pending ? [{ list: 'people', action: 'add', targetSlug: 'kari', targetName: 'Kari Omtalt', edgeId: null, fields: {} }] : [],
+        changes: pending ? [{ key: 'edge:MENTIONS:k', at: 'people', target: 'kari', action: 'add', label: 'Kari Omtalt', published: null, by: EDITOR }] : [],
+      } })
+      calls.push([request.method(), new URL(request.url()).pathname, request.headers()['x-working-etag'] ?? null])
+      pending = false
+      return route.fulfill({ json: { ok: true, etag: 'e2', slug } })
+    })
+    await page.goto(`/outlines/${slug}`)
+    await expect(page.getByRole('link', { name: 'Kari Omtalt' })).toBeVisible()
+    await page.getByRole('button', { name: 'Rediger', exact: true }).click()
+    await expect(page.getByText('Analysen leser den publiserte teksten')).toBeVisible()
+    await expect(page.getByTestId('change-mark')).toHaveCount(1)
+
+    await bar(page).getByTestId('publish-changes-btn').click()
+    await expect(bar(page)).toHaveCount(0)
+    expect(calls).toEqual([['POST', `${api}/publish`, 'e1']])
+  })
+})

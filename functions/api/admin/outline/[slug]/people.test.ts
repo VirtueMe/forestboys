@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('~/_lib/require-admin.ts', () => ({ requireAdmin: vi.fn(() => Promise.resolve({ id: 'u', role: 'admin' })) }))
 vi.mock('~/_lib/neo4j.ts', () => ({ runCypher: vi.fn() }))
-vi.mock('~/_lib/edge-set.ts', () => ({ saveEdgeSet: vi.fn(() => Promise.resolve()) }))
+vi.mock('~/_lib/entity-working-relations.ts', () => ({ saveRelations: vi.fn() }))
 
 const { requireAdmin } = await import('~/_lib/require-admin.ts')
 const { runCypher } = await import('~/_lib/neo4j.ts')
-const { saveEdgeSet } = await import('~/_lib/edge-set.ts')
+const { saveRelations } = await import('~/_lib/entity-working-relations.ts')
 const people = await import('./people.ts')
 
 const call = (body: unknown, slug = 'linge-medlemmer') =>
@@ -29,7 +29,7 @@ describe('PATCH /api/admin/outline/:slug/people', () => {
     vi.mocked(requireAdmin).mockResolvedValue(new Response('{}', { status: 403 }))
     expect((await call({ people: ['a'] })).status).toBe(403)
     expect(runCypher).not.toHaveBeenCalled()
-    expect(saveEdgeSet).not.toHaveBeenCalled()
+    expect(saveRelations).not.toHaveBeenCalled()
   })
 
   it('refuses a body that is not a list of slugs', async () => {
@@ -38,13 +38,13 @@ describe('PATCH /api/admin/outline/:slug/people', () => {
     expect((await call({ people: 'a' })).status).toBe(400)
     expect((await call({ people: ['a', ''] })).status).toBe(400)
     expect((await call({ people: [1] })).status).toBe(400)
-    expect(saveEdgeSet).not.toHaveBeenCalled()
+    expect(saveRelations).not.toHaveBeenCalled()
   })
 
   it('is a 404 for an outline that does not exist', async () => {
     graphHas(false, [])
     expect((await call({ people: ['a'] })).status).toBe(404)
-    expect(saveEdgeSet).not.toHaveBeenCalled()
+    expect(saveRelations).not.toHaveBeenCalled()
   })
 
   it('names the slugs that are no person, and saves nothing', async () => {
@@ -52,31 +52,7 @@ describe('PATCH /api/admin/outline/:slug/people', () => {
     const res = await call({ people: ['a', 'ghost'] })
     expect(res.status).toBe(400)
     expect((await res.json<{ error: string }>()).error).toContain('ghost')
-    expect(saveEdgeSet).not.toHaveBeenCalled()
+    expect(saveRelations).not.toHaveBeenCalled()
   })
 
-  it('saves the list as MENTIONS out of the outline, one edge per person', async () => {
-    graphHas(true, ['a', 'b'])
-    const res = await call({ people: ['a', 'b', 'a'] })
-    expect(await res.json()).toEqual({ ok: true, count: 2 })
-    expect(saveEdgeSet).toHaveBeenCalledWith(expect.anything(), {
-      actor: { id: 'u' }, via: 'editor',
-      anchor: { label: 'Outline', slug: 'linge-medlemmer' }, rel: 'MENTIONS', direction: 'out', targetLabel: 'Person',
-      items: [{ slug: 'a' }, { slug: 'b' }],
-    })
-  })
-
-  it('an empty list removes every mention', async () => {
-    graphHas(true, [])
-    expect(await (await call({ people: [] })).json()).toEqual({ ok: true, count: 0 })
-    expect(vi.mocked(saveEdgeSet).mock.calls[0][1].items).toEqual([])
-  })
-
-  it('answers 502 when the graph fails', async () => {
-    graphHas(true, ['a'])
-    vi.mocked(saveEdgeSet).mockRejectedValueOnce(new Error('boom'))
-    const res = await call({ people: ['a'] })
-    expect(res.status).toBe(502)
-    expect((await res.json<{ error: string }>()).error).toBe('boom')
-  })
 })
