@@ -118,6 +118,18 @@ async function linksOf(env: Neo4jEnv, self: string, ops: readonly BundleOp[]): P
   return edges.map(e => ({ ...e, name: names.get(e.other) ?? e.other.slice(e.other.indexOf(':') + 1) }))
 }
 
+/**
+ * When the content a page has now was made: its newest Sanity stamp, or a later edit in the change log. Nothing where the
+ * page has neither.
+ */
+async function contentDate(env: Neo4jEnv, entity: Entity): Promise<string | undefined> {
+  const edits = await runCypher<{ at: string }>(env,
+    `MATCH (c:Change {entityId: $ref}) RETURN c.at AS at`, { ref: `${entity.label}:${entity.slug}` }, 'Read')
+  const dates = [entity.props.sanityUpdatedAt, entity.props.description_sanityUpdatedAt, entity.props.links_sanityUpdatedAt, ...edits.map(e => e.at)]
+    .map(d => typeof d === 'string' ? Date.parse(d) : NaN).filter(t => !Number.isNaN(t))
+  return dates.length ? new Date(Math.max(...dates)).toISOString() : undefined
+}
+
 export interface RevisionMeta {
   actor:     Actor
   channel:   RevisionChannel
@@ -126,6 +138,8 @@ export interface RevisionMeta {
   ops?:      readonly BundleOp[]
   /** In place of the summary worked out from the change. */
   summary?:  string
+  /** When the content is from, where that is not now. */
+  at?:       string
 }
 
 /** Keep the page as it is now. Nothing is written when it is as the newest revision and no link or note changed. */
@@ -141,7 +155,7 @@ async function record(env: Neo4jEnv, bucket: R2Bucket, entity: Entity, meta: Rev
 
   await write(bucket, {
     schemaVersion: 1, kind: entity.kind, id: entity.id,
-    at: new Date().toISOString(), actor: meta.actor.name ?? meta.actor.id, actorId: String(meta.actor.id),
+    at: meta.at ?? new Date().toISOString(), actor: meta.actor.name ?? meta.actor.id, actorId: String(meta.actor.id),
     channel: meta.channel, state, ...(meta.bundleId ? { bundleId: meta.bundleId } : {}),
     summary: meta.summary ?? (meta.channel === 'initial' ? 'Slik siden var før historikken' : summarize(before, content, state, links, notes)),
     links, ...content,
@@ -166,7 +180,7 @@ export async function withHistory<T>(
     const entity = await findEntity(env, kind, slug)
     id = entity?.id ?? null
     if (entity && !isStub(entity.props) && entity.props.state !== 'draft' && !(await listRevisions(bucket, kind, entity.id)).length) {
-      await record(env, bucket, entity, { actor: meta.actor, channel: 'initial' })
+      await record(env, bucket, entity, { actor: meta.actor, channel: 'initial', at: await contentDate(env, entity) })
     }
   } catch (e) {
     console.error(`[revisions] before ${ref}:`, e)
