@@ -493,3 +493,40 @@ test.describe('an outline with a working copy', () => {
     expect(calls).toEqual([['POST', `${api}/publish`, 'e1']])
   })
 })
+
+// The history tab (#520): the versions, one compared with the page as it is, and a restore.
+test.describe('the history of a page', () => {
+  const organization = PAGES.find(p => p.kind === 'organization')!
+  const api = `/api/admin/organization/${organization.slug}/history`
+  const at = '2027-01-01T10:00:00.000Z'
+  const content = (country: string, text: string) => ({
+    props: { country }, names: [],
+    sections: [{ order: 1, content: JSON.stringify([{ _type: 'block', _key: 'k', children: [{ _type: 'span', _key: 's', text }] }]), citations: [], sourcedFromId: null }],
+  })
+
+  test('shows what differs and restores a version after asking', async ({ page }) => {
+    const restores: string[] = []
+    await replayPage(page, organization, { as: 'admin' })
+    await page.route(new RegExp(`${api}(/.*)?$`), route => {
+      const request = route.request()
+      if (request.method() === 'POST') {
+        restores.push(new URL(request.url()).pathname)
+        return route.fulfill({ json: { ok: true, applied: [] } })
+      }
+      const row = { at, actor: 'Kari Redaktør', channel: 'editor', state: 'published', summary: 'Land: tomt → Norge' }
+      if (new URL(request.url()).pathname === api) return route.fulfill({ json: { revisions: [row] } })
+      return route.fulfill({ json: { revision: { ...row, ...content('Sverige', 'Gammel tekst') }, current: content('Norge', 'Ny tekst'), waiting: ['Ola Redaktør'] } })
+    })
+    await page.goto(organization.path)
+    await page.getByRole('button', { name: 'Historikk' }).click()
+    await page.getByTestId('revision').getByRole('button', { name: /Kari Redaktør/ }).click()
+    await expect(page.locator('.history-diff del').first()).toHaveText('Sverige')
+    await expect(page.locator('.history-diff ins').first()).toHaveText('Norge')
+
+    let asked = ''
+    page.once('dialog', d => { asked = d.message(); void d.accept() })
+    await page.getByRole('button', { name: 'Gjenopprett denne versjonen' }).click()
+    await expect.poll(() => restores).toEqual([`${api}/${encodeURIComponent(at)}`])
+    expect(asked).toContain('Upubliserte endringer av Ola Redaktør blir slettet')
+  })
+})

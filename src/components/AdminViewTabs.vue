@@ -28,6 +28,15 @@
       Forslag<span v-if="proposalCount"> ({{ proposalCount }})</span>
       <span v-if="proposalRunning" class="tab-spinner" aria-label="Forslag jobber" title="Forslag jobber">⏳</span>
     </button>
+    <button
+      v-if="historyKind && entitySlug && entitySlug !== 'new'"
+      type="button"
+      class="admin-tab"
+      :class="{ active: modelValue === 'history' }"
+      @click="emit('update:modelValue', 'history')"
+    >
+      Historikk
+    </button>
     <PublishControl v-if="kind && entitySlug" :kind="kind" :slug="entitySlug" />
     <DuplicateButton v-if="kind && entitySlug" :kind="kind" :slug="entitySlug" @duplicated="emit('update:modelValue', 'edit')" />
     <DeleteButton v-if="kind && entitySlug" :kind="kind" :slug="entitySlug" />
@@ -43,8 +52,9 @@ import { useFailedParts } from '@/composables/useFailedParts.ts'
 import PublishControl from '@/components/PublishControl.vue'
 import DuplicateButton from '@/components/DuplicateButton.vue'
 import DeleteButton from '@/components/DeleteButton.vue'
+import { isWorkingKind } from '@/utils/workingCopy.ts'
 
-export type AdminViewMode = 'preview' | 'edit' | 'proposals'
+export type AdminViewMode = 'preview' | 'edit' | 'proposals' | 'history'
 
 const props = defineProps<{
   modelValue: AdminViewMode
@@ -60,6 +70,7 @@ const emit = defineEmits<{ 'update:modelValue': [mode: AdminViewMode] }>()
 const detailSlug = useDetailSlug()
 const entitySlug = computed(() => props.slug ?? detailSlug.value)
 
+const historyKind = computed(() => props.kind && isWorkingKind(props.kind) ? props.kind : null)
 const isAdmin = computed(() => mayEdit())
 const inProposalPreview = inject(ProposalPreviewKey, false)
 

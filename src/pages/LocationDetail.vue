@@ -19,6 +19,12 @@
 
       <AdminViewTabs :key="published" v-model="mode" kind="location" :proposal-count="bundlesPanel.openBundles.value.length" />
       <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
+      <HistoryPanel
+        v-if="mode === 'history' && !isProposalPreview"
+        kind="location"
+        :slug="locationSlug ?? ''"
+        @restored="onWorkingDone(locationSlug ?? '', locationSlug ?? '')"
+      />
 
       <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
         <BundleReviewPanel
@@ -50,7 +56,7 @@
       />
 
       <LocationViewPane
-        v-show="mode !== 'proposals'"
+        v-show="mode !== 'proposals' && mode !== 'history'"
         :lat="displayLat"
         :lng="displayLng"
         :slug="isCreate ? undefined : locationSlug"
@@ -69,6 +75,7 @@
 import EntityStateMarker from '../components/EntityStateMarker.vue'
 import { computed, ref, useTemplateRef, inject, watch } from 'vue'
 import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import HistoryPanel from '../components/HistoryPanel.vue'
 import { useWorkingPage } from '../composables/useWorkingPage.ts'
 import { useLocationData, type LocationNode } from '../composables/useLocationData.ts'
 import { LocationDataKey } from '../composables/proposalDataInjection.ts'

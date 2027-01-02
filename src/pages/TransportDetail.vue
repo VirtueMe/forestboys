@@ -20,6 +20,12 @@
 
       <AdminViewTabs :key="published" v-model="mode" kind="transport" :proposal-count="bundlesPanel.openBundles.value.length" />
       <WorkingCopyBar v-if="!isProposalPreview" :working="working" @done="onWorkingDone" />
+      <HistoryPanel
+        v-if="mode === 'history' && !isProposalPreview"
+        kind="transport"
+        :slug="transportSlug ?? ''"
+        @restored="onWorkingDone(transportSlug ?? '', transportSlug ?? '')"
+      />
 
       <template v-if="mode === 'proposals' && bundlesPanel.currentBundle.value">
         <BundleReviewPanel
@@ -50,7 +56,7 @@
       />
 
       <TransportViewPane
-        v-show="mode !== 'proposals'"
+        v-show="mode !== 'proposals' && mode !== 'history'"
         :preview-sections="previewSections"
         :legacy-description="transport.description"
         :legacy-links-json="transport.links"
@@ -67,6 +73,7 @@
 <script setup lang="ts">
 import EntityStateMarker from '../components/EntityStateMarker.vue'
 import WorkingCopyBar from '../components/WorkingCopyBar.vue'
+import HistoryPanel from '../components/HistoryPanel.vue'
 import { useWorkingPage } from '../composables/useWorkingPage.ts'
 import { computed, ref, useTemplateRef, inject, watch } from 'vue'
 import { useTransportData, type TransportNode } from '../composables/useTransportData.ts'

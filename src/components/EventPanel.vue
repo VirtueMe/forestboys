@@ -17,6 +17,12 @@
     />
 
     <WorkingCopyBar :working="working" @done="onWorkingDone" />
+    <HistoryPanel
+      v-if="isAdmin && mode === 'history'"
+      kind="event"
+      :slug="event.slug"
+      @restored="onWorkingDone(event.slug, event.slug)"
+    />
 
     <template v-if="reviewing">
       <BundleReviewPanel
@@ -45,7 +51,7 @@
       @saved-sections="sections => savedSections = sections"
     />
 
-    <template v-if="!reviewing && !(mode === 'edit' && neoEvent)">
+    <template v-if="!reviewing && mode !== 'history' && !(mode === 'edit' && neoEvent)">
       <!-- Beskrivelse -->
       <section v-if="shown.description?.length" class="section">
         <h2 class="section-heading">Beskrivelse</h2>
@@ -160,6 +166,7 @@ import { blocksToHtml } from '../utils/portableText.ts'
 import { stationHeading as stationHeadingFor } from '../utils/stationHeading.ts'
 import type { IdbEventDetail } from '../types/idb.ts'
 import AdminViewTabs, { type AdminViewMode } from './AdminViewTabs.vue'
+import HistoryPanel from './HistoryPanel.vue'
 import BundleReviewPanel from './BundleReviewPanel.vue'
 import EntityStateMarker from './EntityStateMarker.vue'
 import EventEditPane from './event/EventEditPane.vue'
